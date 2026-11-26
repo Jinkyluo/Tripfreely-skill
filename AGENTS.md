@@ -1,0 +1,35 @@
+# 参与开发的 agent 必读
+
+这个目录会由多个 agent 轮流开发，比如 Claude Code、Codex、Cursor。开始改动前先读 [README.md](README.md) 和 [CHANGELOG.md](CHANGELOG.md) 的「未发版」部分，了解别人刚改过什么、还有什么没验证。
+
+## 规则
+
+1. **先看记录再动手。** 动 CHANGELOG 里最近改过的文件前，先读那条记录，别把别人的改动当成错误改回去。
+2. **不擅自改别的平台的流程。** `references/publishing.md`（ChatGPT Sites）只在用户明确要求时修改。Cloudflare 版和 Sites 版共用 `assets/site-worker.mjs` 和 `assets/migrations/`，改动这两处会同时影响两个平台，必须先说明影响。
+3. **四种输出保持一致。** 改了 `client.js` 的账单行为，就要检查 `local`、`online`、`claude` 三种模式都还对。改了账单接口语义，就要同时改 `site-worker.mjs` 和 `claude-ledger.js`。
+4. **保持 SKILL.md 平台中立。** SKILL.md 会被不同平台的 agent 读到。判断平台靠「有没有某个工具或能力」，不要写成只有某个平台才懂的说法。每种交付方式都要写清同行人需要什么。
+5. **改完必须跑测试：**
+
+   ```bash
+   node tests/build.test.mjs
+   ```
+
+   ```bash
+   node tests/claude-ledger.test.mjs
+   ```
+
+   新功能要补对应的测试。
+6. **改完必须记 CHANGELOG。** 在「未发版」下按日期加一条，写上你是哪个 agent、改了什么、测了什么、还没验证什么。没有验证过的不要写成「已完成」。
+7. **不动版本号，不打包。** `VERSION.txt` 和上一级目录的 zip 只在用户要求发版时修改，步骤见 README 的「发版」。
+8. **不把密钥写进文件。** 账单口令、会话密钥、API 令牌都不写进这个目录。测试用的口令只放在临时目录。
+9. **一次只让一个 agent 改。** 两个 agent 同时改同一个工作目录会互相覆盖。开始前运行 `git status`：有别人没提交的改动，先停下来问用户。
+
+## git
+
+这个目录是本地 git 仓库（没有远程）。提交身份已经写在仓库配置里，统一为 `Ron`。所有 agent 都代表同一个用户，不要修改 `user.name` 和 `user.email`。
+
+- **开始前**：`git status` 和 `git log --oneline -10`，看清当前状态和最近的改动。
+- **完成一件事就提交一次**：测试通过、CHANGELOG 记好之后提交。提交说明用中文写清改了什么；最后一行写 `Agent: <你是谁>`，例如 `Agent: Codex`、`Agent: Cursor`。所在平台要求加 `Co-Authored-By` 之类的署名行时，照样加上。
+- **只提交自己的改动**：用 `git add <具体文件>`，不要把别人没提交的东西一起提交。
+- **不改写历史**：不用 `git commit --amend` 改别人的提交，不 `rebase`、`reset --hard`，不 `push --force`。要撤销就用 `git revert`。
+- **不提交密钥**：`.gitignore` 已经排除了 `.wrangler/`、`.dev.vars*` 等；提交前看一眼 `git diff --cached`。

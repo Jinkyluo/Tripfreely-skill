@@ -31,6 +31,8 @@ node "<skill>/scripts/build.mjs" trip.json --local guide.html
 node "<skill>/scripts/build.mjs" trip.json --local guide.html --site site --cover cover.jpg
 ```
 
+其他发布方式：`--cloudflare publish/cloudflare`（创建者自己的 Cloudflare，见 [Cloudflare 发布](publishing-cloudflare.md)）、`--claude publish/claude-guide.html`（见 [Claude Artifact 发布](publishing-claude.md)）。选哪种见 SKILL.md「交付方式与运行环境」。
+
 可选封面为 JPG、PNG 或 WebP，最大 750 KB。可用 `--icon` 提供图标。图片会嵌入网页，适合离线查看。有封面和无封面都沿用原网页版式。可以把地图目的地提前存到地图应用，实际导航依赖设备的地图与网络能力。
 
-本地网页的费用保存在打开该文件的浏览器里。在线账单使用本站数据库，由同行人共享。物品清单的勾选、新增、改名和删除保存在当前浏览器，按旅行 ID 区分。通过各组的「编辑」入口改名或删除，点「保存」应用。重新生成时保持已有物品的名称和分组，便于找回它们的准备状态。
+本地网页的费用保存在打开该文件的浏览器里。在线账单使用发布平台的数据库（Cloudflare 版和 Sites 版为 D1 数据库，Claude 版为 Artifact 数据库），由同行人共享。物品清单的勾选、新增、改名和删除保存在当前浏览器，按旅行 ID 区分。通过各组的「编辑」入口改名或删除，点「保存」应用。重新生成时保持已有物品的名称和分组，便于找回它们的准备状态。

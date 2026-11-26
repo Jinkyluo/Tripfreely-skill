@@ -10,6 +10,8 @@ const { positionals, values } = parseArgs({
     local: { type: 'string' },
     gallery: { type: 'string' },
     site: { type: 'string' },
+    claude: { type: 'string' },
+    cloudflare: { type: 'string' },
     cover: { type: 'string' },
     icon: { type: 'string' },
     theme: { type: 'string' },
@@ -276,8 +278,8 @@ function render({ template, client, layout, theme, trip, mode, cover, icon }) {
 }
 
 async function main() {
-  if (positionals.length !== 1 || (!values.local && !values.site && !values.gallery)) {
-    throw new Error('用法：node build.mjs trip.json [--local guide.html] [--gallery components.html] [--site site-directory] [--cover cover.jpg] [--icon icon.png] [--theme plush-note]');
+  if (positionals.length !== 1 || (!values.local && !values.site && !values.gallery && !values.claude && !values.cloudflare)) {
+    throw new Error('用法：node build.mjs trip.json [--local guide.html] [--gallery components.html] [--site site-directory] [--claude claude-guide.html] [--cloudflare cloudflare-directory] [--cover cover.jpg] [--icon icon.png] [--theme plush-note]');
   }
 
   const [raw, template, client, layout, cover, icon] = await Promise.all([
@@ -314,6 +316,55 @@ async function main() {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, render({ ...page, mode: 'local' }));
     console.log(target);
+  }
+  if (values.claude) {
+    // Claude Artifact 版：账单读写走 Artifact db（发布时声明 capabilities: {db: {}}）。
+    const target = resolve(values.claude);
+    const adapter = await readFile(resolve(root, 'assets/claude-ledger.js'), 'utf8');
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, render({ ...page, mode: 'claude', client: adapter + '\n' + client }));
+    console.log(target);
+  }
+  if (values.cloudflare) {
+    // 用户自己的 Cloudflare 账号：与 Sites 版同一个 Worker 和 D1 账单，用 wrangler 部署，任何能跑命令行的 agent 都能接手。
+    const directory = resolve(values.cloudflare);
+    const runtime = await readFile(resolve(root, 'assets/site-worker.mjs'), 'utf8');
+    const ids = trip.days.map(day => day.id);
+    await mkdir(resolve(directory, 'worker'), { recursive: true });
+    const identityPath = resolve(directory, 'travel-id.txt');
+    try {
+      await writeFile(identityPath, trip.id + '\n', { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if ((await readFile(identityPath, 'utf8')).trim() !== trip.id) {
+        throw new Error('发布目录已有另一趟旅行，请使用新的目录');
+      }
+    }
+    await writeFile(resolve(directory, 'worker/index.js'), `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n${runtime}`);
+    await mkdir(resolve(directory, 'migrations'), { recursive: true });
+    try {
+      await copyFile(resolve(root, 'assets/migrations/0000_expense_days.sql'), resolve(directory, 'migrations/0000_expense_days.sql'), 1);
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+    const configPath = resolve(directory, 'wrangler.json');
+    const existing = await readFile(configPath, 'utf8').then(JSON.parse).catch(error => {
+      if (error.code === 'ENOENT') return {};
+      throw new Error('wrangler.json 无法读取：' + error.message);
+    });
+    const name = ('travel-' + trip.id).slice(0, 63).replace(/-+$/, '');
+    // 保留已有的 name 与 d1_databases（含 database_id），重建不会换站点或丢账单。
+    await writeFile(configPath, JSON.stringify({
+      name,
+      compatibility_date: '2026-11-01',
+      workers_dev: true,
+      ...existing,
+      main: 'worker/index.js',
+    }, null, 2) + '\n');
+    await writeFile(resolve(directory, '.gitignore'), '.wrangler/\n.dev.vars*\nnode_modules/\n', { flag: 'wx' }).catch(error => {
+      if (error.code !== 'EEXIST') throw error;
+    });
+    console.log(directory);
   }
   if (values.site) {
     const directory = resolve(values.site);
