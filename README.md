@@ -34,6 +34,7 @@ assets/
   migrations/               D1 账单表结构
   gallery.*                 组件预览页
 tests/                      测试（见下文）
+tools/release.mjs           发版脚本（只给开发用，不进用户版）
 ```
 
 ## 四种输出
@@ -73,16 +74,36 @@ tests/                      测试（见下文）
 
 ## 发版
 
-1. 把 CHANGELOG 里「未发版」的条目移到新版本号下，写上日期。
-2. 把 `VERSION.txt` 改成 `vX.Y（YYYY-MM-DD HH:MM 发版）`。
-3. 在上一级目录重新打包，排除 `.DS_Store` 和 `.git`：
+### 规则
 
-   ```bash
-   cd .. && rm -f travel-guide-skill.zip && zip -rqX travel-guide-skill.zip travel-guide -x '*.DS_Store' 'travel-guide/.git/*'
-   ```
+- **用户版只给最新版本。** 上一级目录只放一个 `travel-guide-skill.zip`，每次发版直接覆盖，不保留旧版 zip。旧版本靠 git 标签找回，比如：`git archive --format=zip --prefix=travel-guide/ -o v1.0.zip v1.0 SKILL.md VERSION.txt assets references scripts`。
+- **用户版只含运行必需的文件**，按白名单打包：`SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/`。README、CHANGELOG、AGENTS/CLAUDE、`tests/`、`tools/`、`.gitignore`、`.git` 一律不进用户版。白名单写在 `tools/release.mjs` 的 `SHIP` 里。
+- **新增文件放对位置**：skill 运行时要用的放进上面那几个目录；只给开发用的放到 `tests/` 或 `tools/`，或者放在根目录。放错位置的话，用户版里会缺文件，或者混进开发文件。
+- **版本号**用 `vX.Y`。修 bug、改文案升 `X.Y.Z` 的最后一位；新增功能升 `Y`；行为或数据格式不兼容的大改升 `X`。
+- **什么时候发版**：只有用户要求时才发。agent 平时只提交，不发版。
+- `VERSION.txt` 写的是最近一次发版的版本号；发版之后、下次发版之前的改动记在 CHANGELOG「未发版」下。
 
-4. 解压对比一次，确认 zip 与目录一致（`.git` 除外）。
-5. 提交，并打标签：`git tag vX.Y`。
+### 步骤
+
+先预检，这一步什么都不改：
+
+```bash
+node tools/release.mjs v1.0 --agent "Claude Code" --dry-run
+```
+
+通过后正式发版：
+
+```bash
+node tools/release.mjs v1.0 --agent "Claude Code"
+```
+
+脚本会依次做这些事，任何一步失败都会停下：
+1. 检查工作区干净、标签不重复。
+2. 跑两组测试。
+3. 预打包，在解压出来的副本上检查文件白名单，并用包里的示例行程试构建一次。
+4. 把 CHANGELOG「未发版」下的条目归到新版本号下，并改写 `VERSION.txt`。
+5. 提交 `发版 vX.Y`，打标签。
+6. 用 `git archive` 按白名单从标签打出 zip，覆盖 `../travel-guide-skill.zip`，再解压检查一次。
 
 ## 已知未验证
 

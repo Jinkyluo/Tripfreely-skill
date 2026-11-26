@@ -28,6 +28,7 @@
 **开发基础设施**
 - 新增 `README.md`、`CHANGELOG.md`、`AGENTS.md`、`CLAUDE.md`、`tests/`。
 - 建立本地 git 仓库（无远程），提交身份统一为 `Ron`，各 agent 在提交说明末尾用 `Agent:` 行标明自己。第一个提交是原版，第二个提交是今天的全部改动。
+- 新增发版规则与 `tools/release.mjs`：用户版只保留最新一个 zip，按白名单只打包 `SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/`；发版前自动跑测试，并在解压副本上试构建。
 - 源码改放在 `Documents/Skills/travel-guide-skill/travel-guide/`，`~/.claude/skills/travel-guide` 改为指向这里的链接。
 
 ## 原版（来源 zip，文件时间 2026-11-25 至 2026-11-26 16:30）
