@@ -62,11 +62,40 @@
     '👟': ['green','<path d="M4 10c2 0 4-2 5-5l4 6 5 2c2 1 3 2 3 4v2H3v-5c0-2 0-3 1-4Zm-1 7h18M11 10l2-1m1 3 2-1"/>'],
     '🎟': ['yellow','<path d="M3 7h18v4a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm10 0v2m0 3v1m0 3v2"/>'],
     '🌳': ['green','<path d="M12 21v-5m-6 0a4 4 0 0 1-2-7 5 5 0 0 1 8-5 5 5 0 0 1 8 5 4 4 0 0 1-2 7H6Z"/>'],
+    '🚕': ['yellow','<path d="m5 11 2-5h10l2 5M5 11h14l2 3v4H3v-4l2-3Zm0 7v2m14-2v2m-13-4h2m8 0h2M10 6V3h4v3"/>'],
+    '🚆': ['blue','<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M9 21l1-3m5 3-1-3M9 14.5h1m4 0h1"/>'],
+    '🛍': ['yellow','<path d="M5 8h14l-1 13H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/>'],
+    '💵': ['green','<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 10v4m12-4v4"/>'],
+    '💳': ['green','<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'],
+    '👗': ['yellow','<path d="M9 3h6l-1 5 5 13H5l5-13-1-5Zm1 5h4"/>'],
+    '📞': ['blue','<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>'],
+    '📱': ['blue','<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'],
+    '📅': ['yellow','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M8 14h2m4 0h2M8 17h2"/>'],
+    '☕': ['yellow','<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Zm13 1h1a3 3 0 0 1 0 6h-1M8 3v3m4-3v3M3 22h16"/>'],
+    '🍽': ['yellow','<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3m7 18V3c-2 1-3 4-3 8h3"/>'],
+    '🛕': ['green','<path d="M12 2v3m-7 6 7-6 7 6M4 11h16M6 11v9m12-9v9M10 20v-5h4v5M3 21h18"/>'],
+    '☀': ['yellow','<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+    '☔': ['blue','<path d="M3 12a9 9 0 0 1 18 0H3Zm9 0v7a2 2 0 0 0 4 0"/>'],
+    '🔌': ['blue','<path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0V7Zm6 10v5"/>'],
+    '🕒': ['yellow','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+    '📍': ['blue','<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/>'],
+    '⚠': ['yellow','<path d="M12 3 2 20h20L12 3Zm0 6v5m0 3v.5"/>'],
+    '💡': ['yellow','<path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-4 10.5c1 1 1.5 2 1.5 3h5c0-1 .5-2 1.5-3A6 6 0 0 0 12 3Z"/>'],
     '📌': ['yellow','<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Zm3 11v7"/>']
+  };
+  // Near-synonyms share one drawing so agents can pick whichever emoji reads best.
+  const travelIconAliases = {
+    '🏩': '🏨', '🛏': '🏨', '🚐': '🚌', '🚙': '🚗', '🚘': '🚗', '🚖': '🚕', '🚉': '🚆', '🚄': '🚆', '🚅': '🚆',
+    '🚈': '🚇', '🛬': '✈', '🛫': '✈', '🚢': '⛴', '🛳': '⛴', '🎫': '🎟', '🌲': '🌳', '🌴': '🌳', '🏖': '🌊',
+    '💰': '💵', '💴': '💵', '💲': '💵', '👕': '🧥', '👖': '👗', '☎': '📞', '📲': '📱', '🗓': '📅', '📆': '📅',
+    '🍵': '☕', '🧋': '☕', '🍴': '🍽', '🍜': '🍽', '🍲': '🍽', '🥢': '🍽', '🏛': '🛕', '🏯': '🛕', '⛩': '🛕',
+    '🌞': '☀', '🧴': '☀', '🌂': '☔', '🌧': '☔', '🔋': '🔌', '⏰': '🕒', '⏱': '🕒', '⌛': '🕒', '🗺': '📍',
+    '❗': '⚠', '🚨': '⚠', '📝': '📌'
   };
   function decorativeIcon(value) {
     if (!lineIconMode) return html(value);
-    const key = String(value || '📌').replace(/\uFE0F/g, '');
+    const raw = String(value || '📌').replace(/\uFE0F/g, '');
+    const key = travelIconAliases[raw] || raw;
     const [tone, drawing] = travelIcons[key] || travelIcons['📌'];
     return `<svg class="line-icon" data-tone="${tone}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${drawing}</svg>`;
   }

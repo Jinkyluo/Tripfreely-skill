@@ -30,6 +30,15 @@ try {
   await writeFile(configPath, JSON.stringify(config));
   build('--cloudflare', join(out, 'cf'));
   check((await readFile(configPath, 'utf8')).includes('keep-me'), 'Cloudflare 重建保留 database_id');
+  // 笔记风格图标：别名都指向已有图标，trip-format.md 里列出的 emoji 都有图标
+  const client = await readFile(join(root, 'assets/client.js'), 'utf8');
+  const block = name => client.match(new RegExp('const ' + name + ' = \\{([\\s\\S]*?)\\n  \\};'))[1];
+  const icons = new Set([...block('travelIcons').matchAll(/^\s*'([^']+)':/gm)].map(m => m[1]));
+  const aliases = [...block('travelIconAliases').matchAll(/'([^']+)':\s*'([^']+)'/g)];
+  check(aliases.length > 0 && aliases.every(([, , to]) => icons.has(to)), '图标别名都指向已有图标');
+  const format = await readFile(join(root, 'references/trip-format.md'), 'utf8');
+  const listed = format.match(/笔记风格已有线性图标的 emoji：([^；]+)/)[1].match(/\p{Extended_Pictographic}/gu);
+  check(listed.length >= 30 && listed.every(e => icons.has(e)), 'trip-format 列出的 emoji 都有线性图标');
   console.log(ok + ' checks passed');
 } finally {
   await rm(out, { recursive: true, force: true });

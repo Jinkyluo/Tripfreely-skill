@@ -4,6 +4,17 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 曼谷模拟后的修复
+
+用 skill 模拟了一次「曼谷元旦三日」的完整规划（从零规划 → 方案 → 本地网页），修了过程中发现的问题。
+
+- `assets/client.js`：笔记风格的线性图标从 20 个增加到 39 个，新增打车、火车、购物、现金、银行卡、衣着、电话、手机、日历、咖啡、餐饮、寺庙、晴天、雨天、充电、时间、地点、注意、小贴士；另加近义 emoji 别名（如 🚖→🚕、🍜→🍽、🏛→🛕、🗓→📅）。只影响笔记风格，其它主题照常显示 emoji；`local`、`online`、`claude` 三种模式共用同一段代码，行为一致。
+- `references/trip-format.md`：列出笔记风格已有图标的 emoji；规定时间轴的项目和备注只写文字，不放 emoji（🍽 这类在正文字体里会显示成方框）。
+- `references/planning-workflow.md`：写明旅行目录的默认位置（用户文档目录下的 `Trips/<旅行 ID>/`，不放进 Skill 目录和临时目录；没有长期保存的文件夹时提醒用户下载保存）；预览工具打不开 `file://` 时，在本机起静态服务检查，检查完关掉并清掉测试数据。
+- `tests/build.test.mjs`：新增 2 项检查，图标别名都指向已有图标，trip-format 里列出的 emoji 都有图标。
+- 测试：`build.test.mjs` 10 项、`claude-ledger.test.mjs` 10 项通过；浏览器里用 27 条提示逐个看过新图标，全部显示为线性图标，没有退回图钉。
+- 未验证：新图标在 `plush-sky`、`plush` 等其它主题下不生效是预期行为，没有逐个主题截图核对；新图标在 Android 和 iOS 真机上的显示。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）
 
 - 发版命名规则：用户版 zip 命名为 `travel-guide-release-vX.Y.zip`，发版后自动删除旧版本 zip；开发版文件夹固定为 `travel-guide-dev`。名字全用英文，避免命令行转义问题。
