@@ -4,6 +4,12 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）
+
+- 发版命名规则：用户版 zip 命名为 `travel-guide-release-vX.Y.zip`，发版后自动删除旧版本 zip；开发版文件夹固定为 `travel-guide-dev`。名字全用英文，避免命令行转义问题。
+- `tools/release.mjs`：先打到临时文件，检查通过后才改名并清理旧版，检查失败时旧版不受影响。
+- 开发版路径变为 `Documents/Skills/travel-guide-skill/travel-guide-dev/`，`~/.claude/skills/travel-guide` 链接已同步更新。
+
 ## v1.0（2026-11-26）
 
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）

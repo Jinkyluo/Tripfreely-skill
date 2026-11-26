@@ -24,6 +24,7 @@
 8. **不把密钥写进文件。** 账单口令、会话密钥、API 令牌都不写进这个目录。测试用的口令只放在临时目录。
 9. **一次只让一个 agent 改。** 两个 agent 同时改同一个工作目录会互相覆盖。开始前运行 `git status`：有别人没提交的改动，先停下来问用户。
 10. **新文件放对位置。** 运行时要用的放进 `assets/`、`references/`、`scripts/`，只有这些目录和 `SKILL.md`、`VERSION.txt` 会进用户版；开发用的放进 `tests/` 或 `tools/`。
+11. **不改文件夹和 zip 的名字。** 开发版文件夹固定叫 `travel-guide-dev`，用户版 zip 由发版脚本命名为 `travel-guide-release-vX.Y.zip`，规则见 README「发版」。
 
 ## git
 
