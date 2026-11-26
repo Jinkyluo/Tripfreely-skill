@@ -1124,7 +1124,7 @@
   renderItinerary();
   if (data.mode === 'gallery') {
     window.renderTravelGallery({
-      days, theme: data.trip.theme, updateModeTabs,
+      days, updateModeTabs,
       samplePacking(view) { mountPacking(view); },
       selectDay(index) { activeIndex = index; renderItinerary(); },
       sampleExpenses(index, editing = false) {

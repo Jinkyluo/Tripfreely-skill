@@ -4,6 +4,12 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 清理组件预览页
+
+- `assets/gallery.js`：删掉为其它主题写的分支（`notebook` 判断、「色彩与渐变」「封面与玻璃胶囊」等备用标题和变量列表），标题固定为「笔记风格」，不再接收 `theme` 参数；`assets/client.js` 相应不再传 `theme`。
+- `assets/themes/plush-note.css`：删掉已无人读取的 `--note-icon-style` 变量。
+- 测试：`build.test.mjs` 14 项、`claude-ledger.test.mjs` 10 项通过；清理前后各生成一份组件预览，在浏览器里对比，所有分区和标题一致，控制台无报错。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 只保留笔记风格主题
 
 - 删除 `plush`、`plush-sky`、`minimal-light`、`classic` 四个主题。`plush-note` 原先继承 `plush.css`，现在把 `plush.css` 的内容并进 `plush-note.css`，去掉 `extends` 行；用示例行程对比，合并前后生成的本地版和组件预览只差那一行注释。
@@ -12,7 +18,7 @@
 - `references/themes.md` 改写为单主题说明；`SKILL.md`、`trip-format.md`、`planning-workflow.md`、`note-theme.md`、`README.md` 去掉多主题的说法。
 - `tests/build.test.mjs`：新增「只剩 plush-note 一个主题」「旧主题名自动改用笔记风格」两项，共 14 项。
 - 测试：`build.test.mjs` 14 项、`claude-ledger.test.mjs` 10 项通过。
-- 未验证：`assets/gallery.js` 里还留着为非笔记风格写的分支（`notebook` 为假时的写法），现在走不到，没有删；已发布到线上的旧主题攻略，重新发布后会换成笔记风格，没有实际试过。
+- 未验证：已发布到线上的旧主题攻略，重新发布后会换成笔记风格，没有实际试过。
 
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 当日提示统一用线性图标
 

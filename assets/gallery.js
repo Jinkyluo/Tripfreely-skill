@@ -1,6 +1,6 @@
 /* The catalog collects actual rendered guide components from the demo trip.
    Gallery-only interactions are in-memory; no ledger storage or network writes. */
-window.renderTravelGallery = function({days, theme, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs}) {
+window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs}) {
   const q = (s) => document.querySelector(s);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -16,8 +16,7 @@ window.renderTravelGallery = function({days, theme, selectDay, sampleExpenses, s
     return node;
   };
   const sections = el('div','gallery-shell');
-  const themeName = ({'plush-note':'笔记风格'})[theme] || theme;
-  const notebook = getComputedStyle(document.documentElement).getPropertyValue('--note-icon-style').trim() === 'line';
+  const themeName = '笔记风格';
   const header = el('header','gallery-header');
   header.append(el('div','gallery-kicker','TRAVEL GUIDE / THEME LIBRARY'),
     el('h1','',themeName),
@@ -38,23 +37,23 @@ window.renderTravelGallery = function({days, theme, selectDay, sampleExpenses, s
   const select = (predicate) => selectDay(pick(predicate));
   const palette=section('01 / 主题基础','共享颜色、字体、圆角和动效；修改主题文件即可重新生成。');
   const computed = getComputedStyle(document.documentElement);
-  const tokens = notebook ? ['--bg','--paper','--paper-warm','--panel','--ink','--muted','--blue','--green','--yellow','--tint-blue','--tint-cream','--tint-green','--nav-bg','--pending-bg','--booked-bg','--priority-ink'] : ['--bg','--paper','--panel','--panel-tint','--ink','--muted','--dark','--accent','--flight-card-bg','--note-icon-bg','--nav-bg','--priority-ink'];
+  const tokens = ['--bg','--paper','--paper-warm','--panel','--ink','--muted','--blue','--green','--yellow','--tint-blue','--tint-cream','--tint-green','--nav-bg','--pending-bg','--booked-bg','--priority-ink'];
   const swatches=el('div','gallery-token-grid');
   for(const key of tokens) {
     const value=computed.getPropertyValue(key).trim();if(!value)continue;
     const card=el('div','gallery-token'), swatch=el('div','gallery-swatch');
     swatch.style.background=value;card.append(swatch,el('strong','',key),el('code','',value));swatches.append(card);
   }
-  tile(palette,notebook?'色彩与语义状态':'色彩与渐变','theme tokens',[swatches],'wide');
+  tile(palette,'色彩与语义状态','theme tokens',[swatches],'wide');
   const spec=el('div','gallery-spec');
-  for(const [label,key] of (notebook ? [['标题字体','--font-heading'],['正文字体','--font-body'],['容器圆角','--sheet-radius'],['产品卡片圆角','--card-radius'],['标签圆角','--chip-radius'],['浮起卡片阴影','--card-shadow'],['缓停曲线','--motion-spring'],['账单分类滑动','--motion-soft-duration'],['按钮悬停','--motion-hover-duration']] : [['系统字体','--font-body'],['卡片圆角','--card-radius'],['大卡片圆角','--large-card-radius'],['阴影','--card-shadow'],['弹簧时长','--motion-spring-duration'],['账单分类滑动','--motion-soft-duration']])){
+  for(const [label,key] of [['标题字体','--font-heading'],['正文字体','--font-body'],['容器圆角','--sheet-radius'],['产品卡片圆角','--card-radius'],['标签圆角','--chip-radius'],['浮起卡片阴影','--card-shadow'],['缓停曲线','--motion-spring'],['账单分类滑动','--motion-soft-duration'],['按钮悬停','--motion-hover-duration']]){
     const value=computed.getPropertyValue(key).trim();if(!value)continue;
     const line=el('div','');line.append(el('b','',label+' · '),document.createTextNode(value));spec.append(line);
   }
   tile(palette,'字体、圆角、阴影、动效','foundation',[spec]);
 
   const nav=section('02 / 封面与导航','日期使用圆角矩形，切换栏目时文字下划线滑到选中项。');
-  tile(nav,notebook?'封面与纸质信息标签':'封面与玻璃胶囊','hero / pill',[copy('.hero')],'wide');
+  tile(nav,'封面与纸质信息标签','hero / pill',[copy('.hero')],'wide');
   const tabs=copy('.mode-tabs');
   tabs.addEventListener('click', event => {
     const selected = event.target.closest('.mode-tab');
@@ -73,7 +72,7 @@ window.renderTravelGallery = function({days, theme, selectDay, sampleExpenses, s
   select(d=>d.lodging?.address);
   const lodgingCard=copy('#stay');
   const lodgingNodes=[lodgingCard];
-  if(notebook && lodgingCard.querySelector('.stay-status')){
+  if(lodgingCard.querySelector('.stay-status')){
     const stateRow=el('div','gallery-demo-actions');
     for(const [status,label] of [['pending','待确认'],['booked','已预订']]){
       const badge=lodgingCard.querySelector('.stay-status').cloneNode(true);
