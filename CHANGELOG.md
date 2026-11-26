@@ -4,6 +4,18 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 卡片细节向 Symmetry 设计靠拢
+
+对照 Symmetry 设计分析（`design.md` 与 `design-preview.html`）里的任务卡片规格，调整 `assets/themes/plush-note.css`：
+- 白色卡片阴影改为 Symmetry 浮起卡片的双层阴影 `0 1px 3px rgba(46,41,38,.05), 0 18px 40px -26px rgba(46,41,38,.30)`。
+- 住宿、航班、日账单、物品清单四种白卡片的内边距统一为上下 20px、左右 22px（350px 以下 18px 16px），原来是 15–18px 不等。
+- 图标块底色从浅蓝改为 6% 暖墨半透明底、墨色线条，颜色只留给状态胶囊和导航按钮；用半透明是为了在白卡片和浅黄提示卡上都看得清。
+- 时间轴备注和当日提示内容从 13px 调到 14px；「待确认」等状态胶囊和「导航」按钮文字从 11px 调到 12px。
+- 当日提示卡的描边按用户意见保留（去掉后和页面底色拉不开对比）。
+- `references/note-theme.md` 同步更新。
+- 测试：`build.test.mjs` 14 项、`claude-ledger.test.mjs` 10 项通过；手机宽度下看过行程、当日提示、旅行费用和物品清单，四种卡片的内边距和阴影都已生效。
+- 未验证：桌面宽屏下的整体观感、手机真机显示。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 清理组件预览页
 
 - `assets/gallery.js`：删掉为其它主题写的分支（`notebook` 判断、「色彩与渐变」「封面与玻璃胶囊」等备用标题和变量列表），标题固定为「笔记风格」，不再接收 `theme` 参数；`assets/client.js` 相应不再传 `theme`。

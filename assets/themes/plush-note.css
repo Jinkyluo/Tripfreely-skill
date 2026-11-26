@@ -321,7 +321,7 @@
   --card-border: 1px solid var(--line-strong);
   --control-border: 1px solid #EDECEA;
   --field-border: 1px solid var(--line);
-  --card-shadow: 0 2px 8px rgba(46,41,38,.035);
+  --card-shadow: 0 1px 3px rgba(46,41,38,.05), 0 18px 40px -26px rgba(46,41,38,.30);
   --control-shadow: none;
   --knob-shadow: 0 1px 3px rgba(46,41,38,.10);
   --receipt-shadow: var(--card-shadow);
@@ -356,7 +356,7 @@
 :root .city,:root .dotrow{font-size:13px}
 :root .activity{font-size:18px;font-weight:500;letter-spacing:-.01em}
 :root .time{font-weight:500;font-size:12px}
-:root .note{font-size:13px;line-height:1.55}
+:root .note{font-size:14px;line-height:1.5}
 :root .stay-details h3{font-family:var(--font-body);font-size:20px;font-weight:500;line-height:1.22;letter-spacing:-.01em}
 :root .day-notes h3,:root .day-notes strong{font-size:15px;font-weight:500}
 :root .expense-modal h3,:root .bill-top h2{font-family:var(--font-heading);font-weight:500;letter-spacing:-.03em}
@@ -381,7 +381,7 @@
 :root .flight-meta .priority{background:var(--flight-priority-bg);color:var(--priority-ink);border:1px solid rgba(180,83,9,.25);font-weight:500}
 :root .stay-card{border-radius:28px}
 :root .stay-label{font-weight:500}
-:root .stay-status{font-weight:500;border:1px solid rgba(180,83,9,.30)}
+:root .stay-status{font-size:12px;padding:5px 10px;font-weight:500;border:1px solid rgba(180,83,9,.30)}
 :root .stay-status[data-status="booked"]{border-color:rgba(64,170,74,.35)}
 :root .day-notes{background:var(--tint-cream);border:1px solid rgba(139,94,31,.14);box-shadow:none;border-radius:24px}
 :root .day-photo{border-radius:24px;box-shadow:none}
@@ -396,14 +396,17 @@
 :root .trip-total-card::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.10;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E")}
 
 /* Monoline travel symbols replace emoji visually; original data remains intact. */
-:root .stay-icon,:root .day-note-icon{width:34px;height:34px;border-radius:10px;background:var(--tint-blue);color:var(--nav-ink)}
+:root .stay-icon,:root .day-note-icon{width:34px;height:34px;border-radius:10px;background:rgba(46,41,38,.06);color:var(--ink)}
 :root .line-icon{width:18px;height:18px;display:block;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 
 /* Keep the action hierarchy stable: quiet background feedback, no inversion. */
 :root .stay-nav>span,:root .navpin{background:var(--nav-bg);color:var(--nav-ink);border:1px solid rgba(47,149,198,.34);font-weight:500}
 :root .stay-nav>span{min-height:30px;padding:0 10px}
 :root .navpin{font-size:0!important;opacity:1;min-width:46px;height:30px;padding:0 10px;border-radius:999px}
-:root .navpin::after{content:"导航";font-size:11px}
+:root .navpin::after{content:"导航";font-size:12px}
+/* White floating cards share one inset, matching the Symmetry task card (20px 22px). */
+:root :is(.stay-card,.flight-card,.expense-day-card,.packing-group){padding:20px 22px}
+:root .day-notes ul{font-size:14px}
 :root .expense-btn:not(.primary),:root .bill-back{background:var(--paper);color:var(--ink)}
 :root .expense-btn.primary{background:var(--dark);color:var(--on-dark)}
 :root .expense-btn:disabled{opacity:.55;cursor:default}
@@ -429,12 +432,11 @@
   :root h1{font-size:40px}
   :root .head h2,:root .expense-day-card h2{font-size:32px}
   :root .flight-clock{font-size:27px}
-  :root .flight-card{padding:20px 18px 17px}
   :root .sub{font-size:15px}
   :root .activity{font-size:17px}
   :root .navpin{background:var(--nav-bg);color:var(--nav-ink)}
 }
-@media(max-width:350px){:root .flight-clock{font-size:23px}:root .flight-card{padding:18px 14px 15px}}
+@media(max-width:350px){:root .flight-clock{font-size:23px}:root :is(.stay-card,.flight-card,.expense-day-card,.packing-group){padding:18px 16px}}
 @media(prefers-reduced-motion:reduce){
  :root :is(.expense-btn,.bill-back,.stay-nav>span,.navpin){transition:none}
  :root .expense-modal-backdrop:not(.is-hidden) .expense-modal{animation:none}
