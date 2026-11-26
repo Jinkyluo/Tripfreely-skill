@@ -530,7 +530,6 @@
     byId('expenseCity').textContent = day.city;
     if (openedCategory && rowsEl.contains(openedCategory.trigger)) closeCategoryMenu();
     saveButton.textContent = draft ? '保存' : '编辑';
-    addButton.classList.toggle('primary', !draft);
     saveButton.classList.toggle('primary', Boolean(draft));
     addButton.disabled = busy || Boolean(draft);
     saveButton.disabled = busy || (!draft && rows.length === 0);

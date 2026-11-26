@@ -143,7 +143,7 @@ main{width:92vw;padding:27px 0 46px}
 .packing-delete span{display:grid;place-items:center;width:24px;height:24px;border:1px solid currentColor;border-radius:50%;font-size:18px;line-height:1}
 .packing-rename{margin:4px 0}
 .packing-empty{min-height:44px;display:flex;align-items:center;border-top:1px solid var(--line)}
-.packing-add{border-top:1px solid var(--line)}
+.packing-add{border-top:1px solid var(--line);padding-top:12px}
 .packing-add summary{display:flex;align-items:center;list-style:none;color:var(--ink)}
 .packing-add summary::-webkit-details-marker{display:none}
 .packing-form{display:flex;gap:8px;padding-bottom:4px}
@@ -152,7 +152,15 @@ main{width:92vw;padding:27px 0 46px}
 .packing-view :is(button,input,summary):focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 @media(max-width:780px){.packing-grid{grid-template-columns:minmax(0,1fr);gap:12px}}
 .expense-view{border-top:1px solid var(--line);margin-top:13px;padding-top:25px}
-.expense-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+/* Card-level actions: edit sits top-right of the card it edits; adding lives inside the card as a dashed capsule. */
+.expense-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.expense-card-head .dotrow{flex:1;min-width:0}
+.expense-edit{flex:0 0 auto;min-height:32px;margin:-6px -4px 0 0;padding:0 4px;border:0;border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.expense-edit.primary{padding:0 14px;margin-right:0;background:var(--dark);color:var(--on-dark)}
+.expense-edit:disabled{opacity:.45;cursor:default}
+.expense-add,.packing-add summary{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;border:1px dashed rgba(46,41,38,.24);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:500;cursor:pointer;list-style:none}
+.expense-add{margin:12px 0 6px}
+.expense-add:disabled{opacity:.45;cursor:default}
 .expense-btn{height:48px;border:var(--control-border);border-radius:var(--control-radius);background:var(--paper);color:var(--ink);font-weight:700;cursor:pointer;box-shadow:var(--control-shadow)}
 .expense-btn.primary{background:var(--dark);border-color:var(--dark);box-shadow:none;color:var(--on-dark)}
 .expense-day-card{background:var(--paper);border:var(--card-border);border-radius:var(--large-card-radius);padding:20px;box-shadow:var(--card-shadow)}
@@ -178,7 +186,7 @@ main{width:92vw;padding:27px 0 46px}
 .trip-total-title{font-size:16px;font-weight:700}
 .trip-total-sub{font-size:12px;color:var(--muted);margin-top:3px}
 .trip-total-value{font-size:29px;font-weight:800;color:var(--total-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.strip.is-hidden,.expense-view.bill-open>.expense-actions,.expense-view.bill-open>.expense-day-card,.expense-view.bill-open>.trip-total-card{display:none!important}
+.strip.is-hidden,.expense-view.bill-open>.expense-day-card,.expense-view.bill-open>.trip-total-card{display:none!important}
 .bill-view{border-top:1px solid var(--line);padding-top:18px}
 .bill-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:16px}
 .bill-back{height:44px;border:var(--control-border);border-radius:var(--control-radius);background:var(--paper);color:var(--ink);padding:0 15px;font-weight:700;cursor:pointer;box-shadow:var(--control-shadow)}

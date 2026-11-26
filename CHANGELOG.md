@@ -4,6 +4,18 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 新增和编辑统一放进卡片：「＋ 记一笔」
+
+- 规则统一为：新增和编辑都放在它所属的卡片里。卡片右上角是文字按钮「编辑」，编辑中变成深色「保存」；新增是卡片里的虚线胶囊按钮。
+- 旅行费用：去掉页面顶部的「＋ 新增项目」「编辑」两个大按钮（`.expense-actions`）。`assets/template.html` 在日账单卡片里加了 `.expense-card-head`（日期行 + 右上角「编辑」），日期标题下放「＋ 记一笔」（`#expenseAddBtn`，放在顶部，当天记多少笔都不用往下滑）。按钮 ID 不变，`client.js` 的记账逻辑不变，只去掉了给新增按钮切换主次样式的一行。弹窗标题「新增费用」改为「记一笔」。
+- 物品清单：「＋ 新增物品」改成同样的虚线胶囊，留在列表底部。
+- `assets/layout.css`：新增 `.expense-card-head`、`.expense-edit`、`.expense-add` 样式，`.packing-add summary` 共用虚线胶囊样式。
+- `assets/gallery.js`：组件预览改为直接用日账单卡片里的按钮，分区标题改为「记一笔、编辑与日账单」。
+- `SKILL.md` 的按钮规则、`references/publishing-claude.md` 的按钮名同步。
+- `tests/build.test.mjs`：新增「记账的编辑和『记一笔』都在日账单卡片里」，共 18 项。
+- 测试：三组测试共 38 项通过；手机宽度下试过记账页的编辑→保存、「记一笔」打开弹窗、物品清单展开新增输入框，组件预览页无报错。用户自己记的账和勾选没有改动。
+- 未验证：`online`（Cloudflare/Sites）和 `claude` 模式没有单独打开看，它们和本地版用同一模板和脚本。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 全程总金额卡换线性图标
 
 - `assets/template.html`：去掉「全程总金额」卡里的 `▣` 字符；`assets/client.js` 新增线性图标 `receipt`（账单小票），页面加载时画进这个位置。

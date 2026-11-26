@@ -88,9 +88,9 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   const expenses=section('04 / 费用与账单','以下均为演示金额，不连接真实账本。');
   const dayIndex=pick(d=>d.items.length>1);
   sampleExpenses(dayIndex);
-  const actions=copy('.expense-actions',true);actions.querySelectorAll('button').forEach(b=>b.disabled=false);
   const total=copy('.trip-total-card');
-  tile(expenses,'新增、编辑与日账单','expense-day-card',[actions,copy('.expense-day-card')]);
+  const dayCard=copy('.expense-day-card',true);dayCard.querySelectorAll('button').forEach(b=>b.disabled=false);
+  tile(expenses,'记一笔、编辑与日账单','expense-day-card',[dayCard]);
   sampleExpenses(dayIndex,true);
   tile(expenses,'费用编辑、分类、拖拽与删除','expense-row.editing',[copy('.expense-day-card')],'wide');
   tile(expenses,'全程总额','trip-total-card',[total]);
@@ -118,11 +118,11 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   inlineForm.querySelector('form').addEventListener('submit',e=>{e.preventDefault();showToast()});
   inlineForm.querySelector('button[type="button"]').addEventListener('click',()=>inlineForm.querySelector('form').reset());
   const demoButtons=el('div','gallery-demo-actions');
-  for(const [name,fn] of [['新增费用',()=>openDialog(addModal)],['账单口令',()=>openDialog(lockModal)],['提示消息',showToast]]){
-    const button=el('button','expense-btn'+(name==='新增费用'?' primary':''),name);button.type='button';button.addEventListener('click',fn);demoButtons.append(button);
+  for(const [name,fn] of [['记一笔',()=>openDialog(addModal)],['账单口令',()=>openDialog(lockModal)],['提示消息',showToast]]){
+    const button=el('button','expense-btn'+(name==='记一笔'?' primary':''),name);button.type='button';button.addEventListener('click',fn);demoButtons.append(button);
   }
-  actions.querySelector('#expenseAddBtn').addEventListener('click',()=>openDialog(addModal));
-  actions.querySelector('#expenseEditSaveBtn').addEventListener('click',()=>{const editing=sections.querySelector('.expense-row.editing');editing?.scrollIntoView({behavior:'smooth',block:'center'});editing?.querySelector('input')?.focus()});
+  dayCard.querySelector('#expenseAddBtn').addEventListener('click',()=>openDialog(addModal));
+  dayCard.querySelector('#expenseEditSaveBtn').addEventListener('click',()=>{const editing=sections.querySelector('.expense-row.editing');editing?.scrollIntoView({behavior:'smooth',block:'center'});editing?.querySelector('input')?.focus()});
   tile(forms,'实际弹窗及通知','expense-modal / toast',[demoButtons]);
   tile(forms,'费用表单输入态','expense-form',[inlineForm]);
   const inlineLock=copy('#expenseLock .expense-modal');
