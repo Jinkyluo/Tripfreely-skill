@@ -1,6 +1,7 @@
 // 发版脚本（只给开发用，不进用户版）。
 // 用法：node tools/release.mjs v1.0 --agent "Claude Code"      正式发版
 //       node tools/release.mjs v1.0 --agent "Claude Code" --dry-run   只检查，不改任何东西
+//       平台要求提交署名时加 --trailer "Co-Authored-By: ..."（可重复）
 // 做的事：检查工作区干净 → 跑测试 → 预打包并在解压副本上试构建 → 改 CHANGELOG 与 VERSION.txt →
 //         提交并打标签 → 用 git archive 按白名单打出用户版 zip，覆盖上一级目录的 travel-guide-skill.zip。
 import { execFileSync } from 'node:child_process';
@@ -18,7 +19,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(root, '..', 'travel-guide-skill.zip');
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { agent: { type: 'string' }, 'dry-run': { type: 'boolean', default: false } },
+  options: { agent: { type: 'string' }, trailer: { type: 'string', multiple: true, default: [] }, 'dry-run': { type: 'boolean', default: false } },
 });
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
@@ -101,7 +102,7 @@ await writeFile(join(root, 'VERSION.txt'), `${version}（${date} ${time} 发版�
 
 step('提交并打标签');
 git('add', 'CHANGELOG.md', 'VERSION.txt');
-run('git', ['commit', '-q', '-F', '-'], { input: `发版 ${version}\n\nAgent: ${values.agent}\n`, stdio: ['pipe', 'pipe', 'pipe'] });
+run('git', ['commit', '-q', '-F', '-'], { input: [`发版 ${version}`, '', `Agent: ${values.agent}`, ...values.trailer].join('\n') + '\n', stdio: ['pipe', 'pipe', 'pipe'] });
 git('tag', '-a', version, '-m', `发版 ${version}`);
 
 step('打出用户版 zip');
