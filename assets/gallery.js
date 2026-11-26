@@ -53,7 +53,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   tile(palette,'字体、圆角、阴影、动效','foundation',[spec]);
 
   const nav=section('02 / 封面与导航','日期使用圆角矩形，切换栏目时文字下划线滑到选中项。');
-  tile(nav,'封面与纸质信息标签','hero / pill',[copy('.hero')],'wide');
+  tile(nav,'封面与磨砂标签','hero / pill',[copy('.hero')],'wide');
   const tabs=copy('.mode-tabs');
   tabs.addEventListener('click', event => {
     const selected = event.target.closest('.mode-tab');

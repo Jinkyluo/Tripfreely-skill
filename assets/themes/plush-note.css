@@ -311,7 +311,7 @@
   --nav-bg: #EAF5FB;
   --nav-ink: #164F6B;
   --nav-hover: #DFEDF5;
-  --chip-radius: 6px;
+  --chip-radius: 999px;
   --sheet-radius: 24px;
   --flight-radius: var(--card-radius);
   --card-radius: 28px;
@@ -330,8 +330,8 @@
   --cover-overlay: linear-gradient(90deg,rgba(46,41,38,.34),rgba(46,41,38,.05) 82%),linear-gradient(180deg,rgba(46,41,38,.04),rgba(46,41,38,.42));
   --cover-fallback: #797B70;
   --cover-ink: #FFFFFF;
-  --cover-pill-border: transparent;
-  --cover-pill-bg: #FDFCFA;
+  --cover-pill-border: rgba(255,255,255,.30);
+  --cover-pill-bg: rgba(255,255,255,.16);
   /* Non-overshooting easing: faster, softer than Plush springs. */
   --motion-spring: cubic-bezier(.16,1,.3,1);
   --motion-soft: cubic-bezier(.22,1,.36,1);
@@ -349,7 +349,8 @@
 :root .head h2,:root .expense-day-card h2{font-family:var(--font-heading);font-size:40px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
 :root .eyebrow{font-size:12px;font-weight:500;letter-spacing:.06em}
 :root .sub{font-size:16px;font-weight:400;line-height:1.5}
-:root .hero .pill{color:var(--ink);border:0;border-radius:var(--chip-radius);font-weight:500}
+/* Cover tags: translucent frosted capsules over the cover photo or plain cover. */
+:root .hero .pill{color:#fff;border:1px solid var(--cover-pill-border);border-radius:999px;background:var(--cover-pill-bg);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);font-weight:500}
 :root .dbtn strong,:root .bill-sort button{font-weight:500}
 :root .dbtn{text-align:center;background:var(--paper);box-shadow:none}
 :root .dbtn.active{background-color:var(--dark);animation:none;box-shadow:none}
@@ -385,8 +386,8 @@
 :root .stay-status[data-status="booked"]{border-color:rgba(64,170,74,.35)}
 :root .day-notes{background:var(--paper);border:var(--card-border);box-shadow:none;border-radius:24px}
 :root .day-photo{border-radius:24px;box-shadow:none}
-:root .day-photo figcaption{border-radius:var(--chip-radius);background:var(--paper-warm);color:var(--ink)}
-:root .expense-category{border-radius:var(--chip-radius);background:var(--chip-bg)}
+:root .day-photo figcaption{border-radius:999px;background:rgba(46,41,38,.30);color:#fff;border:1px solid rgba(255,255,255,.24);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);font-weight:500}
+:root .expense-category{border-radius:999px;background:var(--chip-bg)}
 :root .expense-form input,:root .expense-form select{border-radius:11px}
 :root .expense-input{border-radius:11px}
 :root .event::before{width:14px;height:14px;background:var(--blue);box-shadow:inset 0 0 0 3px var(--tint-blue)}

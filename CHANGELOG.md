@@ -4,6 +4,13 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 标签统一为胶囊，封面标签改磨砂
+
+- `assets/themes/plush-note.css`：封面的日期、天数、风格标签从 6px 小圆角的不透明白块改为半透明磨砂胶囊（白色 16% 底、30% 白描边、`backdrop-filter: blur(14px) saturate(140%)`、白字）；风景照说明改为磨砂胶囊（30% 墨色底、白字）；记账分类改为胶囊；`--chip-radius` 改为 999px，页面上不再有 6px 小圆角标签。
+- `assets/gallery.js`：预览分区标题改为「封面与磨砂标签」。`references/note-theme.md` 同步。
+- 测试：`build.test.mjs` 15 项、`claude-ledger.test.mjs` 10 项通过；手机宽度下看过无封面图（曼谷）和有封面图（示例行程 + malibu.jpg）两种封面，以及示例 D3 的风景照说明，磨砂效果和文字都清楚。
+- 未验证：不支持 `backdrop-filter` 的旧浏览器上只显示半透明底、没有模糊；手机真机。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 当日提示改白底绿图标，栏目和日期吸顶
 
 - `assets/themes/plush-note.css`：当日提示卡从浅黄底改为白底，描边改用和白卡片相同的 20% 墨色细线，不加阴影；提示图标改为浅绿底 `--tint-green`、深绿线条 `#205525`。住宿卡图标不变。
