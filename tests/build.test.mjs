@@ -43,6 +43,7 @@ try {
   check(example.days.flatMap(d => d.notes || []).every(n => icons.has(n[2])), '示例资料的提示都用图标名');
   const local = await readFile(join(out, 'local.html'), 'utf8');
   check(!/data-tone|--note-icon-bg:\s*#F9F2E2/.test(local), '图标块不再按语义换色');
+  check(/<div class="day-nav" id="dayNav"><nav class="mode-tabs"[\s\S]*?<div class="strip" id="strip"><\/div><\/div>/.test(local) && /\.day-nav\{position:sticky;top:0/.test(local), '栏目和日期按钮放在吸顶容器里');
   // 只保留笔记风格：旧资料里写了已删除的主题，构建时自动改用笔记风格
   const themes = (await readdir(join(root, 'assets/themes'))).filter(f => f.endsWith('.css'));
   check(themes.join() === 'plush-note.css', '只保留 plush-note 一个主题');

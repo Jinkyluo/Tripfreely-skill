@@ -4,6 +4,15 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 当日提示改白底绿图标，栏目和日期吸顶
+
+- `assets/themes/plush-note.css`：当日提示卡从浅黄底改为白底，描边改用和白卡片相同的 20% 墨色细线，不加阴影；提示图标改为浅绿底 `--tint-green`、深绿线条 `#205525`。住宿卡图标不变。
+- 栏目和日期按钮吸顶：`assets/template.html` 用 `<div class="day-nav" id="dayNav">` 包住栏目和日期按钮；`assets/layout.css` 让它 `position:sticky` 固定在顶部，铺满屏幕宽度，固定后底部出现一条细分隔线。`assets/client.js` 在滚动时切换 `is-stuck`；固定状态下切换日期或栏目，页面回到新内容开头，标题不会被挡住。`local`、`online`、`claude` 三种模式共用同一模板和脚本，行为一致。
+- `SKILL.md`、`references/themes.md`、`references/note-theme.md` 同步说明。
+- `tests/build.test.mjs`：新增「栏目和日期按钮放在吸顶容器里」，共 15 项。
+- 测试：`build.test.mjs` 15 项、`claude-ledger.test.mjs` 10 项通过；手机宽度下检查了下滑后吸顶、固定时切换到 D2（新的一天从分隔线下开始）、切到物品清单（日期行隐藏，只剩栏目），组件预览页正常渲染、无报错。
+- 未验证：手机真机（尤其 iOS Safari 地址栏伸缩时的吸顶表现）、桌面宽屏。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 卡片细节向 Symmetry 设计靠拢
 
 对照 Symmetry 设计分析（`design.md` 与 `design-preview.html`）里的任务卡片规格，调整 `assets/themes/plush-note.css`：

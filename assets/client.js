@@ -6,6 +6,20 @@
   const categories = ['住宿', '交通', '餐饮', '购物', '其他'];
   const days = data.trip.days;
   const strip = byId('strip');
+  const dayNav = byId('dayNav');
+  // Hairline under the pinned tabs only once the page has scrolled beneath them.
+  if (dayNav) {
+    const markStuck = () => dayNav.classList.toggle('is-stuck', dayNav.getBoundingClientRect().top <= 0 && window.scrollY > 0);
+    window.addEventListener('scroll', markStuck, { passive: true });
+    markStuck();
+  }
+  // After switching day or tab from the pinned bar, start the new content right under it.
+  function revealBelowNav() {
+    if (!dayNav?.classList.contains('is-stuck')) return;
+    const main = dayNav.parentElement;
+    const start = main.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(main).paddingTop);
+    if (window.scrollY > start) window.scrollTo({ top: start, behavior: 'auto' });
+  }
   const modeTabs = document.querySelector('.mode-tabs');
   const itineraryView = document.querySelector('.shell');
   const packingView = byId('packingView');
@@ -591,6 +605,7 @@
     packingView.classList.toggle('is-hidden', next !== 'packing');
     showBill(false);
     if (next === 'expenses') renderExpenses();
+    revealBelowNav();
   }
 
   function localLedger() {
@@ -965,6 +980,7 @@
       renderItinerary();
       if (mode === 'expenses') renderExpenses();
       button.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      revealBelowNav();
     });
     strip.append(button);
   });
