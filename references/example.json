@@ -20,9 +20,9 @@
       "route": ["LAX", "机场附近住宿"],
       "navigation": {"抵达 LAX": "Los Angeles International Airport"},
       "notes": [
-        ["入境与行李", "留足通关时间，抵达后确认行李领取区。", "🛂"],
-        ["酒店接驳", "提前保存酒店和夜间班车信息，取完行李后确认上车点。", "🚌"],
-        ["抵达当晚", "入住后早点休息，取车留到次日。", "🌙"]
+        ["入境与行李", "留足通关时间，抵达后确认行李领取区。", "passport"],
+        ["酒店接驳", "提前保存酒店和夜间班车信息，取完行李后确认上车点。", "bus"],
+        ["抵达当晚", "入住后早点休息，取车留到次日。", "night"]
       ],
       "flight": {
         "airline": "示例航班",
@@ -44,9 +44,9 @@
       ],
       "navigation": {"Griffith Observatory": "Griffith Observatory, Los Angeles"},
       "notes": [
-        ["取车", "核对证件、保险和还车地点，预留验车时间。", "🚗"],
-        ["停车", "热门时段观景点车位较紧张，尽量早到。", "🅿️"],
-        ["傍晚", "看日落可带一件薄外套。", "🧥"]
+        ["取车", "核对证件、保险和还车地点，预留验车时间。", "car"],
+        ["停车", "热门时段观景点车位较紧张，尽量早到。", "parking"],
+        ["傍晚", "看日落可带一件薄外套。", "coat"]
       ]
     },
     {
@@ -58,7 +58,7 @@
       "items": [["上午", "自由活动"], ["14:00", "Malibu 海边", "午饭后出发"]],
       "navigation": {"Malibu 海边": "Malibu Pier, California"},
       "notes": [
-        ["海边", "下午留出散步和休息的时间，带件防风外套。", "🌊"]
+        ["海边", "下午留出散步和休息的时间，带件防风外套。", "sea"]
       ]
     },
     {
@@ -76,8 +76,8 @@
       "items": [["上午", "Solvang 小镇"], ["下午", "Morro Bay 皮划艇", "预留约 3 小时"]],
       "navigation": {"Solvang": "Solvang, California", "Morro Bay": "Morro Bay State Park Marina"},
       "notes": [
-        ["皮划艇", "根据风况选时段，手机和随身物品放进防水袋。", "🛶"],
-        ["日落", "提前查当天时间，给上岸和更衣留出余量。", "🌅"]
+        ["皮划艇", "根据风况选时段，手机和随身物品放进防水袋。", "kayak"],
+        ["日落", "提前查当天时间，给上岸和更衣留出余量。", "sunset"]
       ]
     },
     {
@@ -88,8 +88,8 @@
       "items": [["11:00 前", "从 456 Embarcadero Inn & Suites 退房"], ["上午", "Big Sur", "核对道路开放情况"], ["下午", "Monterey Bay Aquarium"]],
       "navigation": {"Big Sur": "Big Sur, California", "Monterey Bay Aquarium": "Monterey Bay Aquarium, California"},
       "notes": [
-        ["路况", "出发前核对道路开放情况和备选路线。", "🛣️"],
-        ["出发前", "补油并下载沿途离线地图。", "⛽"]
+        ["路况", "出发前核对道路开放情况和备选路线。", "road"],
+        ["出发前", "补油并下载沿途离线地图。", "fuel"]
       ]
     },
     {
@@ -100,7 +100,7 @@
       "items": [["上午", "Apple Park Visitor Center"], ["下午", "自由活动"]],
       "navigation": {"Apple Park Visitor Center": "Apple Park Visitor Center, Cupertino"},
       "notes": [
-        ["次日转场", "睡前核对航班、机场还车点和到航站楼的方式。", "✈️"]
+        ["次日转场", "睡前核对航班、机场还车点和到航站楼的方式。", "flight"]
       ]
     },
     {
@@ -111,7 +111,7 @@
       "items": [["早上", "机场还车", "交通、还车检查和航站楼步行分别预留时间"], ["下午", "抵达 Las Vegas"]],
       "navigation": {"机场还车": "San Jose Airport Rental Car Center"},
       "notes": [
-        ["机场还车", "核对租车确认单上的还车点，给验车和去航站楼留出时间。", "🚗"]
+        ["机场还车", "核对租车确认单上的还车点，给验车和去航站楼留出时间。", "car"]
       ],
       "flight": {
         "airline": "示例航班",
@@ -132,8 +132,8 @@
       "items": [["上午", "Sphere", "场次以官方预约为准"], ["晚间", "前往 LAS", "确认行李寄存提取时间"]],
       "navigation": {"Sphere": "Sphere, Las Vegas", "LAS": "Harry Reid International Airport"},
       "notes": [
-        ["行李寄存", "退房时问清寄存和取件时间，去机场前取回。", "🧳"],
-        ["夜间航班", "把薄外套放进随身行李。", "🧥"]
+        ["行李寄存", "退房时问清寄存和取件时间，去机场前取回。", "luggage"],
+        ["夜间航班", "把薄外套放进随身行李。", "coat"]
       ],
       "flight": {
         "airline": "示例航班",
@@ -154,8 +154,8 @@
       "items": [["上午", "抵达 JFK", "先前往住处寄存行李"], ["下午", "下城散步"]],
       "navigation": {"JFK": "John F Kennedy International Airport", "下城散步": "Battery Park, New York"},
       "notes": [
-        ["住宿", "先确认能否寄存行李以及最早入住时间。", "🏨"],
-        ["市内交通", "以地铁和步行为主。", "🚇"]
+        ["住宿", "先确认能否寄存行李以及最早入住时间。", "hotel"],
+        ["市内交通", "以地铁和步行为主。", "metro"]
       ]
     },
     {
@@ -167,8 +167,8 @@
       "items": [["上午", "自由女神渡轮"], ["傍晚", "DUMBO"]],
       "navigation": {"自由女神渡轮": "Castle Clinton National Monument", "DUMBO": "Dumbo, Brooklyn"},
       "notes": [
-        ["渡轮", "提前查班次和登船时间。", "⛴️"],
-        ["步行", "两个片区之间留出休息时间。", "👟"]
+        ["渡轮", "提前查班次和登船时间。", "ferry"],
+        ["步行", "两个片区之间留出休息时间。", "walk"]
       ]
     },
     {
@@ -180,7 +180,7 @@
       "items": [["上午", "MoMA"], ["下午", "Empire State Building"]],
       "navigation": {"MoMA": "Museum of Modern Art, New York", "Empire State Building": "Empire State Building, New York"},
       "notes": [
-        ["预约", "查博物馆和观景台的开门时间，两段预约之间留出车程。", "🎟️"]
+        ["预约", "查博物馆和观景台的开门时间，两段预约之间留出车程。", "ticket"]
       ]
     },
     {
@@ -192,7 +192,7 @@
       "items": [["上午", "The Met"], ["下午", "Central Park"]],
       "navigation": {"The Met": "The Metropolitan Museum of Art", "Central Park": "Central Park, New York"},
       "notes": [
-        ["公园路线", "根据体力和天气调整步行距离，雨天优先安排室内。", "🌳"]
+        ["公园路线", "根据体力和天气调整步行距离，雨天优先安排室内。", "nature"]
       ]
     },
     {
@@ -203,7 +203,7 @@
       "items": [["早上", "前往 JFK"], ["上午", "出发返程"]],
       "navigation": {"JFK": "John F Kennedy International Airport"},
       "notes": [
-        ["前往机场", "按实际起飞时间倒推酒店出发时间，出门前检查证件和随身行李。", "✈️"]
+        ["前往机场", "按实际起飞时间倒推酒店出发时间，出门前检查证件和随身行李。", "flight"]
       ]
     }
   ]

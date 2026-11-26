@@ -116,10 +116,10 @@ function normalizeNotes(day, field) {
     }
     const prep = string(day.prep, field + '.prep', 280, true);
     const reminder = string(day.reminder, field + '.reminder', 280, true);
-    if (prep && prep !== '按当天门票、路况、交通与天气灵活调整。') notes.push(['准备', prep, '🎒']);
-    if (reminder && reminder !== '按计划执行即可。') notes.push(['提醒', reminder, '🔔']);
+    if (prep && prep !== '按当天门票、路况、交通与天气灵活调整。') notes.push(['准备', prep, 'luggage']);
+    if (reminder && reminder !== '按计划执行即可。') notes.push(['提醒', reminder, 'bell']);
     for (const tip of list(day.tips ?? [], field + '.tips', 16)) {
-      notes.push(['', string(tip, field + '.tips', 140), '✅']);
+      notes.push(['', string(tip, field + '.tips', 140), 'check']);
     }
   }
 

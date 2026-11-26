@@ -64,7 +64,6 @@
   --flight-glass-bg: var(--panel);
   --priority-ink: #A04A08;
   --flight-priority-bg: #FEF3C7;
-  --note-icon-bg: #F9F2E2;
   --note-icon-style: line;
   --nav-bg: #EAF5FB;
   --nav-ink: #164F6B;
@@ -155,10 +154,7 @@
 
 /* Monoline travel symbols replace emoji visually; original data remains intact. */
 :root .stay-icon,:root .day-note-icon{width:34px;height:34px;border-radius:10px;background:var(--tint-blue);color:var(--nav-ink)}
-:root .day-note-icon{background:var(--note-icon-bg);color:#805522}
 :root .line-icon{width:18px;height:18px;display:block;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-:root .day-note-icon:has(.line-icon[data-tone="blue"]){background:var(--tint-blue);color:var(--nav-ink)}
-:root .day-note-icon:has(.line-icon[data-tone="green"]){background:var(--tint-green);color:var(--booked-ink)}
 
 /* Keep the action hierarchy stable: quiet background feedback, no inversion. */
 :root .stay-nav>span,:root .navpin{background:var(--nav-bg);color:var(--nav-ink);border:1px solid rgba(47,149,198,.34);font-weight:500}

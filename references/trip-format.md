@@ -15,7 +15,7 @@
 | 单日 `photo` | 可选，每天最多一张代表性横幅风景图。对象包含 `path`（相对于行程 JSON 的 JPG/PNG/WebP 路径，最大 350 KB）、`alt`（图像描述）、可选 `caption`（地点或示意标识）。图片自动嵌入，纯交通日无需强行配图。 |
 | 单日 `navigation` | 用项目或住宿名称中的稳定关键词映射到精确地点名称或地址。例如 `{"海边步道": "Monterey Bay Coastal Trail"}`。选择足以区分同名地点的导航目标。 |
 | 单日 `lodging` | 可以只填住宿名称，也可以填对象。对象包含 `name`，可选 `address`、`destination`（具体的导航目的地）、`status`（`booked` 已预订或 `pending` 待确认）、`checkIn`、`checkOut`。入住和退房分别填写当地 `date`（YYYY-MM-DD）及 `time`（如 `16:00 后`），只有一个字段时也能显示。把适合公开的内容用于公开版。 |
-| 单日 `notes` | 「当日提示」卡使用 [短标题, 内容, emoji] 列表。短标题可为空字符串，省略 emoji 时使用 📌；笔记风格会转换为相应的线性图标，不需要修改资料。笔记风格已有线性图标的 emoji：住宿 🏨、入境 🛂、交通 🚌 🚗 🚕 🚆 🚇 ✈ ⛴ 🅿 🛣 ⛽ 🧳、钱和支付 💵 💳、购物 🛍、餐饮 ☕ 🍽、寺庙古迹 🛕、衣着 🧥 👗、预约和时间 🎟 📅 🕒、联系 📞 📱、天气 ☀ ☔ 🌙 🌅、自然 🌊 🌳 🛶、步行 👟、充电 🔌、地点 📍、注意 ⚠、小贴士 💡、其他 📌；常见近义 emoji（如 🚖 🍜 🏛 🗓 ⏰）会归到同一图标，其余显示为图钉。按主题合并接驳、准备、路况等提醒，有必要时补充导航关键词。可省略或传 `[]`。 |
+| 单日 `notes` | 「当日提示」卡使用 [短标题, 内容, 图标名] 列表。短标题可为空字符串，图标名省略时显示图钉 `pin`。所有主题都显示同一套线性图标，资料里写图标名，不写 emoji。可用图标名：住宿 `hotel`、入境 `passport`、交通 `bus` `car` `taxi` `train` `metro` `flight` `ferry` `parking` `road` `fuel` `luggage`、钱和支付 `cash` `card`、购物 `shopping`、餐饮 `coffee` `food`、寺庙古迹 `temple`、衣着 `coat` `dress`、预约和时间 `ticket` `calendar` `time`、联系 `phone` `mobile`、天气 `sun` `rain` `night` `sunset`、自然 `sea` `nature` `kayak`、步行 `walk`、充电 `plug`、地点 `place`、注意 `warning` `bell`、小贴士 `tip`、完成 `check`、其他 `pin`。旧资料里的 emoji 仍能识别并换成对应图标，认不出的显示图钉。按主题合并接驳、准备、路况等提醒，有必要时补充导航关键词。可省略或传 `[]`。 |
 | 单日 `flight` | 可选。填 `airline`、`no`、`depart` 和 `arrive`。机场点包含 `code`、`time` 和可选 `airport`、`date`。另可填 `date`、`airportTime`、`duration`、`transport`、`meta`。对应时区填写起降时间，跨日用 `arrive.date` 明示。`airportTime` 为明确的到场时间，放在第一枚胶囊。`transport`、`meta` 只填会影响行动的提醒，例如还车后如何去航站楼。 |
 
 日账本按 `days[].id` 对应日期。更新已有行程沿用日期标识。有费用记录的行程日需要取消、替换或移到另一天时，先核对并保留原日费用，再按用户选择处理。

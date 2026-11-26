@@ -84,7 +84,7 @@ window.renderTravelGallery = function({days, theme, selectDay, sampleExpenses, s
   tile(itinerary,'住宿卡片与状态','stay-card',lodgingNodes);
   select(d=>d.items.length>1&&Object.keys(d.navigation).length);const heading=copy('.head > div:first-child');heading.classList.add('head');tile(itinerary,'日期、路线与时间轴','head / timeline',[heading,copy('#timeline')]);
   if(found(d=>d.photo)){select(d=>d.photo);tile(itinerary,'可选风景照片','day-photo',[copy('#dayPhoto')]);}
-  select(d=>d.notes.length>1);if(q('#dayNotesList').children.length)tile(itinerary,notebook?'当日提示 / 线性图标':'当日提示 / Emoji','day-notes',[copy('#dayNotes')]);
+  select(d=>d.notes.length>1);if(q('#dayNotesList').children.length)tile(itinerary,'当日提示 / 线性图标','day-notes',[copy('#dayNotes')]);
 
   const expenses=section('04 / 费用与账单','以下均为演示金额，不连接真实账本。');
   const dayIndex=pick(d=>d.items.length>1);

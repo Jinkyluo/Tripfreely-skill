@@ -30,15 +30,19 @@ try {
   await writeFile(configPath, JSON.stringify(config));
   build('--cloudflare', join(out, 'cf'));
   check((await readFile(configPath, 'utf8')).includes('keep-me'), 'Cloudflare 重建保留 database_id');
-  // 笔记风格图标：别名都指向已有图标，trip-format.md 里列出的 emoji 都有图标
+  // 线性图标：旧 emoji 都对应到已有图标，文档列出的图标名和示例资料用到的图标名都存在
   const client = await readFile(join(root, 'assets/client.js'), 'utf8');
   const block = name => client.match(new RegExp('const ' + name + ' = \\{([\\s\\S]*?)\\n  \\};'))[1];
-  const icons = new Set([...block('travelIcons').matchAll(/^\s*'([^']+)':/gm)].map(m => m[1]));
-  const aliases = [...block('travelIconAliases').matchAll(/'([^']+)':\s*'([^']+)'/g)];
-  check(aliases.length > 0 && aliases.every(([, , to]) => icons.has(to)), '图标别名都指向已有图标');
+  const icons = new Set([...block('travelIcons').matchAll(/^\s*([a-z]+):/gm)].map(m => m[1]));
+  const fromEmoji = [...block('iconForEmoji').matchAll(/'([^']+)':\s*'([^']+)'/g)];
+  check(icons.size >= 40 && fromEmoji.every(([, , to]) => icons.has(to)), 'emoji 都对应到已有图标');
   const format = await readFile(join(root, 'references/trip-format.md'), 'utf8');
-  const listed = format.match(/笔记风格已有线性图标的 emoji：([^；]+)/)[1].match(/\p{Extended_Pictographic}/gu);
-  check(listed.length >= 30 && listed.every(e => icons.has(e)), 'trip-format 列出的 emoji 都有线性图标');
+  const listed = [...format.match(/可用图标名：([^。]+)/)[1].matchAll(/`([a-z]+)`/g)].map(m => m[1]);
+  check(listed.length === icons.size && listed.every(n => icons.has(n)), 'trip-format 列出全部图标名');
+  const example = JSON.parse(await readFile(join(root, 'references/example.json'), 'utf8'));
+  check(example.days.flatMap(d => d.notes || []).every(n => icons.has(n[2])), '示例资料的提示都用图标名');
+  const local = await readFile(join(out, 'local.html'), 'utf8');
+  check(!/data-tone|--note-icon-bg:\s*#F9F2E2/.test(local), '图标块不再按语义换色');
   console.log(ok + ' checks passed');
 } finally {
   await rm(out, { recursive: true, force: true });

@@ -41,63 +41,73 @@
   }
 
   const lineIconMode = getComputedStyle(document.documentElement).getPropertyValue('--note-icon-style').trim() === 'line';
-  // Travel-specific monoline icons; retain the emoji data for all other themes.
+  // One monoline icon set for the day notes and lodging card in every theme.
+  // Trip data names an icon (taxi, food, ...); emoji from older data map to the same names.
   const travelIcons = {
-    '🏨': ['blue','<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-5h6v5M8 7h2m4 0h2M8 11h2m4 0h2"/>'],
-    '🛂': ['blue','<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 10h6m-3-3c-2 2-2 4 0 6m0-6c2 2 2 4 0 6m-3 4h6"/>'],
-    '🚌': ['blue','<rect x="4" y="4" width="16" height="14" rx="3"/><path d="M4 12h16M12 4v8M7 18v2m10-2v2m-10-4h1m8 0h1"/>'],
-    '🌙': ['yellow','<path d="M19.7 14.8A8.5 8.5 0 0 1 9.2 4.3 8.5 8.5 0 1 0 19.7 14.8Z"/><path d="m16 3 .8 2.2L19 6l-2.2.8L16 9l-.8-2.2L13 6l2.2-.8Z"/>'],
-    '🚗': ['blue','<path d="m5 10 2-5h10l2 5M5 10h14l2 3v5H3v-5l2-3Zm0 8v2m14-2v2m-13-5h2m8 0h2"/>'],
-    '🅿': ['blue','<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 16V8h3a2 2 0 0 1 0 4h-3"/>'],
-    '🧥': ['yellow','<path d="m8 4 4 3 4-3 5 4-3 5-2-1v8H8v-8l-2 1-3-5 5-4Zm4 3v13"/>'],
-    '🌊': ['green','<path d="M3 8c3 0 3-3 6-3s3 3 6 3 3-3 6-3M3 13c3 0 3-3 6-3s3 3 6 3 3-3 6-3M3 18c3 0 3-3 6-3s3 3 6 3 3-3 6-3"/>'],
-    '🛶': ['green','<path d="M3 14c5 4 13 4 18-1l-2 5H6l-3-4ZM7 7l10 9m-11-9 2-2 3 3-2 2"/>'],
-    '🌅': ['yellow','<path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 4v4M4 8l3 3m13-3-3 3M5 20h14"/>'],
-    '🛣': ['blue','<path d="M7 3 3 21m14-18 4 18M12 3v4m0 4v3m0 4v3"/>'],
-    '⛽': ['yellow','<rect x="4" y="3" width="10" height="17" rx="1"/><path d="M6 6h6v5H6zM3 21h12m0-10h2l2 3v4a1 1 0 0 0 2 0V9l-3-3"/>'],
-    '✈': ['blue','<path d="M22 12c0-.6-.7-1-1.5-1H15l-4-8H8l2 8H5L3 8H1l2 4-2 4h2l2-3h5l-2 8h3l4-8h5.5c.8 0 1.5-.4 1.5-1Z"/>'],
-    '🧳': ['blue','<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3m-6 0v13m6-13v13"/>'],
-    '🚇': ['blue','<rect x="6" y="3" width="12" height="16" rx="4"/><path d="M6 12h12M9 19l-2 2m8-2 2 2M9 15h1m4 0h1"/>'],
-    '⛴': ['blue','<path d="M4 12h16l-3 7H7l-3-7Zm4 0V7h8v5m-5-5V3h3v4M3 21h18"/>'],
-    '👟': ['green','<path d="M4 10c2 0 4-2 5-5l4 6 5 2c2 1 3 2 3 4v2H3v-5c0-2 0-3 1-4Zm-1 7h18M11 10l2-1m1 3 2-1"/>'],
-    '🎟': ['yellow','<path d="M3 7h18v4a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm10 0v2m0 3v1m0 3v2"/>'],
-    '🌳': ['green','<path d="M12 21v-5m-6 0a4 4 0 0 1-2-7 5 5 0 0 1 8-5 5 5 0 0 1 8 5 4 4 0 0 1-2 7H6Z"/>'],
-    '🚕': ['yellow','<path d="m5 11 2-5h10l2 5M5 11h14l2 3v4H3v-4l2-3Zm0 7v2m14-2v2m-13-4h2m8 0h2M10 6V3h4v3"/>'],
-    '🚆': ['blue','<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M9 21l1-3m5 3-1-3M9 14.5h1m4 0h1"/>'],
-    '🛍': ['yellow','<path d="M5 8h14l-1 13H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/>'],
-    '💵': ['green','<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 10v4m12-4v4"/>'],
-    '💳': ['green','<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'],
-    '👗': ['yellow','<path d="M9 3h6l-1 5 5 13H5l5-13-1-5Zm1 5h4"/>'],
-    '📞': ['blue','<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>'],
-    '📱': ['blue','<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>'],
-    '📅': ['yellow','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M8 14h2m4 0h2M8 17h2"/>'],
-    '☕': ['yellow','<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Zm13 1h1a3 3 0 0 1 0 6h-1M8 3v3m4-3v3M3 22h16"/>'],
-    '🍽': ['yellow','<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3m7 18V3c-2 1-3 4-3 8h3"/>'],
-    '🛕': ['green','<path d="M12 2v3m-7 6 7-6 7 6M4 11h16M6 11v9m12-9v9M10 20v-5h4v5M3 21h18"/>'],
-    '☀': ['yellow','<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
-    '☔': ['blue','<path d="M3 12a9 9 0 0 1 18 0H3Zm9 0v7a2 2 0 0 0 4 0"/>'],
-    '🔌': ['blue','<path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0V7Zm6 10v5"/>'],
-    '🕒': ['yellow','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
-    '📍': ['blue','<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/>'],
-    '⚠': ['yellow','<path d="M12 3 2 20h20L12 3Zm0 6v5m0 3v.5"/>'],
-    '💡': ['yellow','<path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-4 10.5c1 1 1.5 2 1.5 3h5c0-1 .5-2 1.5-3A6 6 0 0 0 12 3Z"/>'],
-    '📌': ['yellow','<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Zm3 11v7"/>']
+    hotel: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-5h6v5M8 7h2m4 0h2M8 11h2m4 0h2"/>',
+    passport: '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 10h6m-3-3c-2 2-2 4 0 6m0-6c2 2 2 4 0 6m-3 4h6"/>',
+    bus: '<rect x="4" y="4" width="16" height="14" rx="3"/><path d="M4 12h16M12 4v8M7 18v2m10-2v2m-10-4h1m8 0h1"/>',
+    night: '<path d="M19.7 14.8A8.5 8.5 0 0 1 9.2 4.3 8.5 8.5 0 1 0 19.7 14.8Z"/><path d="m16 3 .8 2.2L19 6l-2.2.8L16 9l-.8-2.2L13 6l2.2-.8Z"/>',
+    car: '<path d="m5 10 2-5h10l2 5M5 10h14l2 3v5H3v-5l2-3Zm0 8v2m14-2v2m-13-5h2m8 0h2"/>',
+    parking: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 16V8h3a2 2 0 0 1 0 4h-3"/>',
+    coat: '<path d="m8 4 4 3 4-3 5 4-3 5-2-1v8H8v-8l-2 1-3-5 5-4Zm4 3v13"/>',
+    sea: '<path d="M3 8c3 0 3-3 6-3s3 3 6 3 3-3 6-3M3 13c3 0 3-3 6-3s3 3 6 3 3-3 6-3M3 18c3 0 3-3 6-3s3 3 6 3 3-3 6-3"/>',
+    kayak: '<path d="M3 14c5 4 13 4 18-1l-2 5H6l-3-4ZM7 7l10 9m-11-9 2-2 3 3-2 2"/>',
+    sunset: '<path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 4v4M4 8l3 3m13-3-3 3M5 20h14"/>',
+    road: '<path d="M7 3 3 21m14-18 4 18M12 3v4m0 4v3m0 4v3"/>',
+    fuel: '<rect x="4" y="3" width="10" height="17" rx="1"/><path d="M6 6h6v5H6zM3 21h12m0-10h2l2 3v4a1 1 0 0 0 2 0V9l-3-3"/>',
+    flight: '<path d="M22 12c0-.6-.7-1-1.5-1H15l-4-8H8l2 8H5L3 8H1l2 4-2 4h2l2-3h5l-2 8h3l4-8h5.5c.8 0 1.5-.4 1.5-1Z"/>',
+    luggage: '<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3m-6 0v13m6-13v13"/>',
+    metro: '<rect x="6" y="3" width="12" height="16" rx="4"/><path d="M6 12h12M9 19l-2 2m8-2 2 2M9 15h1m4 0h1"/>',
+    ferry: '<path d="M4 12h16l-3 7H7l-3-7Zm4 0V7h8v5m-5-5V3h3v4M3 21h18"/>',
+    walk: '<path d="M4 10c2 0 4-2 5-5l4 6 5 2c2 1 3 2 3 4v2H3v-5c0-2 0-3 1-4Zm-1 7h18M11 10l2-1m1 3 2-1"/>',
+    ticket: '<path d="M3 7h18v4a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm10 0v2m0 3v1m0 3v2"/>',
+    nature: '<path d="M12 21v-5m-6 0a4 4 0 0 1-2-7 5 5 0 0 1 8-5 5 5 0 0 1 8 5 4 4 0 0 1-2 7H6Z"/>',
+    taxi: '<path d="m5 11 2-5h10l2 5M5 11h14l2 3v4H3v-4l2-3Zm0 7v2m14-2v2m-13-4h2m8 0h2M10 6V3h4v3"/>',
+    train: '<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M9 21l1-3m5 3-1-3M9 14.5h1m4 0h1"/>',
+    shopping: '<path d="M5 8h14l-1 13H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/>',
+    cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 10v4m12-4v4"/>',
+    card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+    dress: '<path d="M9 3h6l-1 5 5 13H5l5-13-1-5Zm1 5h4"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
+    mobile: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M8 14h2m4 0h2M8 17h2"/>',
+    coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Zm13 1h1a3 3 0 0 1 0 6h-1M8 3v3m4-3v3M3 22h16"/>',
+    food: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3m7 18V3c-2 1-3 4-3 8h3"/>',
+    temple: '<path d="M12 2v3m-7 6 7-6 7 6M4 11h16M6 11v9m12-9v9M10 20v-5h4v5M3 21h18"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    rain: '<path d="M3 12a9 9 0 0 1 18 0H3Zm9 0v7a2 2 0 0 0 4 0"/>',
+    plug: '<path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0V7Zm6 10v5"/>',
+    time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    place: '<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/>',
+    warning: '<path d="M12 3 2 20h20L12 3Zm0 6v5m0 3v.5"/>',
+    tip: '<path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-4 10.5c1 1 1.5 2 1.5 3h5c0-1 .5-2 1.5-3A6 6 0 0 0 12 3Z"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2Zm4 4h4"/>',
+    check: '<path d="m5 12 5 5 9-10"/>',
+    pin: '<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Zm3 11v7"/>'
   };
-  // Near-synonyms share one drawing so agents can pick whichever emoji reads best.
-  const travelIconAliases = {
-    '🏩': '🏨', '🛏': '🏨', '🚐': '🚌', '🚙': '🚗', '🚘': '🚗', '🚖': '🚕', '🚉': '🚆', '🚄': '🚆', '🚅': '🚆',
-    '🚈': '🚇', '🛬': '✈', '🛫': '✈', '🚢': '⛴', '🛳': '⛴', '🎫': '🎟', '🌲': '🌳', '🌴': '🌳', '🏖': '🌊',
-    '💰': '💵', '💴': '💵', '💲': '💵', '👕': '🧥', '👖': '👗', '☎': '📞', '📲': '📱', '🗓': '📅', '📆': '📅',
-    '🍵': '☕', '🧋': '☕', '🍴': '🍽', '🍜': '🍽', '🍲': '🍽', '🥢': '🍽', '🏛': '🛕', '🏯': '🛕', '⛩': '🛕',
-    '🌞': '☀', '🧴': '☀', '🌂': '☔', '🌧': '☔', '🔋': '🔌', '⏰': '🕒', '⏱': '🕒', '⌛': '🕒', '🗺': '📍',
-    '❗': '⚠', '🚨': '⚠', '📝': '📌'
+  const iconForEmoji = {
+    '🏨': 'hotel', '🛂': 'passport', '🚌': 'bus', '🌙': 'night', '🚗': 'car', '🅿': 'parking', '🧥': 'coat', '🌊': 'sea',
+    '🛶': 'kayak', '🌅': 'sunset', '🛣': 'road', '⛽': 'fuel', '✈': 'flight', '🧳': 'luggage', '🚇': 'metro', '⛴': 'ferry',
+    '👟': 'walk', '🎟': 'ticket', '🌳': 'nature', '🚕': 'taxi', '🚆': 'train', '🛍': 'shopping', '💵': 'cash', '💳': 'card',
+    '👗': 'dress', '📞': 'phone', '📱': 'mobile', '📅': 'calendar', '☕': 'coffee', '🍽': 'food', '🛕': 'temple', '☀': 'sun',
+    '☔': 'rain', '🔌': 'plug', '🕒': 'time', '📍': 'place', '⚠': 'warning', '💡': 'tip', '📌': 'pin', '🏩': 'hotel',
+    '🛏': 'hotel', '🚐': 'bus', '🚙': 'car', '🚘': 'car', '🚖': 'taxi', '🚉': 'train', '🚄': 'train', '🚅': 'train',
+    '🚈': 'metro', '🛬': 'flight', '🛫': 'flight', '🚢': 'ferry', '🛳': 'ferry', '🎫': 'ticket', '🌲': 'nature', '🌴': 'nature',
+    '🏖': 'sea', '💰': 'cash', '💴': 'cash', '💲': 'cash', '👕': 'coat', '👖': 'dress', '☎': 'phone', '📲': 'mobile',
+    '🗓': 'calendar', '📆': 'calendar', '🍵': 'coffee', '🧋': 'coffee', '🍴': 'food', '🍜': 'food', '🍲': 'food', '🥢': 'food',
+    '🏛': 'temple', '🏯': 'temple', '⛩': 'temple', '🌞': 'sun', '🧴': 'sun', '🌂': 'rain', '🌧': 'rain', '🔋': 'plug',
+    '⏰': 'time', '⏱': 'time', '⌛': 'time', '🗺': 'place', '❗': 'warning', '🚨': 'warning', '📝': 'pin', '🎒': 'luggage',
+    '🔔': 'bell', '✅': 'check', '✔': 'check'
   };
+  function lineIcon(value) {
+    const raw = String(value || 'pin').replace(/\uFE0F/g, '').trim();
+    const name = Object.hasOwn(travelIcons, raw) ? raw : iconForEmoji[raw] || 'pin';
+    return `<svg class="line-icon" data-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${travelIcons[name]}</svg>`;
+  }
+  // The flight card keeps each theme's own plane; only the note theme draws it as a line icon.
   function decorativeIcon(value) {
-    if (!lineIconMode) return html(value);
-    const raw = String(value || '📌').replace(/\uFE0F/g, '');
-    const key = travelIconAliases[raw] || raw;
-    const [tone, drawing] = travelIcons[key] || travelIcons['📌'];
-    return `<svg class="line-icon" data-tone="${tone}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${drawing}</svg>`;
+    return lineIconMode ? lineIcon(value) : html(value);
   }
 
   // Keep the real select as the form value and progressive fallback. The note
@@ -417,7 +427,7 @@
     const status = { booked: '已预订', pending: '待确认' }[lodging.status];
     const timing = lodgingTiming(day);
     byId('stay').innerHTML = `<div class="stay-top">
-      <div class="stay-label"><span class="stay-icon" aria-hidden="true">${decorativeIcon('🏨')}</span>住宿</div>
+      <div class="stay-label"><span class="stay-icon" aria-hidden="true">${lineIcon('hotel')}</span>住宿</div>
       ${status ? `<span class="stay-status" data-status="${lodging.status}">${status}</span>` : ''}</div>
       <div class="stay-main"><div class="stay-details"><h3 id="stayName">${html(lodging.name)}</h3>
       ${lodging.address ? `<p>${html(lodging.address)}</p>` : ''}</div>
@@ -453,7 +463,7 @@
     notesCard.hidden = day.notes.length === 0;
     notesCard.parentElement.classList.toggle('no-notes', notesCard.hidden);
     byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon]) => `<li>
-      <span class="day-note-icon" aria-hidden="true">${decorativeIcon(icon || '📌')}</span>
+      <span class="day-note-icon" aria-hidden="true">${lineIcon(icon)}</span>
       <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${navigationLink(day, detail, label)}</div></div></li>`).join('');
   }
 

@@ -4,6 +4,17 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 当日提示统一用线性图标
+
+- `assets/client.js`：线性图标改成按名字取（`taxi`、`food` 等，共 41 个，新增 `bell`、`check`），当日提示和住宿卡在**所有主题**都用这套图标，不再显示 emoji。旧资料里的 emoji 仍能识别，换成对应图标；认不出的显示图钉。航班卡的飞机保持各主题原样（只有笔记风格画成线性图标）。
+- 图标块只用一种颜色：去掉笔记风格按语义换色（蓝、绿、黄）的规则，统一为浅蓝底 `--tint-blue` 加深蓝线条 `--nav-ink`，和住宿卡一致；删掉不再用的 `--note-icon-bg`。其它主题沿用各自的图标底色。`assets/layout.css` 增加 `.line-icon` 的通用样式。
+- `scripts/build.mjs`：旧字段 `prep`、`reminder`、`tips` 合并时默认图标改为 `luggage`、`bell`、`check`。
+- `assets/gallery.js`：组件预览标题统一为「当日提示 / 线性图标」。
+- `SKILL.md`、`references/trip-format.md`、`references/note-theme.md`：当日提示的第三项改为图标名，列出全部可用图标名；`references/example.json` 改用图标名。
+- `tests/build.test.mjs`：改为检查 emoji 都对应到已有图标、文档列出全部图标名、示例资料用的都是图标名、页面里没有按语义换色的规则，共 12 项。
+- 测试：`build.test.mjs` 12 项、`claude-ledger.test.mjs` 10 项通过；五个主题（plush-note、plush-sky、plush、minimal-light、classic）都在手机宽度下截图看过当日提示，图标都是线性图标，同一主题内底色一致。
+- 未验证：手机真机上的显示；`plush-sky` 的图标底色是它原有的浅黄，没有另外调整。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 曼谷模拟后的修复
 
 用 skill 模拟了一次「曼谷元旦三日」的完整规划（从零规划 → 方案 → 本地网页），修了过程中发现的问题。
