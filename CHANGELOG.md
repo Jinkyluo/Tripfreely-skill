@@ -4,6 +4,13 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 全程总金额卡换线性图标
+
+- `assets/template.html`：去掉「全程总金额」卡里的 `▣` 字符；`assets/client.js` 新增线性图标 `receipt`（账单小票），页面加载时画进这个位置。
+- `assets/themes/plush-note.css`：图标块从蓝色圆形改为 46px、14px 圆角的白色 12% 半透明底，白色线条，和其它卡片的圆角方块图标统一。
+- `references/trip-format.md` 图标名列表加入 `receipt`；`references/note-theme.md` 同步。
+- 测试：三组测试共 37 项通过（图标名列表检查覆盖新图标）；手机宽度下看过旅行费用页的总金额卡。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 物品清单：分组改名，去掉已准备计数
 
 - `assets/client.js`：物品清单的「必备物料」改名为「必带物品」（用户觉得「物料」像供应商用语），和「建议携带」搭配；去掉分组标题旁的「已准备 x/y」计数，勾选状态在列表里已经一目了然。只改显示文字，资料字段 `essentials` 和浏览器里已保存的勾选记录不受影响。

@@ -97,6 +97,7 @@
     tip: '<path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-4 10.5c1 1 1.5 2 1.5 3h5c0-1 .5-2 1.5-3A6 6 0 0 0 12 3Z"/>',
     bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2Zm4 4h4"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
+    receipt: '<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     pin: '<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Zm3 11v7"/>'
   };
   const iconForEmoji = {
@@ -118,6 +119,9 @@
     const name = Object.hasOwn(travelIcons, raw) ? raw : iconForEmoji[raw] || 'pin';
     return `<svg class="line-icon" data-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${travelIcons[name]}</svg>`;
   }
+
+  const totalIcon = document.querySelector('.trip-total-icon');
+  if (totalIcon) totalIcon.innerHTML = lineIcon('receipt');
 
   // Keep the real select as the form value and progressive fallback. The note
   // theme uses a select-only combobox so its menu also matches the page.
