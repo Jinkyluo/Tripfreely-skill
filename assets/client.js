@@ -692,7 +692,7 @@
   }
 
   function mountPacking(view, storageKey) {
-    const groups = { essentials: '必备物料', suggested: '建议携带' };
+    const groups = { essentials: '必带物品', suggested: '建议携带' };
     const defaults = Object.keys(groups).flatMap(group => data.trip.packing[group].map(name => ({
       id: 'default:' + group + ':' + name, group, name,
     })));
@@ -728,7 +728,6 @@
       <div class="packing-grid">${Object.entries(groups).map(([group, title]) => `
         <section class="card packing-group" data-packing-group="${group}" aria-label="${title}">
           <div class="packing-head"><h2>${title}</h2><div class="packing-head-actions">
-            <span class="packing-count" aria-live="polite"></span>
             <button class="packing-edit" type="button" aria-label="编辑${title}">编辑</button>
             <button class="packing-cancel" type="button" hidden>取消</button>
             <button class="packing-save" type="button" hidden>保存</button>
@@ -757,9 +756,7 @@
         const group = section.dataset.packingGroup;
         const draft = drafts.get(group);
         const entriesInGroup = items.filter(item => item.group === group);
-        const count = section.querySelector('.packing-count');
-        count.textContent = `已准备 ${entriesInGroup.filter(item => state.checked.includes(item.id)).length}/${entriesInGroup.length}`;
-        for (const selector of ['.packing-count', '.packing-edit', '.packing-add']) {
+        for (const selector of ['.packing-edit', '.packing-add']) {
           section.querySelector(selector).hidden = Boolean(draft);
         }
         section.querySelector('.packing-cancel').hidden = !draft;

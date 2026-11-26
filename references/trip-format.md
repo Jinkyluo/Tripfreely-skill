@@ -10,7 +10,7 @@
 | `coverCredit` | 可选，封面署名，显示在封面右下角，最多 160 字。用维基百科图片时填 `cover-credit.json` 里的 `credit`，例如 `照片：Ninara · CC BY 2.0 · Wikimedia Commons`。 |
 | `theme` | 可省略。网页只有笔记风格 `plush-note` 一个主题；旧资料里的其它主题名会自动改用笔记风格。见 [网页主题](themes.md)。 |
 | `currency` | 共享账本币种，默认 `CNY`。异币种开支按账本币种填写，原币可附在项目名里。 |
-| `packing` | 整趟旅行的物品清单。`essentials` 对应「必备物料」，`suggested` 对应「建议携带」。各为简短物品名数组，例如 `{"essentials":["出行证件"],"suggested":["薄外套"]}`。新行程按实际情况填写，旧资料省略时使用精简通用清单。 |
+| `packing` | 整趟旅行的物品清单。`essentials` 对应「必带物品」，`suggested` 对应「建议携带」。各为简短物品名数组，例如 `{"essentials":["出行证件"],"suggested":["薄外套"]}`。新行程按实际情况填写，旧资料省略时使用精简通用清单。 |
 | `days` | 按日期升序排列。每天填 `id`（当地日期 YYYY-MM-DD）和 `city`。日期标签按顺序生成 D1、D2。可用 `label` 提供自定义文字。已有 D 数字标签也按这个顺序显示。可选 `lodging`、`accent`（六位色值）、`travelMode`（driving、walking、transit、bicycling）。 |
 | 单日 `items` 和 `route` | `items` 是 [时间, 项目, 备注] 列表，备注可省。项目和备注只写文字，不放 emoji：部分 emoji（如 🍽）在正文字体里会显示成方框；想标「今日咖啡」「今日餐厅」等，用文字前缀，如 `今日咖啡 · 招牌手冲`。可选 `route` 指定顶部路线节点。 |
 | 单日 `photo` | 可选，每天最多一张代表性横幅风景图。对象包含 `path`（相对于行程 JSON 的 JPG/PNG/WebP 路径，最大 350 KB）、`alt`（图像描述）、可选 `caption`（地点或示意标识）。图片自动嵌入，纯交通日无需强行配图。 |

@@ -53,6 +53,7 @@ try {
     execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, name + '.json'), '--local', join(out, name + '.html')], { stdio: 'pipe' });
     return readFile(join(out, name + '.html'), 'utf8');
   };
+  check(local.includes("essentials: '必带物品'") && !local.includes('packing-count'), '物品清单分组叫「必带物品」，不显示已准备计数');
   // 封面署名显示在封面角落
   await writeFile(join(out, 'credit.json'), JSON.stringify({ ...noPhotos, coverCredit: '照片：测试 · CC BY 2.0' }));
   execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, 'credit.json'), '--local', join(out, 'credit.html'), '--cover', join(root, 'assets/photos/malibu.jpg')], { stdio: 'pipe' });

@@ -123,8 +123,7 @@ main{width:92vw;padding:27px 0 46px}
 .packing-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 .packing-head-actions{display:flex;align-items:center;gap:8px}
 .packing-head h2{margin:0;font-size:19px;line-height:1.35}
-.packing-count,.packing-empty,.packing-status{font-size:13px;color:var(--muted)}
-.packing-count{white-space:nowrap;font-variant-numeric:tabular-nums}
+.packing-empty,.packing-status{font-size:13px;color:var(--muted)}
 .packing-status,.packing-edit-error{margin:0 0 10px}
 .packing-edit-error{font-size:13px;color:var(--error-ink)}
 .packing-items{list-style:none;margin:0;padding:0}

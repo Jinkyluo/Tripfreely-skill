@@ -4,6 +4,14 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 物品清单：分组改名，去掉已准备计数
+
+- `assets/client.js`：物品清单的「必备物料」改名为「必带物品」（用户觉得「物料」像供应商用语），和「建议携带」搭配；去掉分组标题旁的「已准备 x/y」计数，勾选状态在列表里已经一目了然。只改显示文字，资料字段 `essentials` 和浏览器里已保存的勾选记录不受影响。
+- `assets/layout.css`：删掉 `.packing-count` 样式。
+- `SKILL.md`、`references/planning-workflow.md`、`references/trip-format.md` 同步改名。
+- `tests/build.test.mjs`：新增「物品清单分组叫『必带物品』，不显示已准备计数」，共 17 项。
+- 测试：三组测试共 37 项通过；手机宽度下看过物品清单，勾选、编辑、取消都正常，测试勾选已清掉。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 白卡片描边减淡、阴影调淡
 
 - `assets/themes/plush-note.css`：`--card-border` 从 20% 墨色改为 8%（`rgba(46,41,38,.08)`）；`--card-shadow` 调淡为 `0 1px 2px rgba(46,41,38,.04), 0 16px 36px -26px rgba(46,41,38,.18)`；当日提示卡也加上同样的阴影。页面底色是暖灰，白卡片本身就能和底色分开，深描边加阴影显得过重。
