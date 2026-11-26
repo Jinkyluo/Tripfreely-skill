@@ -219,18 +219,26 @@ async function imageData(file, limit) {
   return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
+const DEFAULT_THEME = 'plush-note';
+
 async function loadTheme(name, ancestors = new Set()) {
   const key = string(name, 'theme', 60);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) {
-    throw new Error('theme 请使用主题文件名，例如 plush-sky 或 classic');
+    throw new Error('theme 请使用主题文件名，例如 plush-note');
   }
   if (ancestors.has(key)) throw new Error('主题继承循环：' + [...ancestors, key].join(' → '));
   const directory = resolve(root, 'assets/themes');
   const source = await readFile(resolve(directory, key + '.css'), 'utf8').catch(async error => {
     if (error.code !== 'ENOENT') throw error;
+    // Older trips may name themes that were removed (plush, plush-sky, minimal-light, classic).
+    if (!ancestors.size && key !== DEFAULT_THEME) {
+      console.warn('主题 ' + key + ' 已不再提供，改用默认主题 ' + DEFAULT_THEME);
+      return null;
+    }
     const choices = (await readdir(directory)).filter(file => file.endsWith('.css')).map(file => file.slice(0, -4));
     throw new Error('未知主题 ' + key + '。可选主题：' + choices.sort().join('、'));
   });
+  if (source === null) return loadTheme(DEFAULT_THEME);
   const base = source.match(/^\s*\/\*\s*extends:\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*\*\//)?.[1];
   const inherited = base ? await loadTheme(base, new Set([...ancestors, key])) : null;
   let embedded = source;
@@ -290,7 +298,7 @@ async function main() {
     imageData(values.cover, 750 * 1024),
     imageData(values.icon, 80 * 1024),
   ]);
-  const theme = await loadTheme(values.theme ?? raw.theme ?? 'plush-note');
+  const theme = await loadTheme(values.theme ?? raw.theme ?? DEFAULT_THEME);
   const trip = { ...normalizeTrip(raw), theme: theme.key };
   // A single optional public scenic photo per day, embedded for offline use.
   await Promise.all(trip.days.map(async (day, index) => {

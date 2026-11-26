@@ -21,13 +21,13 @@ AGENTS.md / CLAUDE.md       给参与开发的 agent 的协作规则
 references/                 SKILL.md 按需读取的详细流程
   planning-workflow.md        规划对话流程
   trip-format.md              trip.json 格式；example.json 是示例行程
-  themes.md / note-theme.md   网页主题
+  themes.md / note-theme.md   网页主题（只有笔记风格一个）
   publishing.md               发布到 ChatGPT Sites
   publishing-cloudflare.md    发布到创建者自己的 Cloudflare（通用）
   publishing-claude.md        发布到 Claude Artifact
 scripts/build.mjs           构建脚本：trip.json → 网页 / 发布目录
 assets/
-  template.html layout.css themes/ fonts/   网页模板、样式、主题、字体
+  template.html layout.css themes/plush-note.css fonts/   网页模板、样式、主题、字体
   client.js                 网页前端逻辑（行程、清单、记账）
   site-worker.mjs           在线版后端：Cloudflare Worker + D1，Sites 版和 Cloudflare 版共用
   claude-ledger.js          Claude Artifact 版的账单适配层（改用 Artifact db）

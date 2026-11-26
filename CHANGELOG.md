@@ -4,6 +4,16 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 只保留笔记风格主题
+
+- 删除 `plush`、`plush-sky`、`minimal-light`、`classic` 四个主题。`plush-note` 原先继承 `plush.css`，现在把 `plush.css` 的内容并进 `plush-note.css`，去掉 `extends` 行；用示例行程对比，合并前后生成的本地版和组件预览只差那一行注释。
+- `scripts/build.mjs`：旧资料里写了已删除的主题名时，打印提示并改用笔记风格，不再报错；日期、发布目录和账本不受影响。
+- `assets/client.js`：去掉按主题切换图标的分支，航班卡飞机直接用线性图标 `flight`（笔记风格下和之前一样）。`assets/gallery.js` 去掉蓝天主题的名字。
+- `references/themes.md` 改写为单主题说明；`SKILL.md`、`trip-format.md`、`planning-workflow.md`、`note-theme.md`、`README.md` 去掉多主题的说法。
+- `tests/build.test.mjs`：新增「只剩 plush-note 一个主题」「旧主题名自动改用笔记风格」两项，共 14 项。
+- 测试：`build.test.mjs` 14 项、`claude-ledger.test.mjs` 10 项通过。
+- 未验证：`assets/gallery.js` 里还留着为非笔记风格写的分支（`notebook` 为假时的写法），现在走不到，没有删；已发布到线上的旧主题攻略，重新发布后会换成笔记风格，没有实际试过。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 当日提示统一用线性图标
 
 - `assets/client.js`：线性图标改成按名字取（`taxi`、`food` 等，共 41 个，新增 `bell`、`check`），当日提示和住宿卡在**所有主题**都用这套图标，不再显示 emoji。旧资料里的 emoji 仍能识别，换成对应图标；认不出的显示图钉。航班卡的飞机保持各主题原样（只有笔记风格画成线性图标）。

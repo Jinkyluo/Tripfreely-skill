@@ -1,4 +1,4 @@
-# 主题 2：笔记风格（默认）
+# 笔记风格视觉规则
 
 参考用户提供的 Symmetry Design.md 与 design-preview.html，将其视觉语言适配到旅行攻略，不复刻营销落地页、品牌标识或原站插画。
 
@@ -8,13 +8,13 @@
 - 24px 浅色信息容器无阴影，28px 浮起的白色航班、住宿、日账单及弹窗卡片用暖墨半透明细描边、轻盈的低透明度短阴影。普通元信息标签 6px 圆角，操作按钮、状态胶囊与航班底部提示统一为全圆角。票据使用小圆角和纸面分隔线。
 - 航班卡使用与住宿一致的白色纸面、细描边与柔和阴影；辅助文字及分隔线为暖中性色，普通提示用浅灰全圆角胶囊，与黄色到场提醒保持相同的形状、尺寸和内边距；蓝色仅用于飞行图标与虚线弧。保留时钟、机场、跨日提醒。跨日用深琥珀语义色；提前到场用黄色状态胶囊。航班号不恢复。
 - 当日提示卡使用浅暖色细描边，配浅黄色底。白色卡片共用 2px 偏移、8px 模糊、3.5% 透明度的轻阴影。
-- 住宿与当日提示的线性图标全主题共用（定义在 client.js 的 `travelIcons`），笔记风格下图标块统一用浅蓝底 `--tint-blue` 与深蓝线条 `--nav-ink`，不按语义换色。航班卡的飞机也画成线性图标，这一点只在笔记风格生效。保持导航可点击、笔记标签可读。
+- 住宿、当日提示和航班卡飞机都用线性图标（定义在 client.js 的 `travelIcons`）。图标块统一用浅蓝底 `--tint-blue` 与深蓝线条 `--nav-ink`，不按语义换色。保持导航可点击、笔记标签可读。
 - 封面保留实际目的地风景图，使用较轻的标题和纸质信息标签，不加入参考网站的积木插画；遮罩仅为照片上的文本可读性服务。
 - 费用分类菜单统一使用白色圆角浮层、暖灰选中底与墨色对勾、柔和阴影；支持编辑行与新增费用表单，键盘和触屏操作。
 - 账单分类切换使用 300ms 缓停，不弹跳；按钮 hover 仅以 160ms 轻微变色（白色→暖浅灰、深色→略提亮、浅蓝→略深蓝），不反色、不扩散、不改变文字颜色或主次层级；弹窗进入约 300ms。键盘焦点提示和减少动态效果设置保留。
 
-新增或微调主题只编辑 assets/themes/plush-note.css。更新图标映射才需调整 client.js。组件广场与实际攻略由同一构建入口生成：
+微调样式只编辑 assets/themes/plush-note.css（原 Plush 基础样式已并入这个文件）。更新图标映射才需调整 client.js。组件广场与实际攻略由同一构建入口生成：
 
 ```bash
-node "<skill>/scripts/build.mjs" "<skill>/references/example.json" --theme plush-note --gallery components-note.html --local guide-note.html --cover cover.jpg
+node "<skill>/scripts/build.mjs" "<skill>/references/example.json" --gallery components-note.html --local guide-note.html --cover cover.jpg
 ```

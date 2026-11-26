@@ -1,6 +1,6 @@
 // 构建回归测试：五种输出都能生成，Worker 语法正确，Cloudflare 重建保留数据库 ID。运行：node tests/build.test.mjs
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +43,17 @@ try {
   check(example.days.flatMap(d => d.notes || []).every(n => icons.has(n[2])), '示例资料的提示都用图标名');
   const local = await readFile(join(out, 'local.html'), 'utf8');
   check(!/data-tone|--note-icon-bg:\s*#F9F2E2/.test(local), '图标块不再按语义换色');
+  // 只保留笔记风格：旧资料里写了已删除的主题，构建时自动改用笔记风格
+  const themes = (await readdir(join(root, 'assets/themes'))).filter(f => f.endsWith('.css'));
+  check(themes.join() === 'plush-note.css', '只保留 plush-note 一个主题');
+  const noPhotos = { ...example, days: example.days.map(({ photo, ...day }) => day) };
+  const buildTrip = async (name, trip) => {
+    await writeFile(join(out, name + '.json'), JSON.stringify(trip));
+    execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, name + '.json'), '--local', join(out, name + '.html')], { stdio: 'pipe' });
+    return readFile(join(out, name + '.html'), 'utf8');
+  };
+  const { theme, ...noTheme } = noPhotos;
+  check(await buildTrip('old-theme', { ...noPhotos, theme: 'classic' }) === await buildTrip('no-theme', noTheme), '旧主题名自动改用笔记风格');
   console.log(ok + ' checks passed');
 } finally {
   await rm(out, { recursive: true, force: true });

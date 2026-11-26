@@ -40,8 +40,7 @@
     }[ch]));
   }
 
-  const lineIconMode = getComputedStyle(document.documentElement).getPropertyValue('--note-icon-style').trim() === 'line';
-  // One monoline icon set for the day notes and lodging card in every theme.
+  // One monoline icon set for the day notes, lodging card and flight plane.
   // Trip data names an icon (taxi, food, ...); emoji from older data map to the same names.
   const travelIcons = {
     hotel: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-5h6v5M8 7h2m4 0h2M8 11h2m4 0h2"/>',
@@ -104,10 +103,6 @@
     const raw = String(value || 'pin').replace(/\uFE0F/g, '').trim();
     const name = Object.hasOwn(travelIcons, raw) ? raw : iconForEmoji[raw] || 'pin';
     return `<svg class="line-icon" data-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${travelIcons[name]}</svg>`;
-  }
-  // The flight card keeps each theme's own plane; only the note theme draws it as a line icon.
-  function decorativeIcon(value) {
-    return lineIconMode ? lineIcon(value) : html(value);
   }
 
   // Keep the real select as the form value and progressive fallback. The note
@@ -394,7 +389,7 @@
         <svg class="flight-arc" viewBox="0 0 160 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <path d="M3 55 C24 24 47 14 68 14 M92 14 C113 14 136 24 157 55" vector-effect="non-scaling-stroke"/>
         </svg>
-        <span class="flight-plane" aria-hidden="true">${decorativeIcon('✈')}</span>${flight.duration ? `<b>${html(flight.duration)}</b>` : ''}
+        <span class="flight-plane" aria-hidden="true">${lineIcon('flight')}</span>${flight.duration ? `<b>${html(flight.duration)}</b>` : ''}
       </div>${flightPoint(flight.arrive, arriveLabel, 'arr')}</div>
       ${badges.length ? `<div class="flight-meta">${badges.join('')}</div>` : ''}</div>`;
   }

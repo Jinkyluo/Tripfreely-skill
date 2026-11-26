@@ -16,7 +16,7 @@ window.renderTravelGallery = function({days, theme, selectDay, sampleExpenses, s
     return node;
   };
   const sections = el('div','gallery-shell');
-  const themeName = ({'plush-sky':'蓝天主题','plush-note':'笔记风格'})[theme] || theme;
+  const themeName = ({'plush-note':'笔记风格'})[theme] || theme;
   const notebook = getComputedStyle(document.documentElement).getPropertyValue('--note-icon-style').trim() === 'line';
   const header = el('header','gallery-header');
   header.append(el('div','gallery-kicker','TRAVEL GUIDE / THEME LIBRARY'),
