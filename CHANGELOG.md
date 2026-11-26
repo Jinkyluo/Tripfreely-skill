@@ -4,6 +4,8 @@
 
 ## 未发版
 
+## v1.0（2026-11-26）
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）
 
 **新增 Claude Artifact 发布**
