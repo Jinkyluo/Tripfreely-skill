@@ -1,0 +1,1110 @@
+(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const data = JSON.parse(byId('trip-data').textContent);
+  const categories = ['住宿', '交通', '餐饮', '购物', '其他'];
+  const days = data.trip.days;
+  const strip = byId('strip');
+  const modeTabs = document.querySelector('.mode-tabs');
+  const itineraryView = document.querySelector('.shell');
+  const packingView = byId('packingView');
+  const expensesView = byId('expenseView');
+  const bill = byId('billView');
+  const rowsEl = byId('expenseList');
+  const addDialog = byId('expenseModalBackdrop');
+  const lockDialog = byId('expenseLock');
+  const passphrase = byId('expensePassphrase');
+  const status = byId('ledgerStatus');
+  const saveButton = byId('expenseEditSaveBtn');
+  const addButton = byId('expenseAddBtn');
+  const localKey = 'travel-guide-ledger-v1:' + data.trip.id;
+  const moneyFormat = new Intl.NumberFormat('zh-CN', {
+    style: 'currency', currency: data.trip.currency, minimumFractionDigits: 0, maximumFractionDigits: 2,
+  });
+  let activeIndex = 0;
+  let ledger = {};
+  let mode = 'trip';
+  let billMode = 'day';
+  let draft = null;
+  let pendingAdd = null;
+  let busy = false;
+  let opening = false;
+  let refreshing = false;
+  let ledgerEpoch = 0;
+  let toastTimer;
+
+  function html(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+  }
+
+  const lineIconMode = getComputedStyle(document.documentElement).getPropertyValue('--note-icon-style').trim() === 'line';
+  // Travel-specific monoline icons; retain the emoji data for all other themes.
+  const travelIcons = {
+    '🏨': ['blue','<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 21v-5h6v5M8 7h2m4 0h2M8 11h2m4 0h2"/>'],
+    '🛂': ['blue','<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 10h6m-3-3c-2 2-2 4 0 6m0-6c2 2 2 4 0 6m-3 4h6"/>'],
+    '🚌': ['blue','<rect x="4" y="4" width="16" height="14" rx="3"/><path d="M4 12h16M12 4v8M7 18v2m10-2v2m-10-4h1m8 0h1"/>'],
+    '🌙': ['yellow','<path d="M19.7 14.8A8.5 8.5 0 0 1 9.2 4.3 8.5 8.5 0 1 0 19.7 14.8Z"/><path d="m16 3 .8 2.2L19 6l-2.2.8L16 9l-.8-2.2L13 6l2.2-.8Z"/>'],
+    '🚗': ['blue','<path d="m5 10 2-5h10l2 5M5 10h14l2 3v5H3v-5l2-3Zm0 8v2m14-2v2m-13-5h2m8 0h2"/>'],
+    '🅿': ['blue','<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 16V8h3a2 2 0 0 1 0 4h-3"/>'],
+    '🧥': ['yellow','<path d="m8 4 4 3 4-3 5 4-3 5-2-1v8H8v-8l-2 1-3-5 5-4Zm4 3v13"/>'],
+    '🌊': ['green','<path d="M3 8c3 0 3-3 6-3s3 3 6 3 3-3 6-3M3 13c3 0 3-3 6-3s3 3 6 3 3-3 6-3M3 18c3 0 3-3 6-3s3 3 6 3 3-3 6-3"/>'],
+    '🛶': ['green','<path d="M3 14c5 4 13 4 18-1l-2 5H6l-3-4ZM7 7l10 9m-11-9 2-2 3 3-2 2"/>'],
+    '🌅': ['yellow','<path d="M3 17h18M7 17a5 5 0 0 1 10 0M12 4v4M4 8l3 3m13-3-3 3M5 20h14"/>'],
+    '🛣': ['blue','<path d="M7 3 3 21m14-18 4 18M12 3v4m0 4v3m0 4v3"/>'],
+    '⛽': ['yellow','<rect x="4" y="3" width="10" height="17" rx="1"/><path d="M6 6h6v5H6zM3 21h12m0-10h2l2 3v4a1 1 0 0 0 2 0V9l-3-3"/>'],
+    '✈': ['blue','<path d="M22 12c0-.6-.7-1-1.5-1H15l-4-8H8l2 8H5L3 8H1l2 4-2 4h2l2-3h5l-2 8h3l4-8h5.5c.8 0 1.5-.4 1.5-1Z"/>'],
+    '🧳': ['blue','<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3m-6 0v13m6-13v13"/>'],
+    '🚇': ['blue','<rect x="6" y="3" width="12" height="16" rx="4"/><path d="M6 12h12M9 19l-2 2m8-2 2 2M9 15h1m4 0h1"/>'],
+    '⛴': ['blue','<path d="M4 12h16l-3 7H7l-3-7Zm4 0V7h8v5m-5-5V3h3v4M3 21h18"/>'],
+    '👟': ['green','<path d="M4 10c2 0 4-2 5-5l4 6 5 2c2 1 3 2 3 4v2H3v-5c0-2 0-3 1-4Zm-1 7h18M11 10l2-1m1 3 2-1"/>'],
+    '🎟': ['yellow','<path d="M3 7h18v4a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm10 0v2m0 3v1m0 3v2"/>'],
+    '🌳': ['green','<path d="M12 21v-5m-6 0a4 4 0 0 1-2-7 5 5 0 0 1 8-5 5 5 0 0 1 8 5 4 4 0 0 1-2 7H6Z"/>'],
+    '📌': ['yellow','<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Zm3 11v7"/>']
+  };
+  function decorativeIcon(value) {
+    if (!lineIconMode) return html(value);
+    const key = String(value || '📌').replace(/\uFE0F/g, '');
+    const [tone, drawing] = travelIcons[key] || travelIcons['📌'];
+    return `<svg class="line-icon" data-tone="${tone}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${drawing}</svg>`;
+  }
+
+  // Keep the real select as the form value and progressive fallback. The note
+  // theme uses a select-only combobox so its menu also matches the page.
+  const styledCategoryMenus = getComputedStyle(document.documentElement).getPropertyValue('--category-menu-style').trim() === 'custom';
+  const categoryPickers = new WeakMap();
+  let categoryPickerId = 0;
+  let openedCategory = null;
+  const menuChevron = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg>';
+  const menuCheck = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 8 3 3 6-6"/></svg>';
+
+  function placeCategoryMenu(picker) {
+    const { trigger, menu, topLayer } = picker;
+    const rect = trigger.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0;
+    const width = viewport?.width || document.documentElement.clientWidth;
+    const height = viewport?.height || document.documentElement.clientHeight;
+    if (!trigger.isConnected || !rect.width || rect.bottom <= top || rect.top >= top + height) {
+      closeCategoryMenu();
+      return;
+    }
+    const gap = 6, edge = 8;
+    const menuWidth = Math.min(Math.max(rect.width, 132), width - 2 * edge);
+    menu.style.width = menuWidth + 'px';
+    const below = Math.max(0, top + height - rect.bottom - gap - edge);
+    const above = Math.max(0, rect.top - top - gap - edge);
+    const opensUp = below < menu.scrollHeight && above > below;
+    const space = opensUp ? above : below;
+    menu.style.maxHeight = Math.min(menu.scrollHeight, Math.max(0, space)) + 'px';
+    if (space < 44) { closeCategoryMenu(); return; }
+    const menuLeft = Math.max(left + edge, Math.min(rect.left, left + width - menuWidth - edge));
+    const menuTop = opensUp ? rect.top - gap - menu.getBoundingClientRect().height : rect.bottom + gap;
+    const origin = topLayer ? {left:0, top:0} : picker.wrapper.getBoundingClientRect();
+    menu.style.left = (menuLeft - origin.left) + 'px';
+    menu.style.top = (menuTop - origin.top) + 'px';
+    menu.dataset.direction = opensUp ? 'up' : 'down';
+  }
+
+  function highlightCategory(picker, index) {
+    picker.activeIndex = Math.max(0, Math.min(index, picker.options.length - 1));
+    picker.options.forEach((option, i) => option.toggleAttribute('data-active', i === picker.activeIndex));
+    const option = picker.options[picker.activeIndex];
+    picker.trigger.setAttribute('aria-activedescendant', option.id);
+    const menuRect = picker.menu.getBoundingClientRect(), optionRect = option.getBoundingClientRect();
+    if (optionRect.bottom > menuRect.bottom) picker.menu.scrollTop += optionRect.bottom - menuRect.bottom;
+    if (optionRect.top < menuRect.top) picker.menu.scrollTop -= menuRect.top - optionRect.top;
+  }
+
+  function closeCategoryMenu() {
+    if (!openedCategory) return;
+    const picker = openedCategory;
+    openedCategory = null;
+    if (picker.topLayer && picker.menu.isConnected && picker.menu.matches(':popover-open')) picker.menu.hidePopover();
+    picker.menu.hidden = true;
+    picker.trigger.setAttribute('aria-expanded', 'false');
+    picker.trigger.removeAttribute('aria-activedescendant');
+    picker.wrapper.classList.remove('is-open');
+    picker.owners.forEach(owner => owner.classList.remove('category-menu-owner'));
+  }
+
+  function openCategoryMenu(picker) {
+    if (picker.select.disabled) return;
+    if (openedCategory === picker) { closeCategoryMenu(); return; }
+    closeCategoryMenu();
+    picker.sync();
+    openedCategory = picker;
+    picker.wrapper.classList.add('is-open');
+    picker.owners.forEach(owner => owner.classList.add('category-menu-owner'));
+    picker.menu.hidden = false;
+    if (picker.topLayer) picker.menu.showPopover();
+    picker.trigger.setAttribute('aria-expanded', 'true');
+    placeCategoryMenu(picker);
+    if (openedCategory === picker) highlightCategory(picker, picker.select.selectedIndex);
+  }
+
+  function chooseCategory(picker, index, restoreFocus = true) {
+    const option = picker.select.options[index];
+    if (!option || option.disabled) return;
+    const changed = picker.select.selectedIndex !== index;
+    picker.select.selectedIndex = index;
+    picker.sync();
+    closeCategoryMenu();
+    if (changed) {
+      picker.select.dispatchEvent(new Event('input', { bubbles: true }));
+      picker.select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (restoreFocus && picker.trigger.isConnected) picker.trigger.focus({ preventScroll: true });
+  }
+
+  function enhanceCategoryPickers(scope) {
+    if (!styledCategoryMenus) return;
+    for (const select of scope.querySelectorAll('select')) {
+      const existing = categoryPickers.get(select);
+      if (existing) { existing.sync(); continue; }
+      const wrapper = document.createElement('div');
+      wrapper.className = 'category-picker';
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'category-picker-trigger' + (select.classList.contains('expense-input') ? ' expense-input' : '');
+      trigger.setAttribute('role', 'combobox');
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.innerHTML = '<span class="category-picker-label"></span>' + menuChevron;
+      const label = trigger.querySelector('.category-picker-label');
+      const menu = document.createElement('div');
+      menu.className = 'category-picker-menu';
+      menu.id = 'category-menu-' + (++categoryPickerId);
+      menu.setAttribute('role', 'listbox');
+      menu.setAttribute('aria-label', '费用分类');
+      menu.hidden = true;
+      const topLayer = typeof menu.showPopover === 'function';
+      if (topLayer) menu.setAttribute('popover', 'manual');
+      else menu.classList.add('category-picker-fallback');
+      trigger.setAttribute('aria-controls', menu.id);
+      const options = Array.from(select.options, (nativeOption, index) => {
+        const option = document.createElement('div');
+        option.className = 'category-picker-option';
+        option.id = menu.id + '-option-' + index;
+        option.setAttribute('role', 'option');
+        const text = document.createElement('span');
+        text.textContent = nativeOption.text;
+        const check = document.createElement('span');
+        check.className = 'category-picker-check';
+        check.innerHTML = menuCheck;
+        option.append(text, check);
+        option.addEventListener('mousedown', event => event.preventDefault());
+        option.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          chooseCategory(picker, index);
+        });
+        menu.append(option);
+        return option;
+      });
+      const picker = {
+        select, wrapper, trigger, menu, options, topLayer,
+        owners: [select.closest('.expense-day-card'), select.closest('.gallery-tile')].filter(Boolean),
+        activeIndex: select.selectedIndex,
+        sync() {
+          const chosen = select.options[select.selectedIndex];
+          label.textContent = chosen?.text || '';
+          trigger.setAttribute('aria-label', '分类：' + (chosen?.text || '请选择'));
+          trigger.disabled = select.disabled;
+          options.forEach((option, index) => option.setAttribute('aria-selected', String(index === select.selectedIndex)));
+        }
+      };
+      select.before(wrapper);
+      wrapper.append(select, trigger, menu);
+      select.hidden = true;
+      select.tabIndex = -1;
+      categoryPickers.set(select, picker);
+      picker.sync();
+      select.addEventListener('change', () => picker.sync());
+      select.form?.addEventListener('reset', () => setTimeout(() => picker.sync(), 0));
+      trigger.addEventListener('click', () => openCategoryMenu(picker));
+      trigger.addEventListener('keydown', event => {
+        const isOpen = openedCategory === picker;
+        const key = event.key;
+        if (key === 'Escape' && isOpen) { event.preventDefault(); event.stopPropagation(); closeCategoryMenu(); return; }
+        if (key === 'Tab' && isOpen) { chooseCategory(picker, picker.activeIndex, false); return; }
+        if (['Enter', ' '].includes(key)) {
+          event.preventDefault();
+          if (isOpen) chooseCategory(picker, picker.activeIndex);
+          else if (!event.repeat) openCategoryMenu(picker);
+          return;
+        }
+        if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) {
+          event.preventDefault();
+          if (!isOpen) openCategoryMenu(picker);
+          if (openedCategory !== picker) return;
+          if (key === 'Home') highlightCategory(picker, 0);
+          else if (key === 'End') highlightCategory(picker, options.length - 1);
+          else if (isOpen) highlightCategory(picker, picker.activeIndex + (key === 'ArrowDown' ? 1 : -1));
+          return;
+        }
+        if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const index = Array.from(select.options).findIndex(option => option.text.toLowerCase().startsWith(key.toLowerCase()));
+          if (index !== -1) {
+            event.preventDefault();
+            if (!isOpen) openCategoryMenu(picker);
+            if (openedCategory === picker) highlightCategory(picker, index);
+          }
+        }
+      });
+    }
+  }
+
+  if (styledCategoryMenus) {
+    const dismissOutside = event => {
+      if (openedCategory && !openedCategory.wrapper.contains(event.target)) closeCategoryMenu();
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('focusin', dismissOutside);
+    const reposition = event => {
+      if (openedCategory && event?.target !== openedCategory.menu) placeCategoryMenu(openedCategory);
+    };
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    window.visualViewport?.addEventListener('resize', reposition);
+    window.visualViewport?.addEventListener('scroll', reposition);
+  }
+
+  function money(cents) {
+    return moneyFormat.format(cents / 100);
+  }
+
+  function sum(rows) {
+    return rows.reduce((total, row) => total + row.cents, 0);
+  }
+
+  function toast(message) {
+    const el = byId('expenseToast');
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3100);
+  }
+
+  function activeDay() {
+    return days[activeIndex];
+  }
+
+  function currentLedger() {
+    return ledger[activeDay().id] || { revision: 0, rows: [] };
+  }
+
+  function navigationTarget(day, label) {
+    const text = label.toLowerCase();
+    const matching = Object.entries(day.navigation).filter(([name]) => text.includes(name.toLowerCase()));
+    matching.sort(([first], [second]) => second.length - first.length);
+    return matching[0]?.[1];
+  }
+
+  function navigationUrl(day, target) {
+    const query = new URLSearchParams({ api: '1', destination: target, travelmode: day.travelMode });
+    return 'https://www.google.com/maps/dir/?' + query;
+  }
+
+  function navigationLink(day, label, context = '') {
+    const target = navigationTarget(day, label) || navigationTarget(day, context);
+    if (!target) return html(label);
+    return `<a class="navlink" href="${html(navigationUrl(day, target))}" target="_blank" rel="noopener"><span>${html(label)}</span><span class="navpin">↗</span></a>`;
+  }
+
+  function flightDateKey(label) {
+    const parts = /^(?:\d{4}[-/])?(\d{1,2})[-/](\d{1,2})(?:\s|$)/.exec(label);
+    return parts ? `${Number(parts[1])}/${Number(parts[2])}` : label.replace(/\s+/g, '');
+  }
+
+  function renderFlight(day) {
+    const flight = day.flight;
+    const card = byId('flightCard');
+    card.classList.toggle('is-hidden', !flight);
+    if (!flight) {
+      card.replaceChildren();
+      return;
+    }
+
+    const departureDate = flight.depart.date || flight.date;
+    const departureKey = flightDateKey(departureDate || day.date);
+    const departLabel = departureKey !== flightDateKey(day.date) ? departureDate : '';
+    const arriveLabel = flightDateKey(flight.arrive.date) !== departureKey ? flight.arrive.date : '';
+    const showDates = Boolean(departLabel || arriveLabel);
+    const filler = ['时间仅作演示', '以实际航班为准', '待确认'];
+    const arrivalTime = filler.includes(flight.airportTime) ? '' : flight.airportTime;
+    const notes = [...new Set([flight.transport, flight.meta])].filter(value =>
+      value && !filler.includes(value) && !(arriveLabel && value === '跨日抵达')
+    );
+    const badges = [
+      arrivalTime ? `<span class="priority">提前到场 ${html(arrivalTime)}</span>` : '',
+      ...notes.map(note => `<span>${html(note)}</span>`),
+    ].filter(Boolean);
+
+    function flightPoint(point, date, className = '') {
+      return `<div class="flight-point ${className}">
+        ${showDates ? `<div class="flight-date">${html(date)}</div>` : ''}
+        <div class="flight-clock">${html(point.time)}</div><div class="flight-code">${html(point.code)}</div>
+        <div class="flight-airport">${html(point.airport)}</div></div>`;
+    }
+
+    card.innerHTML = `<div class="flight-body"><div class="flight-leg">${flightPoint(flight.depart, departLabel)}
+      <div class="flight-mid">
+        <svg class="flight-arc" viewBox="0 0 160 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d="M3 55 C24 24 47 14 68 14 M92 14 C113 14 136 24 157 55" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <span class="flight-plane" aria-hidden="true">${decorativeIcon('✈')}</span>${flight.duration ? `<b>${html(flight.duration)}</b>` : ''}
+      </div>${flightPoint(flight.arrive, arriveLabel, 'arr')}</div>
+      ${badges.length ? `<div class="flight-meta">${badges.join('')}</div>` : ''}</div>`;
+  }
+
+  function lodgingTiming(day) {
+    const { checkIn, checkOut } = day.lodging;
+    const summary = [];
+    if (checkIn && (!checkIn.dateId || checkIn.dateId >= day.id)) {
+      const upcomingDate = checkIn.dateId > day.id ? checkIn.date.split(' ')[0] : '';
+      const when = [upcomingDate, checkIn.time].filter(Boolean).join(' ') || '今天';
+      summary.push(when + '入住');
+    }
+    if (checkOut && (!checkOut.dateId || checkOut.dateId >= day.id)) {
+      if (!checkOut.dateId || checkOut.dateId === day.id) {
+        summary.push((checkOut.time || '今天') + '退房');
+      } else if (Date.parse(checkOut.dateId) - Date.parse(day.id) === 86400000) {
+        const hour = /^(\d{1,2}):/.exec(checkOut.time)?.[1];
+        const nextDay = hour && Number(hour) < 12 ? '明早' : '明天';
+        summary.push(nextDay + (checkOut.time ? ' ' + checkOut.time : '') + '退房');
+      } else {
+        summary.push('连住至 ' + checkOut.date.split(' ')[0]);
+      }
+    }
+    return summary.join(' · ');
+  }
+
+  function renderLodging(day) {
+    const lodging = day.lodging;
+    const target = lodging.destination || (lodging.legacy ? navigationTarget(day, lodging.name) : '');
+    const status = { booked: '已预订', pending: '待确认' }[lodging.status];
+    const timing = lodgingTiming(day);
+    byId('stay').innerHTML = `<div class="stay-top">
+      <div class="stay-label"><span class="stay-icon" aria-hidden="true">${decorativeIcon('🏨')}</span>住宿</div>
+      ${status ? `<span class="stay-status" data-status="${lodging.status}">${status}</span>` : ''}</div>
+      <div class="stay-main"><div class="stay-details"><h3 id="stayName">${html(lodging.name)}</h3>
+      ${lodging.address ? `<p>${html(lodging.address)}</p>` : ''}</div>
+      ${target ? `<a class="stay-nav" href="${html(navigationUrl(day, target))}" target="_blank" rel="noopener" aria-label="导航至 ${html(lodging.name)}"><span>导航 <b aria-hidden="true">↗</b></span></a>` : ''}</div>
+      ${timing ? `<p class="stay-timing">${html(timing)}</p>` : ''}`;
+  }
+
+  function renderItinerary() {
+    const day = activeDay();
+    document.documentElement.style.setProperty('--day-accent', day.accent);
+    strip.querySelectorAll('.dbtn').forEach((button, index) => {
+      button.classList.toggle('active', index === activeIndex);
+      button.setAttribute('aria-current', index === activeIndex ? 'date' : 'false');
+    });
+    byId('dayLabel').textContent = day.label;
+    byId('dateTitle').textContent = day.date;
+    byId('city').textContent = day.city;
+    renderFlight(day);
+
+    renderLodging(day);
+    const photo = byId('dayPhoto');
+    photo.hidden = !day.photo;
+    photo.innerHTML = day.photo ? `<img src="${html(day.photo.src)}" alt="${html(day.photo.alt)}" decoding="async">${day.photo.caption ? `<figcaption>${html(day.photo.caption)}</figcaption>` : ''}` : '';
+
+    const stops = day.route.length ? day.route : day.items.map(item => item[1])
+      .map(label => label.replace(/^→\s*/, '').replace(/（.*?）/g, '').trim())
+      .filter(label => label && !/酒店|午饭|午餐|晚餐|休息|自由活动|入住|退房/.test(label)).slice(0, 7);
+    byId('route').innerHTML = stops.map(stop => `<span class="stop">${html(stop)}</span>`).join('<span class="arrow">→</span>');
+    byId('timeline').innerHTML = day.items.map(([time, label, note]) => `<div class="event">
+      <div class="time">${html(time)}</div><div class="activity">${navigationLink(day, label)}</div>
+      ${note ? `<div class="note">${html(note)}</div>` : ''}</div>`).join('');
+    const notesCard = byId('dayNotes');
+    notesCard.hidden = day.notes.length === 0;
+    notesCard.parentElement.classList.toggle('no-notes', notesCard.hidden);
+    byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon]) => `<li>
+      <span class="day-note-icon" aria-hidden="true">${decorativeIcon(icon || '📌')}</span>
+      <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${navigationLink(day, detail, label)}</div></div></li>`).join('');
+  }
+
+  function groupedRows() {
+    return days.flatMap(day => {
+      const rows = day.id === activeDay().id && draft ? draft.rows : ledger[day.id]?.rows || [];
+      return rows.map(row => ({ ...row, day }));
+    });
+  }
+
+  function renderTotals() {
+    byId('expenseDayTotal').textContent = money(sum(draft?.rows || currentLedger().rows));
+    byId('expenseTripTotal').textContent = money(sum(groupedRows()));
+  }
+
+  function billSection(title, subtitle, rows, describe) {
+    if (!rows.length) return '';
+    const lines = rows.map(row => `<div class="bill-line"><div class="bill-line-main">
+      <div class="bill-line-name">${html(row.name)}</div><div class="bill-line-meta">${html(describe(row))}</div></div>
+      <div class="bill-line-cost">${html(money(row.cents))}</div></div>`).join('');
+    return `<section class="bill-section"><div class="bill-section-title"><span>${html(title)}${subtitle ? ' · ' + html(subtitle) : ''}</span>
+      <strong>${html(money(sum(rows)))}</strong></div>${lines}</section>`;
+  }
+
+  function renderBill() {
+    const rows = groupedRows();
+    byId('billTripTotal').textContent = money(sum(rows));
+    byId('billByDayBtn').classList.toggle('active', billMode === 'day');
+    byId('billByCategoryBtn').classList.toggle('active', billMode === 'category');
+    const content = billMode === 'day'
+      ? days.map(day => billSection(day.date, day.city, rows.filter(row => row.day.id === day.id),
+          row => `${row.day.label} · ${row.category}`))
+      : categories.map(category => billSection(category, '', rows.filter(row => row.category === category),
+          row => `${row.day.date} · ${row.day.label} · ${row.day.city}`));
+    byId('billContent').innerHTML = content.join('') || '<div class="bill-empty">当前还没有费用记录</div>';
+  }
+
+  function showBill(open, scroll = true) {
+    expensesView.classList.toggle('bill-open', open);
+    bill.classList.toggle('is-hidden', !open);
+    strip.classList.toggle('is-hidden', open || mode === 'packing');
+    if (open) renderBill();
+    if (open && scroll) bill.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderExpenses() {
+    const day = activeDay();
+    const rows = draft?.rows || currentLedger().rows;
+    byId('expenseDayLabel').textContent = day.label;
+    byId('expenseDateTitle').textContent = day.date;
+    byId('expenseCity').textContent = day.city;
+    if (openedCategory && rowsEl.contains(openedCategory.trigger)) closeCategoryMenu();
+    saveButton.textContent = draft ? '保存' : '编辑';
+    addButton.classList.toggle('primary', !draft);
+    saveButton.classList.toggle('primary', Boolean(draft));
+    addButton.disabled = busy || Boolean(draft);
+    saveButton.disabled = busy || (!draft && rows.length === 0);
+
+    if (!rows.length) {
+      rowsEl.innerHTML = '<div class="expense-empty">当天还没有费用记录</div>';
+    } else if (draft) {
+      rowsEl.innerHTML = rows.map(row => {
+        const options = categories.map(category => `<option value="${html(category)}"${category === row.category ? ' selected' : ''}>${html(category)}</option>`).join('');
+        return `<div class="expense-row editing" draggable="true" data-id="${html(row.id)}">
+          <button class="expense-drag" type="button" aria-label="拖拽排序，或用上下方向键移动">≡</button>
+          <input class="expense-input expense-name-input" aria-label="项目" maxlength="60" value="${html(row.name)}" placeholder="项目">
+          <select class="expense-input expense-category-input" aria-label="分类">${options}</select>
+          <input class="expense-input expense-cost-input" aria-label="费用" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" value="${row.amount}">
+          <button class="expense-delete" type="button" aria-label="删除">×</button></div>`;
+      }).join('');
+    } else {
+      rowsEl.innerHTML = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
+        <span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span></div>
+        <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
+    }
+    if (data.mode !== 'gallery') enhanceCategoryPickers(rowsEl);
+    renderTotals();
+    if (!bill.classList.contains('is-hidden')) renderBill();
+  }
+
+  function parseAmount(text) {
+    if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return null;
+    const [whole, fraction = ''] = text.split('.');
+    const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+    return Number.isSafeInteger(cents) && cents <= 999999999 ? cents : null;
+  }
+
+  function abandonDraft() {
+    if (busy) return false;
+    if (draft?.dirty && !window.confirm('放弃这次未保存的费用编辑？')) return false;
+    draft = null;
+    return true;
+  }
+
+  function moveRow(id, to) {
+    const from = draft?.rows.findIndex(row => row.id === id) ?? -1;
+    if (from < 0 || to < 0 || to >= draft.rows.length || from === to) return;
+    const [row] = draft.rows.splice(from, 1);
+    draft.rows.splice(to, 0, row);
+    draft.dirty = true;
+    renderExpenses();
+  }
+
+  function modal(element, open, focusTarget) {
+    closeCategoryMenu();
+    element.classList.toggle('is-hidden', !open);
+    if (open) enhanceCategoryPickers(element);
+    if (open) focusTarget?.focus();
+  }
+
+  function showStatus(message) {
+    status.hidden = !message;
+    status.textContent = message;
+  }
+
+  function updateModeTabs(tabs, selected) {
+    tabs.dataset.active = selected;
+    for (const button of tabs.querySelectorAll('.mode-tab')) {
+      const active = button.dataset.mode === selected;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  function setMode(next) {
+    mode = next;
+    updateModeTabs(modeTabs, next);
+    itineraryView.classList.toggle('is-hidden', next !== 'trip');
+    expensesView.classList.toggle('is-hidden', next !== 'expenses');
+    packingView.classList.toggle('is-hidden', next !== 'packing');
+    showBill(false);
+    if (next === 'expenses') renderExpenses();
+  }
+
+  function localLedger() {
+    try {
+      return JSON.parse(localStorage.getItem(localKey) || '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  function writeLocal(next) {
+    localStorage.setItem(localKey, JSON.stringify(next));
+    ledger = next;
+  }
+
+  async function api(path, method = 'GET', payload) {
+    const response = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(12000),
+      headers: payload ? { 'Content-Type': 'application/json' } : {},
+      body: payload ? JSON.stringify(payload) : undefined,
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(result.error || '账单暂时无法连接');
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
+  async function refresh() {
+    if (busy || draft || refreshing || mode !== 'expenses') return;
+    refreshing = true;
+    const epoch = ledgerEpoch;
+    try {
+      const next = data.mode === 'local' ? localLedger() : (await api('/api/expenses')).ledger;
+      if (epoch !== ledgerEpoch || busy || draft || mode !== 'expenses') return;
+      ledger = next;
+      showStatus('');
+      renderExpenses();
+    } catch (error) {
+      if (epoch !== ledgerEpoch || mode !== 'expenses') return;
+      if (error.status === 401) {
+        ledger = {};
+        setMode('trip');
+        modal(lockDialog, true, passphrase);
+      } else {
+        showStatus('暂时无法读取共享账单，联网后会重试。');
+      }
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  async function openExpenses() {
+    if (opening || busy) return;
+    if (mode === 'expenses') {
+      await refresh();
+      return;
+    }
+    opening = true;
+    try {
+      ledger = data.mode === 'local' ? localLedger() : (await api('/api/expenses')).ledger;
+      showStatus('');
+      setMode('expenses');
+    } catch (error) {
+      if (error.status === 401) {
+        byId('expenseLockError').textContent = '';
+        modal(lockDialog, true, passphrase);
+      } else {
+        toast(error.message);
+      }
+    } finally {
+      opening = false;
+    }
+  }
+
+  function makeId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
+  }
+
+  function mountPacking(view, storageKey) {
+    const groups = { essentials: '必备物料', suggested: '建议携带' };
+    const defaults = Object.keys(groups).flatMap(group => data.trip.packing[group].map(name => ({
+      id: 'default:' + group + ':' + name, group, name,
+    })));
+    const emptyState = () => ({ checked: [], removed: [], added: [], renamed: {} });
+    const drafts = new Map();
+    let canStore = Boolean(storageKey);
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (!saved || typeof saved !== 'object') return emptyState();
+        const ids = value => Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string'))] : [];
+        const renamed = Object.fromEntries(Object.entries(saved.renamed ?? {}).filter(([id, name]) =>
+          (id.startsWith('default:') || id.startsWith('added:')) &&
+          typeof name === 'string' && name.trim() && name.length <= 60
+        ));
+        return {
+          checked: ids(saved.checked),
+          removed: ids(saved.removed),
+          added: Array.isArray(saved.added) ? saved.added.filter(item => item &&
+            typeof item.id === 'string' && item.id.startsWith('added:') &&
+            Object.hasOwn(groups, item.group) && typeof item.name === 'string' &&
+            item.name.trim() && item.name.length <= 60) : [],
+          renamed,
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    let state = (canStore && loadState()) || emptyState();
+    view.innerHTML = `<p class="packing-status" role="status" hidden></p>
+      <div class="packing-grid">${Object.entries(groups).map(([group, title]) => `
+        <section class="card packing-group" data-packing-group="${group}" aria-label="${title}">
+          <div class="packing-head"><h2>${title}</h2><div class="packing-head-actions">
+            <span class="packing-count" aria-live="polite"></span>
+            <button class="packing-edit" type="button" aria-label="编辑${title}">编辑</button>
+            <button class="packing-cancel" type="button" hidden>取消</button>
+            <button class="packing-save" type="button" hidden>保存</button>
+          </div></div>
+          <p class="packing-edit-error" role="alert" hidden></p>
+          <ul class="packing-items"></ul>
+          <details class="packing-add">
+            <summary>＋ 新增物品</summary>
+            <form class="packing-form">
+              <input name="item" maxlength="60" required aria-label="${title}名称" placeholder="物品名称">
+              <button type="submit">添加</button>
+            </form>
+          </details>
+        </section>`).join('')}</div>`;
+    const sections = [...view.querySelectorAll('[data-packing-group]')];
+    const status = view.querySelector('.packing-status');
+
+    function entries(saved) {
+      return [...defaults.filter(item => !saved.removed.includes(item.id)), ...saved.added]
+        .map(item => ({ ...item, name: saved.renamed[item.id] ?? item.name }));
+    }
+
+    function render() {
+      const items = entries(state);
+      for (const section of sections) {
+        const group = section.dataset.packingGroup;
+        const draft = drafts.get(group);
+        const entriesInGroup = items.filter(item => item.group === group);
+        const count = section.querySelector('.packing-count');
+        count.textContent = `已准备 ${entriesInGroup.filter(item => state.checked.includes(item.id)).length}/${entriesInGroup.length}`;
+        for (const selector of ['.packing-count', '.packing-edit', '.packing-add']) {
+          section.querySelector(selector).hidden = Boolean(draft);
+        }
+        section.querySelector('.packing-cancel').hidden = !draft;
+        section.querySelector('.packing-save').hidden = !draft;
+        const rows = draft ? [...draft.items].map(([id, name]) => ({ id, name })) : entriesInGroup;
+        section.querySelector('.packing-items').innerHTML = rows.length ? rows.map(item => `
+          <li class="packing-item" data-packing-item="${html(item.id)}">${draft ? `
+            <input class="packing-rename" type="text" maxlength="60" aria-label="物品名称" value="${html(item.name)}">
+            <button class="packing-delete" type="button" aria-label="删除 ${html(item.name)}"><span aria-hidden="true">−</span></button>` : `
+            <label><input class="packing-check" type="checkbox" ${state.checked.includes(item.id) ? 'checked' : ''}>
+              <span class="packing-check-mark" aria-hidden="true"></span><span class="packing-name">${html(item.name)}</span></label>`}
+          </li>`).join('') : '<li class="packing-empty">暂无物品</li>';
+      }
+    }
+
+    function update(change) {
+      const latest = (canStore && loadState()) || state;
+      if (change(latest) === false) return false;
+      state = latest;
+      if (canStore) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(state));
+        } catch {
+          canStore = false;
+          status.textContent = '当前浏览器无法保存清单，修改仅在本次打开期间保留。';
+          status.hidden = false;
+        }
+      }
+      render();
+      return true;
+    }
+
+    function editError(section, message = '') {
+      const notice = section.querySelector('.packing-edit-error');
+      notice.textContent = message;
+      notice.hidden = !message;
+    }
+
+    function saveGroup(section) {
+      const group = section.dataset.packingGroup;
+      const draft = drafts.get(group);
+      if (!draft) return;
+      const removed = new Set([...draft.original.keys()].filter(id => !draft.items.has(id)));
+      const renamed = new Map([...draft.items].map(([id, name]) => [id, name.trim()])
+        .filter(([id, name]) => name !== draft.original.get(id)));
+      if ([...renamed.values()].includes('')) {
+        editError(section, '请填写物品名称');
+        [...section.querySelectorAll('.packing-rename')].find(input => !input.value.trim())?.focus();
+        return;
+      }
+      const saved = update(next => {
+        const items = entries(next).filter(item => item.group === group && !removed.has(item.id));
+        const names = items.map(item => renamed.get(item.id) ?? item.name);
+        if (new Set(names).size !== names.length) return false;
+
+        next.checked = next.checked.filter(id => !removed.has(id));
+        next.added = next.added.filter(item => !removed.has(item.id));
+        for (const id of removed) {
+          if (id.startsWith('default:') && !next.removed.includes(id)) next.removed.push(id);
+          delete next.renamed[id];
+        }
+        for (const item of items) {
+          if (renamed.has(item.id)) next.renamed[item.id] = renamed.get(item.id);
+        }
+        drafts.delete(group);
+      });
+      if (!saved) {
+        editError(section, '这一类已有同名物品，请换个名称');
+        return;
+      }
+      editError(section);
+      section.querySelector('.packing-edit').focus({ preventScroll: true });
+    }
+
+    view.addEventListener('change', event => {
+      const checkbox = event.target;
+      if (!checkbox.matches('.packing-check')) return;
+      const id = checkbox.closest('[data-packing-item]').dataset.packingItem;
+      const restoreFocus = document.activeElement === checkbox;
+      update(next => {
+        next.checked = next.checked.filter(value => value !== id);
+        if (checkbox.checked) next.checked.push(id);
+      });
+      if (restoreFocus) {
+        const row = [...view.querySelectorAll('[data-packing-item]')].find(item => item.dataset.packingItem === id);
+        row?.querySelector('input')?.focus({ preventScroll: true });
+      }
+    });
+
+    view.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      const section = button?.closest('[data-packing-group]');
+      if (!section) return;
+      const group = section.dataset.packingGroup;
+      if (button.matches('.packing-edit')) {
+        state = (canStore && loadState()) || state;
+        const original = new Map(entries(state).filter(item => item.group === group).map(item => [item.id, item.name]));
+        drafts.set(group, { original, items: new Map(original) });
+        editError(section);
+        render();
+        section.querySelector('.packing-save').focus({ preventScroll: true });
+      } else if (button.matches('.packing-cancel')) {
+        drafts.delete(group);
+        editError(section);
+        render();
+        section.querySelector('.packing-edit').focus({ preventScroll: true });
+      } else if (button.matches('.packing-save')) {
+        saveGroup(section);
+      } else if (button.matches('.packing-delete')) {
+        const id = button.closest('[data-packing-item]').dataset.packingItem;
+        drafts.get(group).items.delete(id);
+        editError(section);
+        render();
+        section.querySelector('.packing-save').focus({ preventScroll: true });
+      }
+    });
+
+    view.addEventListener('input', event => {
+      const input = event.target;
+      if (input.name === 'item') input.setCustomValidity('');
+      if (!input.matches('.packing-rename')) return;
+      const section = input.closest('[data-packing-group]');
+      const row = input.closest('[data-packing-item]');
+      drafts.get(section.dataset.packingGroup).items.set(row.dataset.packingItem, input.value);
+      row.querySelector('.packing-delete').setAttribute('aria-label', '删除 ' + input.value);
+      editError(section);
+    });
+    view.addEventListener('keydown', event => {
+      if (event.isComposing || !event.target.matches('.packing-rename') || event.key !== 'Enter') return;
+      event.preventDefault();
+      saveGroup(event.target.closest('[data-packing-group]'));
+    });
+    view.addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.target;
+      const input = form.elements.namedItem('item');
+      const name = input.value.trim();
+      const group = form.closest('[data-packing-group]').dataset.packingGroup;
+      if (!name) {
+        input.setCustomValidity('请输入物品名称');
+        input.reportValidity();
+        return;
+      }
+      const added = update(next => {
+        if (entries(next).some(item => item.group === group && item.name === name)) return false;
+        next.added.push({ id: 'added:' + makeId(), group, name });
+      });
+      if (added) {
+        form.reset();
+      } else {
+        input.setCustomValidity('这一类已经有这个物品');
+        input.reportValidity();
+      }
+    });
+
+    if (storageKey) window.addEventListener('storage', event => {
+      if (canStore && (event.key === storageKey || event.key === null)) {
+        state = loadState() || state;
+        render();
+      }
+    });
+    render();
+  }
+
+  function rowPayload(row) {
+    return { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+  }
+
+  async function saveDraft() {
+    const dayId = activeDay().id;
+    const rows = draft.rows.map(rowPayload);
+    if (draft.rows.some(row => !row.name.trim() || parseAmount(row.amount) === null)) {
+      toast('请检查项目名称和费用金额');
+      return;
+    }
+    if (!draft.dirty) {
+      draft = null;
+      renderExpenses();
+      return;
+    }
+    busy = true;
+    ledgerEpoch++;
+    renderExpenses();
+    try {
+      if (data.mode === 'local') {
+        const saved = localLedger();
+        if ((saved[dayId]?.revision || 0) !== draft.revision) {
+          throw Object.assign(new Error('账单已有其他修改，重新打开账单后再编辑。'), { status: 409 });
+        }
+        writeLocal({ ...saved, [dayId]: { revision: draft.revision + 1, rows } });
+      } else {
+        const result = await api('/api/expenses', 'PUT', { dayId, revision: draft.revision, rows });
+        ledger = { ...ledger, [dayId]: result.day };
+      }
+      draft = null;
+      toast('已保存');
+    } catch (error) {
+      if (error.status === 409 && window.confirm(error.message + '\n\n放弃本次草稿并加载最新账单？')) {
+        draft = null;
+      } else {
+        toast(data.mode === 'local' && error.status !== 409 ? '这台设备无法保存费用。' : error.message);
+      }
+    } finally {
+      busy = false;
+      renderExpenses();
+      if (!draft) void refresh();
+    }
+  }
+
+  days.forEach((day, index) => {
+    const button = document.createElement('button');
+    button.className = 'dbtn';
+    button.type = 'button';
+    button.innerHTML = `<strong>${html(day.date)}</strong><span>${html(day.label)}</span>`;
+    button.addEventListener('click', () => {
+      if (index === activeIndex || !abandonDraft()) return;
+      activeIndex = index;
+      renderItinerary();
+      if (mode === 'expenses') renderExpenses();
+      button.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    });
+    strip.append(button);
+  });
+
+  byId('tripModeTab').addEventListener('click', () => {
+    if (!opening && abandonDraft()) setMode('trip');
+  });
+  byId('expenseModeTab').addEventListener('click', openExpenses);
+  byId('packingModeTab').addEventListener('click', () => {
+    if (!opening && abandonDraft()) setMode('packing');
+  });
+  byId('expenseLockCancel').addEventListener('click', () => {
+    if (opening) return;
+    passphrase.value = '';
+    modal(lockDialog, false);
+  });
+  byId('expenseLockForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (opening) return;
+    const button = event.currentTarget.querySelector('[type="submit"]');
+    button.disabled = true;
+    opening = true;
+    const errorEl = byId('expenseLockError');
+    errorEl.textContent = '';
+    try {
+      await api('/api/unlock', 'POST', { passphrase: passphrase.value });
+      ledger = (await api('/api/expenses')).ledger;
+      modal(lockDialog, false);
+      showStatus('');
+      setMode('expenses');
+    } catch (error) {
+      errorEl.textContent = error.message;
+    } finally {
+      passphrase.value = '';
+      button.disabled = false;
+      opening = false;
+    }
+  });
+
+  addButton.addEventListener('click', () => {
+    if (busy || draft) return;
+    byId('expenseAddForm').reset();
+    pendingAdd = null;
+    byId('expenseModalDate').textContent = activeDay().date + ' · ' + activeDay().city;
+    modal(addDialog, true, byId('expenseNewName'));
+  });
+  byId('expenseCancelBtn').addEventListener('click', () => {
+    if (!busy) modal(addDialog, false);
+  });
+  byId('expenseAddForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy) return;
+    const button = event.currentTarget.querySelector('[type="submit"]');
+    const name = byId('expenseNewName').value.trim();
+    const category = byId('expenseNewCategory').value;
+    const cents = parseAmount(byId('expenseNewCost').value);
+    if (!name || cents === null) {
+      toast('请输入项目名称和有效金额');
+      return;
+    }
+    const dayId = activeDay().id;
+    const key = JSON.stringify({ dayId, name, category, cents });
+    if (pendingAdd?.key !== key) pendingAdd = { id: makeId(), key };
+    const row = { id: pendingAdd.id, name, category, cents };
+    button.disabled = true;
+    busy = true;
+    ledgerEpoch++;
+    try {
+      if (data.mode === 'local') {
+        const saved = localLedger();
+        const day = saved[dayId] || { revision: 0, rows: [] };
+        writeLocal({ ...saved, [dayId]: { revision: day.revision + 1, rows: [...day.rows, row] } });
+      } else {
+        const result = await api('/api/expenses', 'POST', { dayId, row });
+        ledger = { ...ledger, [dayId]: result.day };
+      }
+      pendingAdd = null;
+      modal(addDialog, false);
+      toast('已记录费用');
+    } catch (error) {
+      toast(data.mode === 'local' ? '这台设备无法保存费用。' : error.message);
+    } finally {
+      busy = false;
+      button.disabled = false;
+      renderExpenses();
+      if (!pendingAdd) void refresh();
+    }
+  });
+
+  saveButton.addEventListener('click', () => {
+    if (busy) return;
+    if (draft) {
+      void saveDraft();
+      return;
+    }
+    const { revision, rows } = currentLedger();
+    draft = { revision, rows: rows.map(row => ({ ...row, amount: String(row.cents / 100) })), dirty: false };
+    renderExpenses();
+  });
+  rowsEl.addEventListener('input', event => {
+    if (!draft || busy) return;
+    const row = draft.rows.find(item => item.id === event.target.closest('[data-id]')?.dataset.id);
+    if (!row) return;
+    if (event.target.matches('.expense-name-input')) row.name = event.target.value;
+    if (event.target.matches('.expense-category-input')) row.category = event.target.value;
+    if (event.target.matches('.expense-cost-input')) {
+      row.amount = event.target.value;
+      row.cents = parseAmount(row.amount) ?? 0;
+      renderTotals();
+    }
+    draft.dirty = true;
+  });
+  rowsEl.addEventListener('click', event => {
+    if (busy || !draft || !event.target.closest('.expense-delete')) return;
+    const id = event.target.closest('[data-id]').dataset.id;
+    if (!window.confirm('删除这个费用项目？')) return;
+    draft.rows = draft.rows.filter(row => row.id !== id);
+    draft.dirty = true;
+    renderExpenses();
+  });
+  rowsEl.addEventListener('dragstart', event => {
+    const row = event.target.closest('.expense-row.editing');
+    if (!row || busy) return;
+    event.dataTransfer.setData('text/plain', row.dataset.id);
+    event.dataTransfer.effectAllowed = 'move';
+  });
+  rowsEl.addEventListener('dragover', event => {
+    if (draft && !busy) event.preventDefault();
+  });
+  rowsEl.addEventListener('drop', event => {
+    if (!draft || busy) return;
+    const target = event.target.closest('[data-id]');
+    if (!target) return;
+    event.preventDefault();
+    moveRow(event.dataTransfer.getData('text/plain'), draft.rows.findIndex(row => row.id === target.dataset.id));
+  });
+  rowsEl.addEventListener('keydown', event => {
+    if (!draft || busy || !event.target.closest('.expense-drag') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    const id = event.target.closest('[data-id]').dataset.id;
+    const position = draft.rows.findIndex(row => row.id === id);
+    event.preventDefault();
+    moveRow(id, position + (event.key === 'ArrowDown' ? 1 : -1));
+    rowsEl.querySelector(`[data-id="${id}"] .expense-drag`)?.focus();
+  });
+  byId('expenseBillOpenBtn').addEventListener('click', () => {
+    if (abandonDraft()) {
+      renderExpenses();
+      showBill(true);
+    }
+  });
+  byId('billBackBtn').addEventListener('click', () => showBill(false));
+  byId('billByDayBtn').addEventListener('click', () => { billMode = 'day'; renderBill(); });
+  byId('billByCategoryBtn').addEventListener('click', () => { billMode = 'category'; renderBill(); });
+  window.addEventListener('online', refresh);
+  window.addEventListener('focus', refresh);
+  if (data.mode === 'online') setInterval(refresh, 12000);
+  renderItinerary();
+  if (data.mode === 'gallery') {
+    window.renderTravelGallery({
+      days, theme: data.trip.theme, updateModeTabs,
+      samplePacking(view) { mountPacking(view); },
+      selectDay(index) { activeIndex = index; renderItinerary(); },
+      sampleExpenses(index, editing = false) {
+        activeIndex = index;
+        ledger = { [days[index].id]: { revision: 0, rows: [
+          { id: 'demo-1', name: '海边午餐', category: '餐饮', cents: 12800 },
+          { id: 'demo-2', name: '停车费', category: '交通', cents: 2400 }
+        ] } };
+        draft = editing ? { revision: 0, dirty: false, rows: ledger[days[index].id].rows.map(row => ({ ...row, amount: String(row.cents / 100) })) } : null;
+        renderExpenses();
+      },
+      sampleBill(category = false) { billMode = category ? 'category' : 'day'; renderBill(); }
+    });
+  } else {
+    mountPacking(packingView, 'travel-guide-packing-v1:' + data.trip.id);
+  }
+  enhanceCategoryPickers(document);
+})();

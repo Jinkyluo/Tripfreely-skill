@@ -1,0 +1,52 @@
+/* extends: plush */
+/* Sky-blue travel palette: shared Plush components, a brighter coastal mood. */
+:root {
+  --font-body: -apple-system, BlinkMacSystemFont, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-heading: var(--font-body);
+
+  /* Natural white and subtle neutral grays, with black selected dates. */
+  --bg: #fafaf8;
+  --panel: #f0f2f3;
+  --panel-tint: #e9eced;
+  --line: #e6e8e8;
+  --muted: #657078;
+  --tab-muted: #606970;
+  --muted-icon: #929ba2;
+  --on-dark-muted: #bdc3ca;
+  --soft-hover: #eef3f5;
+  --hover-border: #e4e8eb;
+  --chip-bg: #f0f2f3;
+  --chip-ink: #53616c;
+  --icon-bg: #f0f2f3;
+  --receipt-line: #d8dfe5;
+  --field-bg: #f0f2f3;
+  --form-field-bg: #f2f4f5;
+
+  --accent: #248fe0;
+  --select-end: #82cef9;
+
+  --flight-card-bg: linear-gradient(180deg, #a0d5f6 0%, #c7e8fa 56%, #e7f3fb 100%);
+  --flight-muted: #294b62;
+  --flight-rule: rgba(25, 71, 107, .17);
+  --flight-arc: rgba(255, 255, 255, .94);
+  --flight-glass-bg: rgba(255, 255, 255, .34);
+  --priority-ink: #164766;
+  --note-icon-bg: #fff2d9;
+  --flight-priority-bg: rgba(255,245,200,.62);
+  --nav-bg: #e7f2fa;
+  --nav-ink: #24536f;
+  --nav-hover: #d8ebf8;
+
+  --cover-overlay: linear-gradient(90deg, rgba(8, 35, 60, .26), rgba(8, 35, 60, .02) 78%), linear-gradient(180deg, rgba(8, 28, 50, .08) 0%, rgba(8, 28, 50, .03) 30%, rgba(8, 28, 50, .38) 100%);
+  --cover-fallback: linear-gradient(160deg, #2086c9, #75bce8 55%, #dceefa);
+}
+
+/* Small sunny accents and quiet navigation controls. */
+:root .day-note-icon{background:var(--note-icon-bg)}
+:root .flight-meta .priority{background:var(--flight-priority-bg)}
+:root .stay-nav>span{background:var(--nav-bg);color:var(--nav-ink)}
+:root .stay-nav:hover>span{background:var(--nav-hover)}
+@media(max-width:780px){
+  :root .navpin{background:var(--nav-bg);color:var(--nav-ink)}
+  :root .navlink:hover .navpin{background:var(--nav-hover)}
+}

@@ -1,0 +1,49 @@
+/* Catalog shell only. Actual components inherit the same theme and layout CSS as the guide. */
+body.gallery-page{background:var(--bg)}
+.gallery-shell{width:min(1240px,92vw);margin:0 auto;padding:40px 0 64px}
+.gallery-header{margin-bottom:28px}
+.gallery-kicker{font-size:11px;font-weight:750;letter-spacing:.15em;color:var(--muted);text-transform:uppercase}
+.gallery-header h1{font-size:clamp(36px,5vw,60px);line-height:1.05;margin:8px 0 12px;letter-spacing:-.045em}
+.gallery-header p{font-size:15px;color:var(--muted);line-height:1.65;max-width:690px;margin:0}
+.gallery-section{margin:32px 0}
+.gallery-section>h2{font-size:24px;margin:0 0 13px;letter-spacing:-.03em}
+.gallery-section>p{font-size:13px;line-height:1.6;color:var(--muted);margin:-6px 0 16px}
+.gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;align-items:start}
+.gallery-tile{min-width:0;background:var(--panel);border-radius:var(--card-radius);padding:16px;display:flex;flex-direction:column;gap:12px}
+.gallery-tile.wide{grid-column:span 2}
+.gallery-tile.full{grid-column:1/-1}
+.gallery-tile-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.gallery-tile-head h3{font-size:14px;margin:0;font-weight:700}
+.gallery-tile-head code{font-size:10px;color:var(--muted);white-space:nowrap}
+.gallery-stage{display:grid;gap:10px;min-width:0}
+.gallery-stage .flight-card,.gallery-stage .stay-card,.gallery-stage .day-photo,.gallery-stage .packing-view{width:100%;max-width:100%}
+.gallery-stage .mode-tabs,.gallery-stage .day-photo,.gallery-stage .expense-actions{margin:0}
+.gallery-stage .strip{padding-bottom:5px}
+.gallery-stage .trip-total-card{margin:0}
+.gallery-stage .expense-modal{width:100%}
+.gallery-stage .bill-receipt{width:100%}
+.gallery-stage .hero{min-height:260px;border-radius:var(--card-radius);overflow:hidden}
+.gallery-stage .hero-in{width:90%;padding:28px 0 30px;margin:auto}
+.gallery-stage .hero h1{font-size:clamp(32px,4.5vw,54px)}
+.gallery-stage .hero .sub{font-size:13px}
+.gallery-stage .hero .meta{margin-top:12px}
+.gallery-stage .head{display:block;margin:0}
+.gallery-stage .timeline{margin:0;padding-top:6px}
+.gallery-stage .navlink{width:100%;justify-content:space-between}
+.gallery-stage .navpin{font-size:0!important;opacity:1;background:var(--nav-bg,var(--dark));color:var(--nav-ink,var(--on-dark));border-radius:999px;min-width:46px;height:30px;padding:0 10px;font-weight:700}
+.gallery-stage .navpin:after{content:"导航";font-size:11px}
+.gallery-token-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gallery-token{min-width:0;background:var(--paper);border-radius:14px;padding:9px;display:grid;gap:5px}
+.gallery-swatch{height:34px;border-radius:9px;border:1px solid var(--line)}
+.gallery-token strong{font-size:12px;overflow-wrap:anywhere}
+.gallery-token code{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.gallery-spec{background:var(--paper);border-radius:var(--card-radius);padding:16px;font-size:13px;line-height:1.7;color:var(--muted)}
+.gallery-spec b{color:var(--ink)}
+.gallery-demo-actions{display:flex;flex-wrap:wrap;gap:8px}
+.gallery-demo-actions button{padding:0 15px}
+.gallery-footer{margin-top:32px;color:var(--muted);font-size:12px}
+@media(max-width:1050px){.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.gallery-shell{padding-top:26px}.gallery-grid{grid-template-columns:1fr}.gallery-tile.wide{grid-column:span 1}.gallery-tile{padding:13px}.gallery-header h1{font-size:37px}.gallery-stage .hero{min-height:235px}}
+
+@media(max-width:1050px){.gallery-token-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.gallery-token-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

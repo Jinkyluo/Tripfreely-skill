@@ -1,0 +1,36 @@
+# 行程资料格式
+
+将这趟旅行存成 UTF-8 JSON。可参考 [美国多城示例](example.json)。示例中的日期、航班编号和住宿均用于演示。
+
+| 字段 | 填写方式 |
+|---|---|
+| `id` | 每趟旅行唯一且稳定的标识，用小写英文、数字和连字符。例如 `osaka-2027-04`。 |
+| `title`、`titleLines` | 标题必填，`titleLines` 可选，用一至三行覆盖封面标题的换行。 |
+| `badge`、`subtitle`、`dates`、`style` | 可选，分别用于封面小标题、路线说明、日期范围和旅行类型。 |
+| `theme` | 网页 UI 主题，默认 `plush-note`（笔记风格），也可填写 `plush-sky`、`plush`、`minimal-light`、`classic` 或其他已添加的主题名称。见 [网页主题](themes.md)。 |
+| `currency` | 共享账本币种，默认 `CNY`。异币种开支按账本币种填写，原币可附在项目名里。 |
+| `packing` | 整趟旅行的物品清单。`essentials` 对应「必备物料」，`suggested` 对应「建议携带」。各为简短物品名数组，例如 `{"essentials":["出行证件"],"suggested":["薄外套"]}`。新行程按实际情况填写，旧资料省略时使用精简通用清单。 |
+| `days` | 按日期升序排列。每天填 `id`（当地日期 YYYY-MM-DD）和 `city`。日期标签按顺序生成 D1、D2。可用 `label` 提供自定义文字。已有 D 数字标签也按这个顺序显示。可选 `lodging`、`accent`（六位色值）、`travelMode`（driving、walking、transit、bicycling）。 |
+| 单日 `items` 和 `route` | `items` 是 [时间, 项目, 备注] 列表，备注可省。可选 `route` 指定顶部路线节点。 |
+| 单日 `photo` | 可选，每天最多一张代表性横幅风景图。对象包含 `path`（相对于行程 JSON 的 JPG/PNG/WebP 路径，最大 350 KB）、`alt`（图像描述）、可选 `caption`（地点或示意标识）。图片自动嵌入，纯交通日无需强行配图。 |
+| 单日 `navigation` | 用项目或住宿名称中的稳定关键词映射到精确地点名称或地址。例如 `{"海边步道": "Monterey Bay Coastal Trail"}`。选择足以区分同名地点的导航目标。 |
+| 单日 `lodging` | 可以只填住宿名称，也可以填对象。对象包含 `name`，可选 `address`、`destination`（具体的导航目的地）、`status`（`booked` 已预订或 `pending` 待确认）、`checkIn`、`checkOut`。入住和退房分别填写当地 `date`（YYYY-MM-DD）及 `time`（如 `16:00 后`），只有一个字段时也能显示。把适合公开的内容用于公开版。 |
+| 单日 `notes` | 「当日提示」卡使用 [短标题, 内容, emoji] 列表。短标题可为空字符串，省略 emoji 时使用 📌；笔记风格会转换为相应的线性图标，不需要修改资料。按主题合并接驳、准备、路况等提醒，有必要时补充导航关键词。可省略或传 `[]`。 |
+| 单日 `flight` | 可选。填 `airline`、`no`、`depart` 和 `arrive`。机场点包含 `code`、`time` 和可选 `airport`、`date`。另可填 `date`、`airportTime`、`duration`、`transport`、`meta`。对应时区填写起降时间，跨日用 `arrive.date` 明示。`airportTime` 为明确的到场时间，放在第一枚胶囊。`transport`、`meta` 只填会影响行动的提醒，例如还车后如何去航站楼。 |
+
+日账本按 `days[].id` 对应日期。更新已有行程沿用日期标识。有费用记录的行程日需要取消、替换或移到另一天时，先核对并保留原日费用，再按用户选择处理。
+
+旧行程的 `practical`、`prep`、`reminder` 和 `tips` 会在生成时合在同一张卡里。更新旧行程时也可以直接写 `notes`，该字段是此日卡片的完整内容。
+
+入住和退房在卡片上合成一行。换酒店当天，把上一家住宿的退房安排写入当天 `items`，当前住宿卡填写当晚住处。连住时沿用同一住宿的入住和退房日期，卡片会根据当日显示对应信息。
+
+在自己的旅行目录运行。将 `<skill>` 换成实际 Skill 目录：
+
+```bash
+node "<skill>/scripts/build.mjs" trip.json --local guide.html
+node "<skill>/scripts/build.mjs" trip.json --local guide.html --site site --cover cover.jpg
+```
+
+可选封面为 JPG、PNG 或 WebP，最大 750 KB。可用 `--icon` 提供图标。图片会嵌入网页，适合离线查看。有封面和无封面都沿用原网页版式。可以把地图目的地提前存到地图应用，实际导航依赖设备的地图与网络能力。
+
+本地网页的费用保存在打开该文件的浏览器里。在线账单使用本站数据库，由同行人共享。物品清单的勾选、新增、改名和删除保存在当前浏览器，按旅行 ID 区分。通过各组的「编辑」入口改名或删除，点「保存」应用。重新生成时保持已有物品的名称和分组，便于找回它们的准备状态。

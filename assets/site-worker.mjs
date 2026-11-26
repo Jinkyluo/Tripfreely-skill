@@ -1,0 +1,218 @@
+const expenseCategories = new Set(['住宿', '交通', '餐饮', '购物', '其他']);
+const cookieName = 'travel_ledger';
+const sessionSeconds = 7 * 24 * 60 * 60;
+const maxRowsPerDay = 200;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function json(value, status = 200, headers = {}) {
+  return Response.json(value, {
+    status,
+    headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
+  });
+}
+
+function failure(status, message) {
+  return json({ error: message }, status);
+}
+
+function encode(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+function decode(text) {
+  return Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), ch => ch.charCodeAt(0));
+}
+
+async function signatureKey(env) {
+  const context = JSON.stringify([env.EXPENSE_SESSION_KEY, env.EXPENSE_PASSPHRASE]);
+  return crypto.subtle.importKey('raw', encoder.encode(context), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+}
+
+async function signingProof(key, message) {
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(message)));
+}
+
+async function issueCookie(request, env, payload) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  const key = await signatureKey(env);
+  const token = encode(encoder.encode(payload)) + '.' + encode(await signingProof(key, payload));
+  return `${cookieName}=${token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${sessionSeconds}${secure}`;
+}
+
+async function isAuthorized(request, env) {
+  const cookies = request.headers.get('cookie') || '';
+  const raw = cookies.split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith(cookieName + '='));
+  if (!raw) return false;
+  const token = raw.slice(cookieName.length + 1);
+  if (!/^[\w-]{10,40}\.[\w-]{43}$/.test(token)) return false;
+  const [body, proof] = token.split('.');
+  try {
+    const payload = decoder.decode(decode(body));
+    const match = /^expense:(\d+)$/.exec(payload);
+    if (!match || Number(match[1]) <= Math.floor(Date.now() / 1000)) return false;
+    return await crypto.subtle.verify('HMAC', await signatureKey(env), decode(proof), encoder.encode(payload));
+  } catch {
+    return false;
+  }
+}
+
+async function readJson(request) {
+  if (request.headers.get('content-type')?.split(';', 1)[0] !== 'application/json') return null;
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return null;
+    const fragments = [];
+    const bodyDecoder = new TextDecoder();
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 96000) {
+        await reader.cancel();
+        return null;
+      }
+      fragments.push(bodyDecoder.decode(value, { stream: true }));
+    }
+    fragments.push(bodyDecoder.decode());
+    return JSON.parse(fragments.join(''));
+  } catch {
+    return null;
+  }
+}
+
+function readDay(result) {
+  return result ? { revision: result.revision, rows: JSON.parse(result.rows_json) } : { revision: 0, rows: [] };
+}
+
+function cleanRow(row) {
+  if (
+    typeof row?.id !== 'string' || !/^[\da-f]{32}$/.test(row.id) ||
+    typeof row.name !== 'string' || !row.name.trim() || row.name.length > 60 ||
+    !expenseCategories.has(row.category) ||
+    !Number.isSafeInteger(row.cents) || row.cents < 0 || row.cents > 999999999
+  ) return null;
+  return { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+}
+
+async function loadLedger(db) {
+  const { results } = await db.prepare('SELECT day_key, revision, rows_json FROM expense_days').all();
+  const ledger = Object.fromEntries(results.filter(row => tripDayIds.has(row.day_key))
+    .map(row => [row.day_key, readDay(row)]));
+  return json({ ledger });
+}
+
+async function getDay(db, id) {
+  return readDay(await db.prepare('SELECT revision, rows_json FROM expense_days WHERE day_key = ?').bind(id).first());
+}
+
+async function addExpense(db, body) {
+  const row = cleanRow(body.row);
+  if (!row) return failure(400, '请检查项目、分类和费用金额。');
+  const result = await db.prepare(`
+    INSERT INTO expense_days (day_key, revision, rows_json)
+    VALUES (?1, 1, json_array(json(?2)))
+    ON CONFLICT(day_key) DO UPDATE SET
+      revision = expense_days.revision + 1,
+      rows_json = json_insert(expense_days.rows_json, '$[#]', json(?2))
+    WHERE json_array_length(expense_days.rows_json) < ?3
+      AND NOT EXISTS (
+        SELECT 1 FROM json_each(expense_days.rows_json) WHERE json_extract(value, '$.id') = ?4
+      )
+    RETURNING revision, rows_json
+  `).bind(body.dayId, JSON.stringify(row), maxRowsPerDay, row.id).first();
+  if (result) return json({ day: readDay(result) }, 201);
+
+  const day = await getDay(db, body.dayId);
+  const existing = day.rows.find(item => item.id === row.id);
+  if (existing) {
+    return JSON.stringify(existing) === JSON.stringify(row)
+      ? json({ day }) : failure(409, '这笔费用已经修改过，请重新查看账单。');
+  }
+  return failure(409, '当天费用已达到记录上限。');
+}
+
+async function saveExpenses(db, body) {
+  if (!Array.isArray(body.rows) || body.rows.length > maxRowsPerDay ||
+      !Number.isSafeInteger(body.revision) || body.revision < 1) {
+    return failure(400, '账单版本无效，请重新打开账单。');
+  }
+  const rows = body.rows.map(cleanRow);
+  if (rows.some(row => !row) || new Set(rows.map(row => row.id)).size !== rows.length) {
+    return failure(400, '账单项目无效，请检查后重试。');
+  }
+  const serialized = JSON.stringify(rows);
+  const result = await db.prepare(`
+    UPDATE expense_days SET revision = revision + 1, rows_json = ?
+    WHERE day_key = ? AND revision = ?
+    RETURNING revision, rows_json
+  `).bind(serialized, body.dayId, body.revision).first();
+  if (result) return json({ day: readDay(result) });
+
+  const day = await getDay(db, body.dayId);
+  if (day.revision >= body.revision + 1 && JSON.stringify(day.rows) === serialized) return json({ day });
+  return failure(409, '这一天的账单已经被更新，请重新打开账单后再编辑。');
+}
+
+async function unlock(request, env) {
+  const input = (await readJson(request))?.passphrase;
+  if (typeof input !== 'string' || input.length > 200 || !input.length) return failure(400, '请输入账单口令。');
+  const key = await signatureKey(env);
+  const expected = await signingProof(key, 'unlock:' + env.EXPENSE_PASSPHRASE);
+  if (!await crypto.subtle.verify('HMAC', key, expected, encoder.encode('unlock:' + input))) {
+    return failure(401, '口令不正确，请重试。');
+  }
+  const expiry = Math.floor(Date.now() / 1000) + sessionSeconds;
+  return json({ ok: true }, 200, { 'Set-Cookie': await issueCookie(request, env, 'expense:' + expiry) });
+}
+
+async function handleApi(request, env, url) {
+  if (typeof env.EXPENSE_SESSION_KEY !== 'string' || env.EXPENSE_SESSION_KEY.length < 32 ||
+      typeof env.EXPENSE_PASSPHRASE !== 'string' || env.EXPENSE_PASSPHRASE.length < 12 || !env.DB) {
+    return failure(503, '共享账单暂未启用。');
+  }
+
+  const { method } = request;
+  if (method !== 'GET') {
+    const origin = request.headers.get('origin');
+    if (origin && origin !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') {
+      return failure(403, '请从攻略网页提交账单。');
+    }
+  }
+
+  if (url.pathname === '/api/unlock') {
+    return method === 'POST' ? unlock(request, env) : failure(405, '请求方式不受支持。');
+  }
+  if (url.pathname !== '/api/expenses') return failure(404, '页面不存在。');
+  if (!await isAuthorized(request, env)) return failure(401, '请输入本次旅行的账单口令。');
+  if (method === 'GET') return loadLedger(env.DB);
+  if (method !== 'POST' && method !== 'PUT') return failure(405, '请求方式不受支持。');
+  const body = await readJson(request);
+  if (!tripDayIds.has(body?.dayId)) return failure(400, '行程日期不存在。');
+  return method === 'POST' ? addExpense(env.DB, body) : saveExpenses(env.DB, body);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      try {
+        return await handleApi(request, env, url);
+      } catch (error) {
+        console.error('Travel expense request failed', error.name);
+        return failure(500, '账单暂时无法读写，请重试。');
+      }
+    }
+    if (url.pathname !== '/' || !['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 });
+    return new Response(request.method === 'HEAD' ? null : page, {
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    });
+  },
+};

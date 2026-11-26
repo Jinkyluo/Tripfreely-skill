@@ -1,0 +1,367 @@
+import { readFile, writeFile, mkdir, copyFile, readdir } from 'node:fs/promises';
+import { resolve, dirname, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    local: { type: 'string' },
+    gallery: { type: 'string' },
+    site: { type: 'string' },
+    cover: { type: 'string' },
+    icon: { type: 'string' },
+    theme: { type: 'string' },
+  },
+});
+
+function string(value, field, limit, optional = false) {
+  if (optional && (value === undefined || value === '')) return '';
+  if (typeof value !== 'string' || !value.trim() || value.length > limit) {
+    throw new Error(`${field} 必须为 1–${limit} 字的文本`);
+  }
+  return value.trim();
+}
+
+function list(value, field, max) {
+  if (!Array.isArray(value) || value.length > max) throw new Error(`${field} 必须是最多 ${max} 项的列表`);
+  return value;
+}
+
+function dateId(value, field) {
+  const date = string(value, field, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`${field} 请用 YYYY-MM-DD`);
+  const parsed = new Date(date + 'T00:00:00Z');
+  if (Number.isNaN(+parsed) || parsed.toISOString().slice(0, 10) !== date) throw new Error(`${field} 不是有效日期`);
+  return date;
+}
+
+function formatDate(id) {
+  const [, month, day] = id.split('-').map(Number);
+  const weekday = '日一二三四五六'[new Date(id + 'T00:00:00Z').getUTCDay()];
+  return `${month}/${day} 周${weekday}`;
+}
+
+function flightPoint(point, field) {
+  return {
+    code: string(point?.code, field + '.code', 5),
+    airport: string(point?.airport, field + '.airport', 90, true),
+    time: string(point?.time, field + '.time', 25),
+    date: string(point?.date, field + '.date', 25, true),
+  };
+}
+
+function readFlight(flight, field) {
+  if (!flight) return null;
+  return {
+    airline: string(flight.airline, field + '.airline', 55),
+    no: string(flight.no, field + '.no', 18),
+    date: string(flight.date, field + '.date', 40, true),
+    airportTime: string(flight.airportTime, field + '.airportTime', 45, true),
+    duration: string(flight.duration, field + '.duration', 35, true),
+    transport: string(flight.transport, field + '.transport', 120, true),
+    meta: string(flight.meta, field + '.meta', 120, true),
+    depart: flightPoint(flight.depart, field + '.depart'),
+    arrive: flightPoint(flight.arrive, field + '.arrive'),
+  };
+}
+
+function stayTime(point, field) {
+  if (point === undefined || point === null) return null;
+  if (typeof point !== 'object' || Array.isArray(point)) {
+    throw new Error(field + ' 请填写包含 date 或 time 的对象');
+  }
+  const date = point.date ? dateId(point.date, field + '.date') : '';
+  const time = string(point.time, field + '.time', 35, true);
+  return date || time ? { dateId: date, date: date ? formatDate(date) : '', time } : null;
+}
+
+function normalizeLodging(value, field) {
+  if (typeof value === 'string' || value === undefined) {
+    return { name: string(value, field, 120, true) || '待确认', legacy: true };
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(field + ' 请填写住宿名称或住宿对象');
+  }
+  const status = value.status ?? '';
+  if (!['', 'booked', 'pending'].includes(status)) {
+    throw new Error(field + '.status 请填写 booked 或 pending');
+  }
+  return {
+    name: string(value.name, field + '.name', 120),
+    address: string(value.address, field + '.address', 220, true),
+    destination: string(value.destination, field + '.destination', 220, true),
+    status,
+    checkIn: stayTime(value.checkIn, field + '.checkIn'),
+    checkOut: stayTime(value.checkOut, field + '.checkOut'),
+  };
+}
+
+function normalizeNotes(day, field) {
+  const notes = [];
+  if (day.notes !== undefined) {
+    for (const [index, item] of list(day.notes, field + '.notes', 30).entries()) {
+      const at = `${field}.notes[${index}]`;
+      list(item, at, 3);
+      notes.push([string(item[0], at + ' 标题', 50, true), string(item[1], at + ' 内容', 280), string(item[2], at + ' 图标', 12, true)]);
+    }
+  } else {
+    for (const [index, item] of list(day.practical ?? [], field + '.practical', 14).entries()) {
+      const at = `${field}.practical[${index}]`;
+      list(item, at, 3);
+      notes.push([string(item[1], at + ' 标题', 50), string(item[2], at + ' 内容', 260), string(item[0], at + ' 图标', 12, true)]);
+    }
+    const prep = string(day.prep, field + '.prep', 280, true);
+    const reminder = string(day.reminder, field + '.reminder', 280, true);
+    if (prep && prep !== '按当天门票、路况、交通与天气灵活调整。') notes.push(['准备', prep, '🎒']);
+    if (reminder && reminder !== '按计划执行即可。') notes.push(['提醒', reminder, '🔔']);
+    for (const tip of list(day.tips ?? [], field + '.tips', 16)) {
+      notes.push(['', string(tip, field + '.tips', 140), '✅']);
+    }
+  }
+
+  const details = new Set();
+  return notes.filter(([, detail]) => {
+    const key = detail.replace(/\s+/g, ' ').replace(/[。！？；.!?;]+$/, '');
+    if (details.has(key)) return false;
+    details.add(key);
+    return true;
+  });
+}
+
+function normalizeDay(day, index) {
+  const field = `days[${index}]`;
+  const id = dateId(day?.id, field + '.id');
+  const label = string(day.label, field + '.label', 12, true);
+  const navigation = day.navigation ?? {};
+  if (typeof navigation !== 'object' || Array.isArray(navigation)) throw new Error(field + '.navigation 必须是地点与导航地址的对应表');
+  const travelMode = day.travelMode || 'driving';
+  if (!['driving', 'walking', 'transit', 'bicycling'].includes(travelMode)) throw new Error(field + '.travelMode 无效');
+
+  return {
+    id,
+    label: label && !/^D[0-9]+$/i.test(label) ? label : 'D' + (index + 1),
+    date: formatDate(id),
+    city: string(day.city, field + '.city', 100),
+    lodging: normalizeLodging(day.lodging, field + '.lodging'),
+    accent: /^#[\da-f]{6}$/i.test(day.accent || '') ? day.accent : '#6b807b',
+    travelMode,
+    route: list(day.route ?? [], field + '.route', 12).map(value => string(value, field + '.route', 60)),
+    navigation: Object.fromEntries(Object.entries(navigation).map(([name, target]) => [
+      string(name, field + '.navigation 地点', 120), string(target, field + '.navigation 地址', 220),
+    ])),
+    items: list(day.items ?? [], field + '.items', 40).map((item, itemIndex) => {
+      const at = `${field}.items[${itemIndex}]`;
+      list(item, at, 3);
+      return [string(item[0], at + ' 时间', 45), string(item[1], at + ' 项目', 125), string(item[2], at + ' 备注', 240, true)];
+    }),
+    notes: normalizeNotes(day, field),
+    flight: readFlight(day.flight, field + '.flight'),
+  };
+}
+
+function normalizePacking(raw = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('packing 必须是分类对象');
+  const defaults = {
+    essentials: ['出行证件', '手机和充电器', '换洗衣物'],
+    suggested: ['充电宝', '薄外套'],
+  };
+  return Object.fromEntries(Object.entries(defaults).map(([group, fallback]) => {
+    const labels = list(raw[group] ?? fallback, 'packing.' + group, 12)
+      .map((label, index) => string(label, 'packing.' + group + '[' + index + ']', 60));
+    return [group, [...new Set(labels)]];
+  }));
+}
+
+function normalizeTrip(raw) {
+  const days = list(raw?.days, 'days', 90).map(normalizeDay);
+  if (!days.length) throw new Error('至少需要一天行程');
+  if (days.some((day, index) => index > 0 && day.id <= days[index - 1].id)) throw new Error('请按日期升序填写 days，每天只出现一次');
+  const id = string(raw.id, 'id', 90);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error('id 请用小写英文字母、数字和连字符');
+  const title = string(raw.title, 'title', 85);
+  const currency = raw.currency || 'CNY';
+  if (!/^[A-Z]{3}$/.test(currency) || !Intl.supportedValuesOf('currency').includes(currency)) {
+    throw new Error('currency 请填写有效的三字母货币代码');
+  }
+  const first = days[0].id.slice(5).replace('-', '/');
+  const last = days.at(-1).id.slice(5).replace('-', '/');
+
+  return {
+    id,
+    title,
+    titleLines: list(raw.titleLines || [title], 'titleLines', 3).map(value => string(value, 'titleLines', 85)),
+    badge: string(raw.badge, 'badge', 80, true) || title,
+    subtitle: string(raw.subtitle, 'subtitle', 220, true),
+    dates: string(raw.dates, 'dates', 80, true) || (first === last ? first : `${first} — ${last}`),
+    style: string(raw.style, 'style', 60, true),
+    localeCurrency: currency,
+    packing: normalizePacking(raw.packing),
+    days,
+  };
+}
+
+function html(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+
+async function imageData(file, limit) {
+  if (!file) return '';
+  const mime = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }[extname(file).toLowerCase()];
+  if (!mime) throw new Error('图片请使用 JPG、PNG 或 WebP');
+  const bytes = await readFile(file);
+  if (!bytes.length || bytes.length > limit) throw new Error(`图片须小于 ${Math.round(limit / 1024)} KB`);
+  return `data:${mime};base64,${bytes.toString('base64')}`;
+}
+
+async function loadTheme(name, ancestors = new Set()) {
+  const key = string(name, 'theme', 60);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)) {
+    throw new Error('theme 请使用主题文件名，例如 plush-sky 或 classic');
+  }
+  if (ancestors.has(key)) throw new Error('主题继承循环：' + [...ancestors, key].join(' → '));
+  const directory = resolve(root, 'assets/themes');
+  const source = await readFile(resolve(directory, key + '.css'), 'utf8').catch(async error => {
+    if (error.code !== 'ENOENT') throw error;
+    const choices = (await readdir(directory)).filter(file => file.endsWith('.css')).map(file => file.slice(0, -4));
+    throw new Error('未知主题 ' + key + '。可选主题：' + choices.sort().join('、'));
+  });
+  const base = source.match(/^\s*\/\*\s*extends:\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*\*\//)?.[1];
+  const inherited = base ? await loadTheme(base, new Set([...ancestors, key])) : null;
+  let embedded = source;
+  // Bundle local, licensed font assets into the standalone output, not network imports.
+  const fontAssets = [...source.matchAll(/url\(["']?\.\.\/fonts\/([a-z0-9-]+\.woff2)["']?\)/gi)];
+  for (const [reference, filename] of fontAssets) {
+    const bytes = await readFile(resolve(root, 'assets/fonts', filename));
+    embedded = embedded.replaceAll(reference, 'url("data:font/woff2;base64,' + bytes.toString('base64') + '")');
+  }
+  const licenses = new Set([...source.matchAll(/\/\*\s*font-license:\s*([a-z0-9-]+-OFL\.txt)\s*\*\//gi)].map(match => match[1]));
+  for (const filename of licenses) {
+    const license = await readFile(resolve(root, 'assets/fonts', filename), 'utf8');
+    embedded += '\n/* ' + license.replaceAll('*/', '* /') + ' */\n';
+  }
+  const css = inherited ? inherited.css + '\n' + embedded : embedded;
+  const color = [...css.matchAll(/--bg:\s*(#[0-9a-f]{6})\s*;/gi)].at(-1)?.[1];
+  if (!color) throw new Error('主题 ' + key + ' 需要定义六位 HEX 背景色 --bg');
+  return { key, css, color };
+}
+
+function render({ template, client, layout, theme, trip, mode, cover, icon }) {
+  const { localeCurrency, ...publicTrip } = trip;
+  const data = JSON.stringify({ mode, trip: { ...publicTrip, currency: localeCurrency } })
+    .replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026');
+  const replacements = {
+    TITLE: html(trip.title),
+    LAYOUT: layout,
+    THEME: theme.css,
+    THEMECOLOR: theme.color,
+    HERO: (trip.titleLines.length ? trip.titleLines : [trip.title]).map(html).join('<br>'),
+    BADGE: html(trip.badge),
+    SUBTITLE: html(trip.subtitle),
+    DATES: html(trip.dates),
+    PILLS: [trip.dates, trip.days.length + ' DAYS', trip.style].filter(Boolean)
+      .map(value => `<span class="pill">${html(value)}</span>`).join(''),
+    ICON: icon ? `<link rel="icon" href="${icon}"><link rel="apple-touch-icon" href="${icon}">` : '',
+    COVER: cover ? `:root{--cover:url("${cover}")}` : '',
+    DATA: data,
+    CLIENT: client,
+  };
+  return template.replace(/@@([A-Z]+)@@/g, (_, key) => {
+    if (!(key in replacements)) throw new Error('未知模板字段 ' + key);
+    return replacements[key];
+  });
+}
+
+async function main() {
+  if (positionals.length !== 1 || (!values.local && !values.site && !values.gallery)) {
+    throw new Error('用法：node build.mjs trip.json [--local guide.html] [--gallery components.html] [--site site-directory] [--cover cover.jpg] [--icon icon.png] [--theme plush-note]');
+  }
+
+  const [raw, template, client, layout, cover, icon] = await Promise.all([
+    readFile(positionals[0], 'utf8').then(JSON.parse),
+    readFile(resolve(root, 'assets/template.html'), 'utf8'),
+    readFile(resolve(root, 'assets/client.js'), 'utf8'),
+    readFile(resolve(root, 'assets/layout.css'), 'utf8'),
+    imageData(values.cover, 750 * 1024),
+    imageData(values.icon, 80 * 1024),
+  ]);
+  const theme = await loadTheme(values.theme ?? raw.theme ?? 'plush-note');
+  const trip = { ...normalizeTrip(raw), theme: theme.key };
+  // A single optional public scenic photo per day, embedded for offline use.
+  await Promise.all(trip.days.map(async (day, index) => {
+    const photo = raw.days[index].photo;
+    if (photo == null) return;
+    if (typeof photo !== 'object' || Array.isArray(photo)) throw new Error('days[].photo 必须是对象');
+    const path = string(photo.path, 'days[].photo.path', 400);
+    const alt = string(photo.alt, 'days[].photo.alt', 160);
+    const caption = string(photo.caption, 'days[].photo.caption', 100, true);
+    day.photo = { src: await imageData(resolve(dirname(resolve(positionals[0])), path), 350 * 1024), alt, caption };
+  }));
+  const page = { template, client, layout, theme, trip, cover, icon };
+  if (values.gallery) {
+    const target = resolve(values.gallery);
+    const gallery = await readFile(resolve(root, 'assets/gallery.js'), 'utf8');
+    const galleryStyle = await readFile(resolve(root, 'assets/gallery.css'), 'utf8');
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, render({ ...page, mode: 'gallery', client: gallery + '\n' + client, layout: layout + '\n' + galleryStyle }));
+    console.log(target);
+  }
+  if (values.local) {
+    const target = resolve(values.local);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, render({ ...page, mode: 'local' }));
+    console.log(target);
+  }
+  if (values.site) {
+    const directory = resolve(values.site);
+    const worker = resolve(directory, 'worker/index.js');
+    const runtime = await readFile(resolve(root, 'assets/site-worker.mjs'), 'utf8');
+    const ids = trip.days.map(day => day.id);
+    const configDirectory = resolve(directory, '.openai');
+    const configPath = resolve(configDirectory, 'hosting.json');
+    const config = await readFile(configPath, 'utf8').then(JSON.parse).catch(error => {
+      if (error.code === 'ENOENT') return {};
+      throw error;
+    });
+    if (config.static || config.d1 && config.d1 !== 'DB') {
+      throw new Error('该目录已用于另一种发布配置，请为此行程使用独立发布目录');
+    }
+    await mkdir(dirname(worker), { recursive: true });
+    const identityPath = resolve(directory, 'travel-id.txt');
+    try {
+      await writeFile(identityPath, trip.id + '\n', { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if ((await readFile(identityPath, 'utf8')).trim() !== trip.id) {
+        throw new Error('发布目录已有另一趟旅行，请使用新的目录');
+      }
+    }
+    await writeFile(worker, `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n${runtime}`);
+    await mkdir(resolve(directory, 'drizzle/meta'), { recursive: true });
+    for (const name of ['0000_expense_days.sql', 'meta/_journal.json']) {
+      try {
+        await copyFile(resolve(root, 'assets/migrations', name), resolve(directory, 'drizzle', name), 1);
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+      }
+    }
+    await mkdir(configDirectory, { recursive: true });
+    await copyFile(resolve(root, 'assets/build-site.mjs'), resolve(directory, 'build.mjs'));
+    await writeFile(resolve(directory, 'package.json'), '{"private":true,"type":"module","scripts":{"build":"node build.mjs"}}\n', { flag: 'wx' }).catch(error => {
+      if (error.code !== 'EEXIST') throw error;
+    });
+    await writeFile(resolve(directory, '.gitignore'), 'dist/\n.env*\n.dev.vars*\n', { flag: 'wx' }).catch(error => {
+      if (error.code !== 'EEXIST') throw error;
+    });
+    await writeFile(configPath, JSON.stringify({ ...config, d1: 'DB', r2: config.r2 ?? null }, null, 2) + '\n');
+    console.log(directory);
+  }
+}
+
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

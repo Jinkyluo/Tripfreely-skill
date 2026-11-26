@@ -1,0 +1,138 @@
+/* The catalog collects actual rendered guide components from the demo trip.
+   Gallery-only interactions are in-memory; no ledger storage or network writes. */
+window.renderTravelGallery = function({days, theme, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs}) {
+  const q = (s) => document.querySelector(s);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const copy = (selector, retainIds = false) => {
+    const node = q(selector).cloneNode(true);
+    node.hidden = false;
+    node.classList.remove('is-hidden');
+    if (!retainIds) [node, ...node.querySelectorAll('[id]')].forEach(x => x.removeAttribute('id'));
+    return node;
+  };
+  const sections = el('div','gallery-shell');
+  const themeName = ({'plush-sky':'蓝天主题','plush-note':'笔记风格'})[theme] || theme;
+  const notebook = getComputedStyle(document.documentElement).getPropertyValue('--note-icon-style').trim() === 'line';
+  const header = el('header','gallery-header');
+  header.append(el('div','gallery-kicker','TRAVEL GUIDE / THEME LIBRARY'),
+    el('h1','',themeName),
+    el('p','','旅行攻略的真实组件一览。由相同行程渲染逻辑、主题 CSS 和共享布局生成；可以切换日期按钮、栏目、账单分类和打开演示弹窗。示例不保存任何账单。'));
+  sections.append(header);
+  const section = (title, desc) => {
+    const s = el('section','gallery-section');
+    s.append(el('h2','',title),el('p','',desc));
+    const grid = el('div','gallery-grid');s.append(grid);sections.append(s);return grid;
+  };
+  const tile = (grid, name, code, nodes, size='') => {
+    const t = el('article','gallery-tile '+size);
+    const h = el('div','gallery-tile-head');h.append(el('h3','',name),el('code','',code));
+    const stage = el('div','gallery-stage');stage.append(...nodes);t.append(h,stage);grid.append(t);return stage;
+  };
+  const pick = (predicate, fallback=0) => {const n=days.findIndex(predicate);return n<0?fallback:n};
+  const found = (predicate) => days.some(predicate);
+  const select = (predicate) => selectDay(pick(predicate));
+  const palette=section('01 / 主题基础','共享颜色、字体、圆角和动效；修改主题文件即可重新生成。');
+  const computed = getComputedStyle(document.documentElement);
+  const tokens = notebook ? ['--bg','--paper','--paper-warm','--panel','--ink','--muted','--blue','--green','--yellow','--tint-blue','--tint-cream','--tint-green','--nav-bg','--pending-bg','--booked-bg','--priority-ink'] : ['--bg','--paper','--panel','--panel-tint','--ink','--muted','--dark','--accent','--flight-card-bg','--note-icon-bg','--nav-bg','--priority-ink'];
+  const swatches=el('div','gallery-token-grid');
+  for(const key of tokens) {
+    const value=computed.getPropertyValue(key).trim();if(!value)continue;
+    const card=el('div','gallery-token'), swatch=el('div','gallery-swatch');
+    swatch.style.background=value;card.append(swatch,el('strong','',key),el('code','',value));swatches.append(card);
+  }
+  tile(palette,notebook?'色彩与语义状态':'色彩与渐变','theme tokens',[swatches],'wide');
+  const spec=el('div','gallery-spec');
+  for(const [label,key] of (notebook ? [['标题字体','--font-heading'],['正文字体','--font-body'],['容器圆角','--sheet-radius'],['产品卡片圆角','--card-radius'],['标签圆角','--chip-radius'],['浮起卡片阴影','--card-shadow'],['缓停曲线','--motion-spring'],['账单分类滑动','--motion-soft-duration'],['按钮悬停','--motion-hover-duration']] : [['系统字体','--font-body'],['卡片圆角','--card-radius'],['大卡片圆角','--large-card-radius'],['阴影','--card-shadow'],['弹簧时长','--motion-spring-duration'],['账单分类滑动','--motion-soft-duration']])){
+    const value=computed.getPropertyValue(key).trim();if(!value)continue;
+    const line=el('div','');line.append(el('b','',label+' · '),document.createTextNode(value));spec.append(line);
+  }
+  tile(palette,'字体、圆角、阴影、动效','foundation',[spec]);
+
+  const nav=section('02 / 封面与导航','日期使用圆角矩形，切换栏目时文字下划线滑到选中项。');
+  tile(nav,notebook?'封面与纸质信息标签':'封面与玻璃胶囊','hero / pill',[copy('.hero')],'wide');
+  const tabs=copy('.mode-tabs');
+  tabs.addEventListener('click', event => {
+    const selected = event.target.closest('.mode-tab');
+    if (selected) updateModeTabs(tabs, selected.dataset.mode);
+  });
+  const strip=copy('#strip');
+  strip.addEventListener('click',e=>{const b=e.target.closest('button');if(b){strip.querySelectorAll('button').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-current',x===b?'date':'false')});b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}});
+  tile(nav,'栏目与日期选择','mode-tabs / dbtn',[tabs,strip]);
+  const packing = copy('#packingView');
+  samplePacking(packing);
+  tile(nav,'物品清单','packing-view',[packing],'wide');
+
+  const itinerary=section('03 / 行程组件','航班、住宿、时间轴、景点照片及当日提示，使用真实示例数据。');
+  if(found(d=>d.flight)){select(d=>d.flight&&d.flight.airportTime);tile(itinerary,'航班卡片','flight-card',[copy('#flightCard')]);}
+  if(found(d=>d.flight?.arrive?.date&&d.flight.arrive.date!==d.flight.depart?.date)){select(d=>d.flight?.arrive?.date&&d.flight.arrive.date!==d.flight.depart?.date);tile(itinerary,'跨日航班状态','flight-date',[copy('#flightCard')]);}
+  select(d=>d.lodging?.address);
+  const lodgingCard=copy('#stay');
+  const lodgingNodes=[lodgingCard];
+  if(notebook && lodgingCard.querySelector('.stay-status')){
+    const stateRow=el('div','gallery-demo-actions');
+    for(const [status,label] of [['pending','待确认'],['booked','已预订']]){
+      const badge=lodgingCard.querySelector('.stay-status').cloneNode(true);
+      badge.dataset.status=status;badge.textContent=label;stateRow.append(badge);
+    }
+    lodgingNodes.push(stateRow);
+  }
+  tile(itinerary,'住宿卡片与状态','stay-card',lodgingNodes);
+  select(d=>d.items.length>1&&Object.keys(d.navigation).length);const heading=copy('.head > div:first-child');heading.classList.add('head');tile(itinerary,'日期、路线与时间轴','head / timeline',[heading,copy('#timeline')]);
+  if(found(d=>d.photo)){select(d=>d.photo);tile(itinerary,'可选风景照片','day-photo',[copy('#dayPhoto')]);}
+  select(d=>d.notes.length>1);if(q('#dayNotesList').children.length)tile(itinerary,notebook?'当日提示 / 线性图标':'当日提示 / Emoji','day-notes',[copy('#dayNotes')]);
+
+  const expenses=section('04 / 费用与账单','以下均为演示金额，不连接真实账本。');
+  const dayIndex=pick(d=>d.items.length>1);
+  sampleExpenses(dayIndex);
+  const actions=copy('.expense-actions',true);actions.querySelectorAll('button').forEach(b=>b.disabled=false);
+  const total=copy('.trip-total-card');
+  tile(expenses,'新增、编辑与日账单','expense-day-card',[actions,copy('.expense-day-card')]);
+  sampleExpenses(dayIndex,true);
+  tile(expenses,'费用编辑、分类、拖拽与删除','expense-row.editing',[copy('.expense-day-card')],'wide');
+  tile(expenses,'全程总额','trip-total-card',[total]);
+  sampleExpenses(dayIndex);
+  sampleBill(false);const receipt=copy('.bill-receipt',true);
+  sampleBill(true);const categoryContent=q('#billContent').innerHTML;
+  const dayContent=receipt.querySelector('#billContent').innerHTML;
+  const categoryButton=receipt.querySelector('#billByCategoryBtn'),dayButton=receipt.querySelector('#billByDayBtn');
+  receipt.querySelector('.bill-sort').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dayButton.classList.toggle('active',b===dayButton);categoryButton.classList.toggle('active',b===categoryButton);receipt.querySelector('#billContent').innerHTML=b===dayButton?dayContent:categoryContent});
+  tile(expenses,'完整账单与分组','bill-receipt',[receipt],'wide');
+  total.addEventListener('click',()=>receipt.scrollIntoView({behavior:'smooth',block:'center'}));
+
+  const forms=section('05 / 表单与反馈','打开真实弹窗样式，体验进场动画。模拟确认仅产生提示。');
+  const addModal=copy('#expenseModalBackdrop',true),lockModal=copy('#expenseLock',true),toast=copy('#expenseToast');
+  addModal.classList.add('is-hidden');lockModal.classList.add('is-hidden');toast.classList.remove('show');
+  const inlineForm=copy('#expenseModalBackdrop .expense-modal');
+  inlineForm.removeAttribute('role');inlineForm.removeAttribute('aria-modal');inlineForm.removeAttribute('aria-labelledby');
+  const closeDialog=(m)=>m.classList.add('is-hidden');
+  const openDialog=(m)=>{m.classList.remove('is-hidden');m.querySelector('input')?.focus()};
+  let timer;const showToast=()=>{toast.textContent='演示完成 · 未保存数据';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2500)};
+  for(const modal of [addModal,lockModal]){
+    modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('.expense-modal-actions button[type="button"]'))closeDialog(modal)});
+    modal.querySelector('form').addEventListener('submit',e=>{e.preventDefault();closeDialog(modal);showToast()});
+  }
+  inlineForm.querySelector('form').addEventListener('submit',e=>{e.preventDefault();showToast()});
+  inlineForm.querySelector('button[type="button"]').addEventListener('click',()=>inlineForm.querySelector('form').reset());
+  const demoButtons=el('div','gallery-demo-actions');
+  for(const [name,fn] of [['新增费用',()=>openDialog(addModal)],['账单口令',()=>openDialog(lockModal)],['提示消息',showToast]]){
+    const button=el('button','expense-btn'+(name==='新增费用'?' primary':''),name);button.type='button';button.addEventListener('click',fn);demoButtons.append(button);
+  }
+  actions.querySelector('#expenseAddBtn').addEventListener('click',()=>openDialog(addModal));
+  actions.querySelector('#expenseEditSaveBtn').addEventListener('click',()=>{const editing=sections.querySelector('.expense-row.editing');editing?.scrollIntoView({behavior:'smooth',block:'center'});editing?.querySelector('input')?.focus()});
+  tile(forms,'实际弹窗及通知','expense-modal / toast',[demoButtons]);
+  tile(forms,'费用表单输入态','expense-form',[inlineForm]);
+  const inlineLock=copy('#expenseLock .expense-modal');
+  inlineLock.removeAttribute('role');inlineLock.removeAttribute('aria-modal');inlineLock.removeAttribute('aria-labelledby');
+  tile(forms,'共享口令输入态','expense-lock',[inlineLock]);
+  const lockInline=forms.lastElementChild.querySelector('form');lockInline?.addEventListener('submit',e=>{e.preventDefault();showToast()});
+  const lockInlineBack=forms.lastElementChild.querySelector('button[type="button"]');lockInlineBack?.addEventListener('click',()=>lockInline?.reset());
+  sections.append(el('footer','gallery-footer','旅行攻略 Skill · 组件样式与实际网页共用同一个主题文件；不需要独立维护一套 UI。'));
+  document.body.className='gallery-page';document.body.replaceChildren(sections,addModal,lockModal,toast);
+  document.title=themeName+' · 旅行攻略组件库';
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDialog(addModal);closeDialog(lockModal)}});
+};
