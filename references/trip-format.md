@@ -7,7 +7,7 @@
 | `id` | 每趟旅行唯一且稳定的标识，用小写英文、数字和连字符。例如 `osaka-2027-04`。 |
 | `title`、`titleLines` | 标题必填，`titleLines` 可选，用一至三行覆盖封面标题的换行。 |
 | `badge`、`subtitle`、`dates`、`style` | 可选，分别用于封面小标题、路线说明、日期范围和旅行类型。 |
-| `coverCredit` | 可选，封面署名，显示在封面右下角，最多 160 字。用维基百科图片时填 `cover-credit.json` 里的 `credit`，例如 `照片：Ninara · CC BY 2.0 · Wikimedia Commons`；示意地图填 `地图为示意`。 |
+| `coverCredit` | 可选，封面署名，显示在封面右下角，最多 160 字。用维基百科图片时填 `cover-credit.json` 里的 `credit`，例如 `照片：Ninara · CC BY 2.0 · Wikimedia Commons`。 |
 | `theme` | 可省略。网页只有笔记风格 `plush-note` 一个主题；旧资料里的其它主题名会自动改用笔记风格。见 [网页主题](themes.md)。 |
 | `currency` | 共享账本币种，默认 `CNY`。异币种开支按账本币种填写，原币可附在项目名里。 |
 | `packing` | 整趟旅行的物品清单。`essentials` 对应「必备物料」，`suggested` 对应「建议携带」。各为简短物品名数组，例如 `{"essentials":["出行证件"],"suggested":["薄外套"]}`。新行程按实际情况填写，旧资料省略时使用精简通用清单。 |
@@ -34,6 +34,6 @@ node "<skill>/scripts/build.mjs" trip.json --local guide.html --site site --cove
 
 其他发布方式：`--cloudflare publish/cloudflare`（创建者自己的 Cloudflare，见 [Cloudflare 发布](publishing-cloudflare.md)）、`--claude publish/claude-guide.html`（见 [Claude Artifact 发布](publishing-claude.md)）。选哪种见 SKILL.md「交付方式与运行环境」。
 
-可选封面为 JPG、PNG、WebP 或 SVG（地图轮廓插画用 SVG），最大 750 KB。可用 `--icon` 提供图标。图片会嵌入网页，适合离线查看。有封面和无封面都沿用原网页版式。可以把地图目的地提前存到地图应用，实际导航依赖设备的地图与网络能力。
+可选封面为 JPG、PNG 或 WebP，最大 750 KB。可用 `--icon` 提供图标。图片会嵌入网页，适合离线查看。有封面和无封面都沿用原网页版式。可以把地图目的地提前存到地图应用，实际导航依赖设备的地图与网络能力。
 
 本地网页的费用保存在打开该文件的浏览器里。在线账单使用发布平台的数据库（Cloudflare 版和 Sites 版为 D1 数据库，Claude 版为 Artifact 数据库），由同行人共享。物品清单的勾选、新增、改名和删除保存在当前浏览器，按旅行 ID 区分。通过各组的「编辑」入口改名或删除，点「保存」应用。重新生成时保持已有物品的名称和分组，便于找回它们的准备状态。

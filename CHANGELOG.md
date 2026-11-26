@@ -4,6 +4,14 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 去掉地图轮廓封面
+
+- 试画了三版曼谷地图轮廓封面，用户觉得不好看，决定不用这一档。封面方案改为四档：用户指定的图 → agent 直接生成 → 维基百科词条头图 → 无封面。
+- `SKILL.md`、`references/planning-workflow.md`、`references/note-theme.md`、`references/trip-format.md` 删掉地图插画相关内容。
+- `scripts/build.mjs` 撤回 SVG 封面支持（只为地图插画加的），封面和每日照片仍为 JPG、PNG、WebP。`coverCredit` 封面署名保留。
+- `tests/build.test.mjs`：「SVG 封面和封面署名」改为「封面和封面署名」，用 JPG 封面测试，共 16 项。
+- 测试：`build.test.mjs` 16 项、`claude-ledger.test.mjs` 10 项、`fetch-cover.test.mjs` 10 项通过。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 封面分档方案与维基百科头图
 
 - 封面按五档找：用户指定的图 → agent 直接生成（付费额度先问）→ 维基百科词条头图 → 地图轮廓插画（SVG）→ 无封面兜底。写进 `SKILL.md`「封面图」和 `references/planning-workflow.md`「检查顶部封面」，去掉了只有 ChatGPT 才有的「ImageGen」写法。
@@ -12,7 +20,7 @@
 - `references/trip-format.md` 写明 `coverCredit` 和 SVG 封面；`references/note-theme.md` 改为「优先风景图，没有时用地图轮廓插画」。
 - 测试：新增 `tests/fetch-cover.test.mjs`（假网络请求，不联网）10 项；`build.test.mjs` 新增「SVG 封面和封面署名」共 16 项；`claude-ledger.test.mjs` 10 项；全部通过。`tools/release.mjs`、`AGENTS.md`、`README.md` 的测试清单加入新测试。
 - 实测：对「Bangkok」真实运行脚本，取到 1920×1280、707 KB 的头图（Ninara · CC BY 2.0），曼谷攻略手机和桌面封面都显示正常，署名在右下角。
-- 未验证：地图轮廓插画这一档还没实际画过；其它语言词条（`--lang`）；发版脚本 `--dry-run` 没跑（不在本次授权范围）。手机窄屏上照片较亮时，封面副标题的可读性偏弱，遮罩没有调整。
+- 未验证：其它语言词条（`--lang`）；发版脚本 `--dry-run` 没跑（不在本次授权范围）。手机窄屏上照片较亮时，封面副标题的可读性偏弱，遮罩没有调整。
 
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 标签统一为胶囊，封面标签改磨砂
 
