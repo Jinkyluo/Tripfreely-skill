@@ -4,6 +4,16 @@
 
 ## 未发版
 
+### 2026-11-26 · Claude Code（Claude Opus 5.5）· 封面分档方案与维基百科头图
+
+- 封面按五档找：用户指定的图 → agent 直接生成（付费额度先问）→ 维基百科词条头图 → 地图轮廓插画（SVG）→ 无封面兜底。写进 `SKILL.md`「封面图」和 `references/planning-workflow.md`「检查顶部封面」，去掉了只有 ChatGPT 才有的「ImageGen」写法。
+- 新增 `scripts/fetch-cover.mjs`：用维基百科页面摘要接口取词条头图，再用图片信息接口取作者和授权，不需要密钥；自动拒绝竖图、地图、旗帜、SVG，按 1600/1280/1024 宽度依次取，直到小于大小上限（默认 750 KB）；写出 `cover.jpg` 和 `cover-credit.json`。也可用于每日风景图（`--name`、`--max-kb`）。
+- `scripts/build.mjs`：封面和每日照片支持 SVG；新增行程字段 `coverCredit`，显示在封面右下角（`assets/template.html`、`assets/layout.css`）。
+- `references/trip-format.md` 写明 `coverCredit` 和 SVG 封面；`references/note-theme.md` 改为「优先风景图，没有时用地图轮廓插画」。
+- 测试：新增 `tests/fetch-cover.test.mjs`（假网络请求，不联网）10 项；`build.test.mjs` 新增「SVG 封面和封面署名」共 16 项；`claude-ledger.test.mjs` 10 项；全部通过。`tools/release.mjs`、`AGENTS.md`、`README.md` 的测试清单加入新测试。
+- 实测：对「Bangkok」真实运行脚本，取到 1920×1280、707 KB 的头图（Ninara · CC BY 2.0），曼谷攻略手机和桌面封面都显示正常，署名在右下角。
+- 未验证：地图轮廓插画这一档还没实际画过；其它语言词条（`--lang`）；发版脚本 `--dry-run` 没跑（不在本次授权范围）。手机窄屏上照片较亮时，封面副标题的可读性偏弱，遮罩没有调整。
+
 ### 2026-11-26 · Claude Code（Claude Opus 5.5）· 标签统一为胶囊，封面标签改磨砂
 
 - `assets/themes/plush-note.css`：封面的日期、天数、风格标签从 6px 小圆角的不透明白块改为半透明磨砂胶囊（白色 16% 底、30% 白描边、`backdrop-filter: blur(14px) saturate(140%)`、白字）；风景照说明改为磨砂胶囊（30% 墨色底、白字）；记账分类改为胶囊；`--chip-radius` 改为 999px，页面上不再有 6px 小圆角标签。

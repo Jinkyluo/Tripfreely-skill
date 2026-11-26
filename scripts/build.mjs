@@ -198,6 +198,7 @@ function normalizeTrip(raw) {
     subtitle: string(raw.subtitle, 'subtitle', 220, true),
     dates: string(raw.dates, 'dates', 80, true) || (first === last ? first : `${first} — ${last}`),
     style: string(raw.style, 'style', 60, true),
+    coverCredit: string(raw.coverCredit, 'coverCredit', 160, true),
     localeCurrency: currency,
     packing: normalizePacking(raw.packing),
     days,
@@ -212,8 +213,9 @@ function html(value) {
 
 async function imageData(file, limit) {
   if (!file) return '';
-  const mime = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }[extname(file).toLowerCase()];
-  if (!mime) throw new Error('图片请使用 JPG、PNG 或 WebP');
+  // SVG covers the map-outline fallback; embedded as a CSS/img data URI, so any script inside never runs.
+  const mime = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' }[extname(file).toLowerCase()];
+  if (!mime) throw new Error('图片请使用 JPG、PNG、WebP 或 SVG');
   const bytes = await readFile(file);
   if (!bytes.length || bytes.length > limit) throw new Error(`图片须小于 ${Math.round(limit / 1024)} KB`);
   return `data:${mime};base64,${bytes.toString('base64')}`;
@@ -276,6 +278,7 @@ function render({ template, client, layout, theme, trip, mode, cover, icon }) {
       .map(value => `<span class="pill">${html(value)}</span>`).join(''),
     ICON: icon ? `<link rel="icon" href="${icon}"><link rel="apple-touch-icon" href="${icon}">` : '',
     COVER: cover ? `:root{--cover:url("${cover}")}` : '',
+    CREDIT: trip.coverCredit ? `<div class="cover-credit">${html(trip.coverCredit)}</div>` : '',
     DATA: data,
     CLIENT: client,
   };

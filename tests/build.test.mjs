@@ -53,6 +53,12 @@ try {
     execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, name + '.json'), '--local', join(out, name + '.html')], { stdio: 'pipe' });
     return readFile(join(out, name + '.html'), 'utf8');
   };
+  // 地图轮廓封面：SVG 可作为封面嵌入，封面署名显示在封面角落
+  await writeFile(join(out, 'map.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 1h8v8z"/></svg>');
+  await writeFile(join(out, 'credit.json'), JSON.stringify({ ...noPhotos, coverCredit: '地图为示意' }));
+  execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, 'credit.json'), '--local', join(out, 'credit.html'), '--cover', join(out, 'map.svg')], { stdio: 'pipe' });
+  const credited = await readFile(join(out, 'credit.html'), 'utf8');
+  check(credited.includes('--cover:url("data:image/svg+xml;base64,') && credited.includes('<div class="cover-credit">地图为示意</div>'), 'SVG 封面和封面署名');
   const { theme, ...noTheme } = noPhotos;
   check(await buildTrip('old-theme', { ...noPhotos, theme: 'classic' }) === await buildTrip('no-theme', noTheme), '旧主题名自动改用笔记风格');
   console.log(ok + ' checks passed');

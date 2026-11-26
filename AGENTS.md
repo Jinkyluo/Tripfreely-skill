@@ -18,6 +18,10 @@
    node tests/claude-ledger.test.mjs
    ```
 
+   ```bash
+   node tests/fetch-cover.test.mjs
+   ```
+
    新功能要补对应的测试。
 6. **改完必须记 CHANGELOG。** 在「未发版」下按日期加一条，写上你是哪个 agent、改了什么、测了什么、还没验证什么。没有验证过的不要写成「已完成」。
 7. **不动版本号，不打包。** 只有用户明确要求发版时，才运行 `node tools/release.mjs vX.Y --agent "<你是谁>"`。不要手动改 `VERSION.txt`，也不要手动打 zip。发版规则见 README 的「发版」。

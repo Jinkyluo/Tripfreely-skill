@@ -63,6 +63,10 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
    node tests/claude-ledger.test.mjs
    ```
 
+   ```bash
+   node tests/fetch-cover.test.mjs
+   ```
+
 3. 改了网页或账单逻辑，就生成一份本地版，用浏览器打开看一遍：
 
    ```bash

@@ -67,7 +67,7 @@ if (git('status', '--porcelain')) fail('有未提交的改动，先提交或请�
 if (git('tag', '--list', version)) fail(`标签 ${version} 已存在`);
 
 step('跑测试');
-for (const test of ['tests/build.test.mjs', 'tests/claude-ledger.test.mjs']) {
+for (const test of ['tests/build.test.mjs', 'tests/claude-ledger.test.mjs', 'tests/fetch-cover.test.mjs']) {
   try {
     console.log('  ' + run(process.execPath, [test]).trim().split('\n').at(-1));
   } catch (error) {
