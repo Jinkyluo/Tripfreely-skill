@@ -9,7 +9,11 @@
   const dayNav = byId('dayNav');
   // Hairline under the pinned tabs only once the page has scrolled beneath them.
   if (dayNav) {
-    const markStuck = () => dayNav.classList.toggle('is-stuck', dayNav.getBoundingClientRect().top <= 0 && window.scrollY > 0);
+    const markStuck = () => {
+      const stuck = dayNav.getBoundingClientRect().top <= navTopInset() + 0.5 && window.scrollY > 0;
+      dayNav.classList.toggle('is-stuck', stuck);
+      document.documentElement.classList.toggle('nav-pinned', stuck);
+    };
     window.addEventListener('scroll', markStuck, { passive: true });
     markStuck();
     if (window.ResizeObserver) new ResizeObserver(syncNavHeight).observe(dayNav);
@@ -19,10 +23,14 @@
   function syncNavHeight() {
     if (dayNav) document.documentElement.style.setProperty('--day-nav-h', dayNav.offsetHeight + 'px');
   }
+  // The bar pins below the status bar when the page runs full screen from the Home Screen (0 in a browser tab).
+  function navTopInset() {
+    return parseFloat(getComputedStyle(dayNav).top) || 0;
+  }
   // Scroll position at which the bar pins to the top.
   function navPinPoint() {
     const main = dayNav.parentElement;
-    return main.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(main).paddingTop);
+    return main.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(main).paddingTop) - navTopInset();
   }
   // Switch day or tab without the page jumping: if the bar was pinned before the switch, every tab lands at the
   // same spot afterwards, the bar pinned and the new content starting right under it; otherwise the page stays put.

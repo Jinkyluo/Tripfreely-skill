@@ -43,7 +43,7 @@ try {
   check(example.days.flatMap(d => d.notes || []).every(n => icons.has(n[2])), '示例资料的提示都用图标名');
   const local = await readFile(join(out, 'local.html'), 'utf8');
   check(!/data-tone|--note-icon-bg:\s*#F9F2E2/.test(local), '图标块不再按语义换色');
-  check(/<div class="day-nav" id="dayNav"><nav class="mode-tabs"[\s\S]*?<div class="strip" id="strip"><\/div><\/div>/.test(local) && /\.day-nav\{position:sticky;top:0/.test(local), '栏目和日期按钮放在吸顶容器里');
+  check(/<div class="day-nav" id="dayNav"><nav class="mode-tabs"[\s\S]*?<div class="strip" id="strip"><\/div><\/div>/.test(local) && /\.day-nav\{position:sticky;top:var\(--safe-top\)/.test(local), '栏目和日期按钮放在吸顶容器里');
   // 只保留笔记风格：旧资料里写了已删除的主题，构建时自动改用笔记风格
   const themes = (await readdir(join(root, 'assets/themes'))).filter(f => f.endsWith('.css'));
   check(themes.join() === 'plush-note.css', '只保留 plush-note 一个主题');
@@ -53,7 +53,7 @@ try {
     execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, name + '.json'), '--local', join(out, name + '.html')], { stdio: 'pipe' });
     return readFile(join(out, name + '.html'), 'utf8');
   };
-  check(/\*\{box-sizing:border-box;-webkit-tap-highlight-color:transparent\}/.test(local) && /\.shell,\.expense-view,\.packing-view\{min-height:calc\(100svh - var\(--day-nav-h, 0px\)\)\}/.test(local)
+  check(/\*\{box-sizing:border-box;-webkit-tap-highlight-color:transparent\}/.test(local) && /\.shell,\.expense-view,\.packing-view\{min-height:calc\(100svh - var\(--day-nav-h, 0px\) - var\(--safe-top\)\)\}/.test(local)
     && /:root \.shell,:root \.expense-view,:root \.packing-view\{/.test(local) && client.includes('function switchKeepingNav(') && !client.includes('revealBelowNav'), '点按不闪底色，三页切换落在同一位置');
   check(local.includes("essentials: '必带物品'") && !local.includes('packing-count'), '物品清单分组叫「必带物品」，不显示已准备计数');
   check(!local.includes('expense-actions') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?id="expenseEditSaveBtn"[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local), '记账的编辑和「记一笔」都在日账单卡片里');
@@ -103,6 +103,8 @@ try {
   check(credited.includes('--cover:url("data:image/jpeg;base64,') && credited.includes('<div class="cover-credit">照片：测试 · CC BY 2.0</div>'), '封面和封面署名');
   check(credited.includes('<meta name="theme-color" content="#2E2926">') && credited.includes(':root{--status-tint:#2E2926}')
     && (await buildTrip('no-cover', noPhotos)).includes('<meta name="theme-color" content="#797B70">') && client.includes('function tintStatusBarFromCover('), '状态栏跟封面同色，不用页面底色');
+  check(local.includes('<meta name="apple-mobile-web-app-capable" content="yes">') && local.includes('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">')
+    && /\.day-nav\{position:sticky;top:var\(--safe-top\)/.test(local) && /padding:calc\(44px \+ var\(--safe-top\)\)/.test(local) && client.includes('function navTopInset('), '添加到主屏幕后全屏，封面铺到状态栏后面');
   const { theme, ...noTheme } = noPhotos;
   check(await buildTrip('old-theme', { ...noPhotos, theme: 'classic' }) === await buildTrip('no-theme', noTheme), '旧主题名自动改用笔记风格');
   console.log(ok + ' checks passed');

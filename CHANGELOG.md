@@ -4,6 +4,23 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 添加到主屏幕后全屏，封面铺到状态栏后面
+
+- 用户希望封面照片铺到最顶上。普通浏览器标签页做不到，状态栏归浏览器管，所以保留上一条的封面同色方案；另外支持「添加到主屏幕」后全屏打开。
+- `assets/template.html`：加入 `apple-mobile-web-app-capable`、`mobile-web-app-capable`、`apple-mobile-web-app-status-bar-style: black-translucent`。
+- `assets/layout.css`：
+  - 新增 `--safe-top: env(safe-area-inset-top)`。封面文字的上边距和封面高度都加上它。
+  - 吸顶栏改为 `top: var(--safe-top)`，停在状态栏下方。吸顶后状态栏后面淡入一条暖纸底（`body::before`，由 `html.nav-pinned` 控制）。
+  - 最小高度也扣掉这段。
+- `assets/client.js`：吸顶判断和吸顶位置都扣掉状态栏高度（`navTopInset`），并切换 `nav-pinned` 类。
+- 文档：
+  - `SKILL.md` 写明怎样告诉同行人添加到主屏幕。在线版第一次从桌面打开要重新输入口令。本地文件版从桌面打开和在浏览器里打开是两份互不相通的记录。
+  - `references/note-theme.md` 已同步。
+- 测试：`tests/build.test.mjs` 新增 1 项，共 30 项；另两组各 10 项通过。浏览器里把状态栏高度模拟成 59px：封面铺到顶，文字让出状态栏；下滑后栏目停在 59px 处，状态栏后面有底色；三页切换都落在同一位置。恢复为 0 后，普通浏览器模式的表现和之前完全一样。
+- 未验证：
+  - 没有在真机上添加到主屏幕实测。
+  - 安卓 Chrome 要有 Web App Manifest 才会全屏，这次没有加，安卓上仍是普通书签。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 手机浏览器顶部状态栏跟封面同色
 
 - 用户在 iPhone 浏览器里看到顶部总有一块白色。原因：`theme-color` 用的是主题页面底色 `--bg`（#F5F3F2），浏览器拿它填充状态栏区域，正好在封面上方。
