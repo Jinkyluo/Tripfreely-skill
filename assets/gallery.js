@@ -135,6 +135,8 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   addModal.classList.add('is-hidden');lockModal.classList.add('is-hidden');toast.classList.remove('show');
   const inlineForm=copy('#expenseModalBackdrop .expense-modal');
   inlineForm.removeAttribute('role');inlineForm.removeAttribute('aria-modal');inlineForm.removeAttribute('aria-labelledby');
+  inlineForm.querySelector('.add-currency').textContent='CNY';inlineForm.querySelector('.add-expr').textContent='45+83';inlineForm.querySelector('.add-amount strong').textContent='¥128';
+  inlineForm.querySelector('.keypad').addEventListener('click',e=>{const k=e.target.closest('[data-key]');if(k)showToast()});
   const closeDialog=(m)=>m.classList.add('is-hidden');
   const openDialog=(m)=>{m.classList.remove('is-hidden');m.querySelector('input')?.focus()};
   let timer;const showToast=()=>{toast.textContent='演示完成 · 未保存数据';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2500)};

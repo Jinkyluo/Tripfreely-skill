@@ -264,23 +264,54 @@ main{width:92vw;padding:27px 0 46px}
 /* Close sits in the card's top-right corner; the bottom row is for saving (再记一笔 keeps the sheet open). */
 .expense-modal-head{position:relative;padding-right:44px}
 .expense-modal-close{position:absolute;top:0;right:0;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--soft-hover,rgba(46,41,38,.06));color:var(--ink);font:inherit;font-size:22px;line-height:1;cursor:pointer}
-/* 确认新增 stays first in the markup so Enter confirms; 再记一笔 is shown on the left. */
-#expenseAddMoreBtn{order:-1}
 .expense-modal-close:hover{background:var(--line,rgba(46,41,38,.1))}
 .expense-modal-close:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 .expense-modal p{margin:0 0 16px;font-size:13px;color:var(--muted)}
 .expense-form,.expense-form-fields{display:grid;gap:12px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-/* 记一笔 fits one screen above the keyboard: amount first and large, then item, category, owner; the field
-   labels are read by screen readers only, the inputs and chips speak for themselves. */
-#expenseModalBackdrop .expense-modal-head{display:flex;align-items:center;min-height:36px;margin-bottom:12px}
-#expenseModalBackdrop .expense-modal-head p{display:none}
-:root #expenseModalBackdrop .expense-modal-head h3{font-size:19px;line-height:1.3}
-#expenseModalBackdrop .expense-modal-head h3,#expenseModalBackdrop .expense-modal-head p{margin:0}
-#expenseModalBackdrop .expense-form-fields{gap:10px}
-#expenseModalBackdrop .expense-amount input{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-#expenseModalBackdrop .category-seg span{min-height:36px}
-:root #expenseModalBackdrop .expense-form-fields input:not([type="radio"]){min-height:46px;padding-top:10px;padding-bottom:10px}
+/* 记一笔: category tiles, an item/owner card, the amount, and the sheet's own keypad, so the system keyboard
+   only appears when typing an item name (the keypad steps aside then). */
+.add-sheet .expense-modal-head{display:flex;align-items:center;min-height:36px;margin-bottom:12px}
+.add-sheet .expense-modal-head p{display:none}
+:root .add-sheet .expense-modal-head h3{margin:0;font-size:19px;line-height:1.3}
+.add-sheet .expense-form-fields{gap:12px}
+.category-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.category-grid label{position:relative;display:block}
+.category-grid input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.cat-tile{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--muted);font-weight:500}
+.cat-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(46,41,38,.06);color:var(--ink);transition:background-color 160ms ease,color 160ms ease}
+.cat-icon .line-icon{width:22px;height:22px}
+.category-grid input:checked+.cat-tile{color:var(--ink)}
+.category-grid input:checked+.cat-tile .cat-icon{background:var(--dark);color:var(--on-dark)}
+.category-grid input:focus-visible+.cat-tile .cat-icon{outline:2px solid var(--field-focus);outline-offset:2px}
+.add-rows{border:var(--card-border);border-radius:16px;padding:0 14px}
+.add-row{display:flex!important;align-items:center;gap:12px;min-height:48px;margin:0;padding:0;border:0;border-bottom:1px solid var(--line);font-size:14px!important;font-weight:400!important;color:var(--ink)!important}
+.add-row:last-child{border-bottom:0}
+fieldset.add-row{min-width:0}
+fieldset.add-row[hidden]{display:none!important}
+.add-row-label{flex:none;width:30px;padding:0;color:var(--muted);font-size:13px}
+.expense-form .add-row input{flex:1;min-width:0;min-height:44px!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;outline:none;font-size:15px}
+.expense-form .add-row input:focus{outline:none!important;background:none!important}
+.owner-choice{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.owner-choice label{position:relative;display:block}
+.owner-choice input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.owner-choice span{display:block;padding:6px 12px;border:1px solid var(--line-strong,rgba(46,41,38,.18));border-radius:999px;font-size:13px;white-space:nowrap}
+.owner-choice b{font-weight:400}
+.owner-choice input:checked+span{background:var(--dark);border-color:var(--dark);color:var(--on-dark)}
+.owner-choice input:focus-visible+span{outline:2px solid var(--field-focus);outline-offset:2px}
+.add-amount{display:flex;align-items:baseline;gap:8px;padding:2px 4px}
+.add-currency{font-size:12px;color:var(--muted)}
+.add-expr{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:13px;color:var(--muted)}
+.add-amount strong{margin-left:auto;font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.expense-modal-actions.keypad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.keypad .key{min-height:48px;border:0;border-radius:12px;background:rgba(46,41,38,.06);color:var(--ink);font:inherit;font-size:20px;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
+.keypad .key:active{background:rgba(46,41,38,.12)}
+.keypad .key-op{color:var(--muted)}
+.keypad .key-more{font-size:14px;white-space:nowrap}
+.keypad .key-done{grid-row:3 / span 2;grid-column:4;background:var(--dark);color:var(--on-dark);font-size:16px}
+.keypad .key:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
+.keypad .key:disabled{opacity:.5}
+.add-sheet.is-typing .keypad{display:none}
 /* Plain amount field: no number spinners. */
 #expenseNewCost{-moz-appearance:textfield;appearance:textfield}
 #expenseNewCost::-webkit-inner-spin-button,#expenseNewCost::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}

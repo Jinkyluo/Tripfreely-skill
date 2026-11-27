@@ -79,8 +79,8 @@ try {
     && /:root \.shell,:root \.expense-view,:root \.packing-view\{/.test(local) && client.includes('function switchKeepingNav(') && !client.includes('revealBelowNav'), '点按不闪底色，三页切换落在同一位置');
   check(local.includes("essentials: '必备事项', suggested: '建议事项'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「建议事项」，不显示已完成计数');
   check(!local.includes('expense-actions') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?id="expenseEditSaveBtn"[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local), '记账的编辑和「记一笔」都在日账单卡片里');
-  check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-seg" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span>[^<]+<\/span><\/label>){5}<\/div>/.test(local)
-    && local.includes('value="其他" checked') && !/<select id="expenseNewCategory"/.test(local) && client.includes('elements.expenseNewCategory.value'), '记一笔的分类是五格平铺单选，默认其他');
+  check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-grid" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span class="cat-tile"><span class="cat-icon" data-category-icon="[^"]+" aria-hidden="true"><\/span>[^<]+<\/span><\/label>){5}<\/div>/.test(local)
+    && local.includes('value="其他" checked') && !/<select id="expenseNewCategory"/.test(local) && client.includes('elements.expenseNewCategory.value') && client.includes("其他: 'more'"), '记一笔的分类是五个带图标的单选，默认其他');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
   check(!local.includes('trip-total-arrow') && local.includes('<div class="bill-print"><div class="bill-slot"')
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');
@@ -126,8 +126,8 @@ try {
   check(/<div class="expense-modal-backdrop sheet is-hidden" id="expenseModalBackdrop">/.test(local) && /<div class="expense-modal-backdrop sheet is-hidden" id="mapPicker">/.test(local)
     && /\.expense-modal-backdrop\.sheet\{place-items:end stretch/.test(local) && client.includes('function liftSheets('), '记一笔和选地图在手机上从底部弹出，键盘弹出时上移');
   check(/<button class="expense-modal-close" id="expenseCancelBtn" type="button" aria-label="关闭">×<\/button><h3 id="expenseModalTitle">记一笔<\/h3>/.test(local)
-    && /<button class="expense-btn primary" type="submit" value="done">确认新增<\/button><button class="expense-btn" id="expenseAddMoreBtn" type="submit" value="more">再记一笔<\/button>/.test(local)
-    && client.includes("event.submitter?.value === 'more'"), '记一笔右上角关闭，底部再记一笔和确认新增，回车是确认');
+    && /<button class="key key-done" type="submit" value="done">完成<\/button>[\s\S]*?<button class="key key-more" id="expenseAddMoreBtn" type="submit" value="more">再记一笔<\/button><\/div><\/form>/.test(local)
+    && client.includes("event.submitter?.value === 'more'"), '记一笔右上角关闭，键盘里有完成和再记一笔，回车是完成');
   {
     const liftSource = client.slice(client.indexOf('  function liftSheets()'), client.indexOf("  window.addEventListener('resize', liftSheets)"));
     const viewport = { height: 410, offsetTop: 106 };
@@ -141,11 +141,18 @@ try {
     liftSheets();
     check(normal && classes.get('expense-sheet-compact')
       && /#expenseModalBackdrop \.expense-form-fields\{[^}]*overflow-y:auto/.test(local)
-      && /<div class="expense-modal-head">[\s\S]*?<div class="expense-form-fields">[\s\S]*?id="expenseOwnerField"[\s\S]*?<\/fieldset><\/div><div class="expense-modal-actions">/.test(local),
+      && /<div class="expense-modal-head">[\s\S]*?<div class="expense-form-fields">[\s\S]*?id="expenseOwnerField"[\s\S]*?<\/fieldset><\/div><div class="add-amount"[\s\S]*?<\/div><\/div><div class="expense-modal-actions keypad"/.test(local),
     '记一笔以键盘上方的可见区域为准，表单独立滚动');
   }
-  check(/<div class="expense-form-fields"><label class="expense-amount"><span class="sr-only">费用<\/span><input id="expenseNewCost"[^>]*><\/label><label><span class="sr-only">项目<\/span><input id="expenseNewName"[^>]*autocomplete="off"/.test(local)
-    && client.includes("modal(addDialog, true, byId('expenseNewCost'))") && client.includes("byId('expenseNewCost').addEventListener('keydown'"), '记一笔先填金额，再填项目、分类、归属，不弹联系人自动填充');
+  {
+    // 记一笔用页面自带的数字键盘：金额支持加号累加，打开时不聚焦文字输入框
+    check(/<div class="expense-modal-actions keypad" role="group" aria-label="金额键盘">/.test(local) && /<input type="hidden" id="expenseNewCost">/.test(local)
+      && /<input id="expenseNewName"[^>]*placeholder="例如：午饭、打车、门票"[^>]*autocomplete="off"/.test(local) && local.includes('<span>全员均摊<b id="expenseShareEach"></b></span>')
+      && client.includes(`input[name="expenseNewCategory"]:checked'));`), '金额用自带键盘，项目和归属在同一张小卡片里');
+    const body = client.slice(client.indexOf('  function amountTotal(expr) {'), client.indexOf('  function renderAmount() {'));
+    const total = new Function('parseAmount', body + '; return amountTotal;')(text => /^\d+(?:\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : null);
+    check(total('45+83') === 12800 && total('30.5+') === 3050 && total('12.') === 1200 && total('') === 0 && total('9999999+1') === null, '键盘金额：加号累加、末尾小数点和加号可忽略、超出上限无效');
+  }
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {
     check(local.includes('"maps":{"region":"overseas","apps":["google","apple"],"city":""}') && /id="mapPicker"/.test(local) && /id="mapPrefChange"/.test(local), '海外行程默认提供 Google 和 Apple，页面有选择弹窗和更换入口');

@@ -164,7 +164,8 @@
     bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2Zm4 4h4"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
     receipt: '<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
-    pin: '<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Zm3 11v7"/>'
+    pin: '<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Zm3 11v7"/>',
+    more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>'
   };
   const iconForEmoji = {
     '🏨': 'hotel', '🛂': 'passport', '🚌': 'bus', '🌙': 'night', '🚗': 'car', '🅿': 'parking', '🧥': 'coat', '🌊': 'sea',
@@ -1555,14 +1556,70 @@
       const owner = readStore(ownerKey) === 'me' ? 'me' : 'shared';
       byId('expenseAddForm').elements.expenseOwner.value = owner;
     }
-    modal(addDialog, true, byId('expenseNewCost'));
+    amountExpr = '';
+    renderAmount();
+    // Focus the chosen category, not a text field, so the system keyboard stays down; the keypad enters the amount.
+    modal(addDialog, true, byId('expenseAddForm').querySelector('input[name="expenseNewCategory"]:checked'));
   });
-  // The amount comes first; its Enter key moves on to the item name instead of submitting.
-  byId('expenseNewCost').addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.isComposing) return;
+
+  // ---- 记一笔 keypad: the amount is typed on the sheet's own keys (digits, ".", "+", delete), never the system keyboard. ----
+  let amountExpr = '';
+  const categoryIcons = { 住宿: 'hotel', 交通: 'bus', 餐饮: 'food', 购物: 'shopping', 其他: 'more' };
+  document.querySelectorAll('[data-category-icon]').forEach(el => { el.innerHTML = lineIcon(categoryIcons[el.dataset.categoryIcon] || 'pin'); });
+  function amountTotal(expr) {
+    const parts = expr.split('+').filter(Boolean);
+    let total = 0;
+    for (const part of parts) {
+      const cents = parseAmount(part.endsWith('.') ? part.slice(0, -1) : part);
+      if (cents === null) return null;
+      total += cents;
+    }
+    return total <= 999999999 ? total : null;
+  }
+  function renderAmount() {
+    const cents = amountTotal(amountExpr);
+    byId('expenseCurrency').textContent = data.trip.currency;
+    byId('expenseAmountDisplay').textContent = money(cents ?? 0);
+    byId('expenseAmountExpr').textContent = amountExpr.includes('+') ? amountExpr : '';
+    byId('expenseNewCost').value = cents === null ? '' : String(cents / 100);
+    const shared = multi && me && byId('expenseAddForm').elements.expenseOwner.value === 'shared';
+    byId('expenseShareEach').textContent = shared && cents ? ' · 每人 ' + money(Math.round(cents / members.length)) : '';
+  }
+  function pressKey(key) {
+    const current = amountExpr.split('+').pop();
+    if (key === 'back') amountExpr = amountExpr.slice(0, -1);
+    else if (key === '+') {
+      if (current && !current.endsWith('.')) amountExpr += '+';
+    } else if (key === '.') {
+      if (!current.includes('.')) amountExpr += current ? '.' : '0.';
+    } else {
+      if (current.includes('.') && current.split('.')[1].length >= 2) return;
+      if (current.replace('.', '').length >= 9) return;
+      amountExpr = current === '0' ? amountExpr.slice(0, -1) + key : amountExpr + key;
+    }
+    renderAmount();
+  }
+  addDialog.querySelector('.keypad').addEventListener('click', event => {
+    const key = event.target.closest('[data-key]')?.dataset.key;
+    if (key && !busy) pressKey(key);
+  });
+  byId('expenseOwnerField').addEventListener('change', renderAmount);
+  // A physical keyboard works too; inside the item field keys type text and Enter just closes the keyboard.
+  addDialog.addEventListener('keydown', event => {
+    if (event.isComposing || busy) return;
+    if (event.target === byId('expenseNewName')) {
+      if (event.key === 'Enter') { event.preventDefault(); event.target.blur(); }
+      return;
+    }
+    const key = /^[0-9.+]$/.test(event.key) ? event.key : event.key === 'Backspace' ? 'back' : '';
+    if (!key || event.metaKey || event.ctrlKey || event.altKey) return;
     event.preventDefault();
-    byId('expenseNewName').focus({ preventScroll: true });
+    pressKey(key);
   });
+  // While the item field has the system keyboard, hide the keypad so the sheet stays short.
+  const addSheet = addDialog.querySelector('.expense-modal');
+  byId('expenseNewName').addEventListener('focus', () => addSheet.classList.add('is-typing'));
+  byId('expenseNewName').addEventListener('blur', () => addSheet.classList.remove('is-typing'));
   byId('expenseCancelBtn').addEventListener('click', () => {
     if (!busy) modal(addDialog, false);
   });
@@ -1574,9 +1631,9 @@
     const category = event.currentTarget.elements.expenseNewCategory.value;
     // The item name is optional; left empty it takes the category's name.
     const name = byId('expenseNewName').value.trim() || category;
-    const cents = parseAmount(byId('expenseNewCost').value);
-    if (cents === null) {
-      toast('请输入有效金额');
+    const cents = amountTotal(amountExpr);
+    if (!cents) {
+      toast('请先输入金额');
       return;
     }
     const dayId = activeDay().id;
@@ -1608,9 +1665,8 @@
       if (more) {
         // Keep the sheet open with the same category and owner; clear what changes between entries.
         byId('expenseNewName').value = '';
-        byId('expenseNewCost').value = '';
-        byId('expenseNewCost').focus({ preventScroll: true });
-        requestAnimationFrame(keepExpenseFieldVisible);
+        amountExpr = '';
+        renderAmount();
         toast('已记录，接着记下一笔');
       } else {
         modal(addDialog, false);
