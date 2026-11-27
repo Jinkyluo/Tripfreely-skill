@@ -157,6 +157,13 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   tile(forms,'共享口令输入态','expense-lock',[inlineLock]);
   const lockInline=forms.lastElementChild.querySelector('form');lockInline?.addEventListener('submit',e=>{e.preventDefault();showToast()});
   const lockInlineBack=forms.lastElementChild.querySelector('button[type="button"]');lockInlineBack?.addEventListener('click',()=>lockInline?.reset());
+  const mapSheet=copy('#mapPicker .expense-modal');
+  mapSheet.removeAttribute('role');mapSheet.removeAttribute('aria-modal');mapSheet.removeAttribute('aria-labelledby');
+  const mapNames={amap:'高德地图',baidu:'百度地图',apple:'Apple 地图',google:'Google 地图'};
+  const drawMaps=current=>{mapSheet.querySelector('.map-options').innerHTML=Object.entries(mapNames).map(([key,name])=>`<button type="button" data-map="${key}" class="${key===current?'is-current':''}"><span>${name}</span>${key===current?'<small>当前</small>':''}</button>`).join('')};
+  drawMaps('amap');
+  mapSheet.querySelector('.map-options').addEventListener('click',e=>{const b=e.target.closest('[data-map]');if(b)drawMaps(b.dataset.map)});
+  tile(forms,'选择导航地图（国内行程四个选项）','map-picker',[mapSheet]);
   sections.append(el('footer','gallery-footer','旅行攻略 Skill · 组件样式与实际网页共用同一个主题文件；不需要独立维护一套 UI。'));
   document.body.className='gallery-page';document.body.replaceChildren(sections,addModal,lockModal,toast);
   document.title=themeName+' · 旅行攻略组件库';
