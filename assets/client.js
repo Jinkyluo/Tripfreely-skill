@@ -641,9 +641,16 @@
     return [...shared, ...personal];
   }
 
+  // Bills and exports name the payer; the row chip says 我 for my own shared rows so 全员/个人 reads as the
+  // split, not as two different people.
   function ownerLabel(row) {
     if (!multi) return '';
-    return row.personal ? '个人' : '全员 · ' + (members.includes(row.by) ? row.by : '未指定');
+    return row.personal ? '个人' : members.includes(row.by) ? `全员 · ${row.by} 付` : '全员 · 未指定';
+  }
+  function ownerChip(row) {
+    if (row.personal) return '个人';
+    if (!members.includes(row.by)) return '全员 · 未指定';
+    return row.by === me ? '全员 · 我付' : `全员 · ${row.by} 付`;
   }
 
   function groupedRows() {
@@ -985,7 +992,7 @@
       rowsEl.innerHTML = rows.map(row => `<div class="expense-row${row.id === swipedId ? ' is-open' : ''}" data-id="${html(row.id)}"${row.personal ? ' data-personal="1"' : ''}>
         <div class="expense-row-main" role="button" tabindex="0" aria-label="编辑 ${html(row.name)}"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
         ${row.name === row.category ? '' : `<span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span>`}${multi
-          ? `<span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(row.personal ? '个人' : (members.includes(row.by) ? row.by : '未指定'))}</span>` : ''}</div>
+          ? `<span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(ownerChip(row))}</span>` : ''}</div>
         <div class="expense-cost">${isForeign(row) ? `${html(moneyIn(row.currency, row.original))}<small>≈ ${html(money(row.cents))}</small>` : html(money(row.cents))}</div></div>
         <button class="expense-row-delete" type="button" aria-label="删除 ${html(row.name)}"${row.id === swipedId ? '' : ' tabindex="-1"'}>${lineIcon('trash')}</button></div>`).join('');
     }
@@ -1943,7 +1950,7 @@
           { name: '按摩', category: '其他', cents: 8000, personal: true },
         ].map(row => ({ ...row, day }));
         const list = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
-          <span class="expense-category">${html(row.category)}</span><span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(row.personal ? '个人' : row.by)}</span></div>
+          <span class="expense-category">${html(row.category)}</span><span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(ownerChip(row))}</span></div>
           <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
         return { list, settle: settlementHtml(rows) };
       }
