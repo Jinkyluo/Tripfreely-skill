@@ -78,7 +78,8 @@ try {
   check(/\*\{box-sizing:border-box;-webkit-tap-highlight-color:transparent\}/.test(local) && /\.shell,\.expense-view,\.packing-view\{min-height:calc\(100svh - var\(--day-nav-h, 0px\) - var\(--safe-top\)\)\}/.test(local)
     && /:root \.shell,:root \.expense-view,:root \.packing-view\{/.test(local) && client.includes('function switchKeepingNav(') && !client.includes('revealBelowNav'), '点按不闪底色，三页切换落在同一位置');
   check(local.includes("essentials: '必备事项', suggested: '建议事项'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「建议事项」，不显示已完成计数');
-  check(!local.includes('expense-actions') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?id="expenseEditSaveBtn"[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local), '记账的编辑和「记一笔」都在日账单卡片里');
+  check(!local.includes('expense-actions') && !local.includes('expenseEditSaveBtn') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local)
+    && !client.includes('function saveDraft(') && !client.includes('function moveRow(') && client.includes('function openEditor(') && client.includes('function deleteRow('), '日账单没有编辑模式：点一笔编辑，左滑删除');
   check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-grid" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span class="cat-tile"><span class="cat-icon" data-category-icon="[^"]+" aria-hidden="true"><\/span>[^<]+<\/span><\/label>){5}<\/div>/.test(local)
     && local.includes('value="其他" checked') && !/<select id="expenseNewCategory"/.test(local) && client.includes('elements.expenseNewCategory.value') && client.includes("其他: 'more'"), '记一笔的分类是五个带图标的单选，默认其他');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
@@ -125,7 +126,8 @@ try {
   }
   check(/<div class="expense-modal-backdrop sheet is-hidden" id="expenseModalBackdrop">/.test(local) && /<div class="expense-modal-backdrop sheet is-hidden" id="mapPicker">/.test(local)
     && /\.expense-modal-backdrop\.sheet\{place-items:end stretch/.test(local) && client.includes('function liftSheets('), '记一笔和选地图在手机上从底部弹出，键盘弹出时上移');
-  check(/<button class="expense-modal-close" id="expenseCancelBtn" type="button" aria-label="关闭">×<\/button><h3 id="expenseModalTitle">记一笔<\/h3>/.test(local)
+  check(/<button class="expense-modal-back" id="expenseBackBtn"[\s\S]*?<h3 id="expenseModalTitle">记一笔<\/h3><p id="expenseModalDate"><\/p><button class="expense-modal-delete" id="expenseDeleteBtn"[\s\S]*?<button class="expense-modal-close" id="expenseCancelBtn" type="button" aria-label="关闭">×<\/button><\/div>/.test(local)
+    && /\.add-sheet\.is-editing \.expense-modal-head h3,\.add-sheet\.is-editing \.expense-modal-close,\.add-sheet\.is-editing \.key-more\{display:none\}/.test(local)
     && /<button class="key key-done" type="submit" value="done">完成<\/button>[\s\S]*?<button class="key key-more" id="expenseAddMoreBtn" type="submit" value="more">再记一笔<\/button><\/div><\/form>/.test(local)
     && client.includes("event.submitter?.value === 'more'"), '记一笔右上角关闭，键盘里有完成和再记一笔，回车是完成');
   {

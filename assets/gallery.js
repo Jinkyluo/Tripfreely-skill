@@ -99,9 +99,18 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   sampleExpenses(dayIndex);
   const total=copy('.trip-total-card');
   const dayCard=copy('.expense-day-card',true);dayCard.querySelectorAll('button').forEach(b=>b.disabled=false);
-  tile(expenses,'记一笔、编辑与日账单','expense-day-card',[dayCard]);
+  tile(expenses,'记一笔与日账单（点一笔可编辑）','expense-day-card',[dayCard]);
   sampleExpenses(dayIndex,true);
-  tile(expenses,'费用编辑、分类、拖拽与删除','expense-row.editing',[copy('.expense-day-card')],'wide');
+  const swipedCard=copy('.expense-day-card');
+  tile(expenses,'左滑一笔露出删除','expense-row.is-open',[swipedCard]);
+  const editSheet=copy('#expenseModalBackdrop .expense-modal');
+  editSheet.removeAttribute('role');editSheet.removeAttribute('aria-modal');editSheet.removeAttribute('aria-labelledby');
+  editSheet.classList.add('is-editing');
+  editSheet.querySelector('.add-currency').textContent='CNY';editSheet.querySelector('.add-amount strong').textContent='¥128';
+  editSheet.querySelector('input[value="餐饮"]').checked=true;editSheet.querySelector('.add-row input').value='海边午餐';
+  const del=editSheet.querySelector('.expense-modal-delete');
+  del.addEventListener('click',()=>{if(del.classList.toggle('is-confirming'))del.querySelector('span').textContent='确认删除';else del.querySelector('span').textContent=''});
+  tile(expenses,'编辑一笔：返回与删除','add-sheet.is-editing',[editSheet]);
   tile(expenses,'全程总额','trip-total-card',[total]);
   sampleExpenses(dayIndex);
   sampleBill(false);const receipt=copy('.bill-print',true);
@@ -151,7 +160,6 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
     const button=el('button','expense-btn'+(name==='记一笔'?' primary':''),name);button.type='button';button.addEventListener('click',fn);demoButtons.append(button);
   }
   dayCard.querySelector('#expenseAddBtn').addEventListener('click',()=>openDialog(addModal));
-  dayCard.querySelector('#expenseEditSaveBtn').addEventListener('click',()=>{const editing=sections.querySelector('.expense-row.editing');editing?.scrollIntoView({behavior:'smooth',block:'center'});editing?.querySelector('input')?.focus()});
   tile(forms,'实际弹窗及通知','expense-modal / toast',[demoButtons]);
   tile(forms,'费用表单输入态','expense-form',[inlineForm]);
   const inlineLock=copy('#expenseLock .expense-modal');

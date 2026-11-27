@@ -81,7 +81,6 @@
   const lockDialog = byId('expenseLock');
   const passphrase = byId('expensePassphrase');
   const status = byId('ledgerStatus');
-  const saveButton = byId('expenseEditSaveBtn');
   const addButton = byId('expenseAddBtn');
   const localKey = 'travel-guide-ledger-v1:' + data.trip.id;
   const moneyFormat = new Intl.NumberFormat('zh-CN', {
@@ -106,7 +105,9 @@
   let ledger = {};
   let mode = 'trip';
   let billMode = 'day';
-  let draft = null;
+  // The row being edited in the 记一笔 sheet (null when adding), and the row swiped open to show its delete button.
+  let editing = null;
+  let swipedId = '';
   let pendingAdd = null;
   let busy = false;
   let opening = false;
@@ -165,7 +166,8 @@
     check: '<path d="m5 12 5 5 9-10"/>',
     receipt: '<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     pin: '<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3-1-6Zm3 11v7"/>',
-    more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>'
+    more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
+    trash: '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
   const iconForEmoji = {
     '🏨': 'hotel', '🛂': 'passport', '🚌': 'bus', '🌙': 'night', '🚗': 'car', '🅿': 'parking', '🧥': 'coat', '🌊': 'sea',
@@ -411,12 +413,20 @@
     return rows.reduce((total, row) => total + row.cents, 0);
   }
 
-  function toast(message) {
+  function toast(message, action) {
     const el = byId('expenseToast');
     el.textContent = message;
+    el.classList.toggle('has-action', Boolean(action));
+    if (action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = action.label;
+      button.addEventListener('click', () => { el.classList.remove('show'); action.run(); }, { once: true });
+      el.append(button);
+    }
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 3100);
+    toastTimer = setTimeout(() => el.classList.remove('show'), action ? 5000 : 3100);
   }
 
   function activeDay() {
@@ -607,7 +617,6 @@
 
   // Rows shown for a day: the shared ledger plus, on multi-person trips, my personal rows from this device.
   function visibleRows(day) {
-    if (day.id === activeDay().id && draft) return draft.rows;
     const shared = ledger[day.id]?.rows || [];
     if (!multi || !me) return shared;
     const personal = (personalLedger()[day.id] || []).map(row => ({ ...row, personal: true }));
@@ -943,30 +952,19 @@
     byId('expenseDateTitle').textContent = day.date;
     byId('expenseCity').textContent = day.city;
     if (openedCategory && rowsEl.contains(openedCategory.trigger)) closeCategoryMenu();
-    saveButton.textContent = draft ? '保存' : '编辑';
-    saveButton.classList.toggle('primary', Boolean(draft));
-    addButton.disabled = busy || Boolean(draft);
-    saveButton.disabled = busy || (!draft && rows.length === 0);
+    addButton.disabled = busy;
 
     if (!rows.length) {
       rowsEl.innerHTML = '<div class="expense-empty">当天还没有费用记录</div>';
-    } else if (draft) {
-      rowsEl.innerHTML = rows.map(row => {
-        const options = categories.map(category => `<option value="${html(category)}"${category === row.category ? ' selected' : ''}>${html(category)}</option>`).join('');
-        return `<div class="expense-row editing" draggable="true" data-id="${html(row.id)}">
-          <button class="expense-drag" type="button" aria-label="拖拽排序，或用上下方向键移动">≡</button>
-          <input class="expense-input expense-name-input" aria-label="项目${multi ? '（' + html(ownerLabel(row)) + '）' : ''}" maxlength="60" value="${html(row.name)}" placeholder="${multi && row.personal ? '个人项目' : '项目'}">
-          <select class="expense-input expense-category-input" aria-label="分类">${options}</select>
-          <input class="expense-input expense-cost-input" aria-label="费用" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" value="${row.amount}">
-          <button class="expense-delete" type="button" aria-label="删除">×</button></div>`;
-      }).join('');
     } else {
-      rowsEl.innerHTML = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
+      // Tap a row to edit it in the 记一笔 sheet; swipe it left to reveal delete.
+      rowsEl.innerHTML = rows.map(row => `<div class="expense-row${row.id === swipedId ? ' is-open' : ''}" data-id="${html(row.id)}"${row.personal ? ' data-personal="1"' : ''}>
+        <div class="expense-row-main" role="button" tabindex="0" aria-label="编辑 ${html(row.name)}"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
         ${row.name === row.category ? '' : `<span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span>`}${multi
           ? `<span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(row.personal ? '个人' : (members.includes(row.by) ? row.by : '未指定'))}</span>` : ''}</div>
-        <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
+        <div class="expense-cost">${html(money(row.cents))}</div></div>
+        <button class="expense-row-delete" type="button" aria-label="删除 ${html(row.name)}"${row.id === swipedId ? '' : ' tabindex="-1"'}>${lineIcon('trash')}</button></div>`).join('');
     }
-    if (data.mode !== 'gallery') enhanceCategoryPickers(rowsEl);
     renderTotals();
     if (!bill.classList.contains('is-hidden')) renderBill();
   }
@@ -978,20 +976,9 @@
     return Number.isSafeInteger(cents) && cents <= 999999999 ? cents : null;
   }
 
+  // Kept as the guard every tab and day switch calls; there is no unsaved table edit any more.
   function abandonDraft() {
-    if (busy) return false;
-    if (draft?.dirty && !window.confirm('放弃这次未保存的费用编辑？')) return false;
-    draft = null;
-    return true;
-  }
-
-  function moveRow(id, to) {
-    const from = draft?.rows.findIndex(row => row.id === id) ?? -1;
-    if (from < 0 || to < 0 || to >= draft.rows.length || from === to) return;
-    const [row] = draft.rows.splice(from, 1);
-    draft.rows.splice(to, 0, row);
-    draft.dirty = true;
-    renderExpenses();
+    return !busy;
   }
 
   function keepExpenseFieldVisible() {
@@ -1093,12 +1080,12 @@
   }
 
   async function refresh() {
-    if (busy || draft || refreshing || mode !== 'expenses') return;
+    if (busy || refreshing || mode !== 'expenses') return;
     refreshing = true;
     const epoch = ledgerEpoch;
     try {
       const next = data.mode === 'local' ? localLedger() : (await api('/api/expenses')).ledger;
-      if (epoch !== ledgerEpoch || busy || draft || mode !== 'expenses') return;
+      if (epoch !== ledgerEpoch || busy || mode !== 'expenses') return;
       ledger = next;
       showStatus('');
       renderExpenses();
@@ -1382,49 +1369,6 @@
     return payload;
   }
 
-  async function saveDraft() {
-    const dayId = activeDay().id;
-    const rows = draft.rows.filter(row => !row.personal).map(rowPayload);
-    const personal = draft.rows.filter(row => row.personal).map(rowPayload);
-    if (draft.rows.some(row => !row.name.trim() || parseAmount(row.amount) === null)) {
-      toast('请检查项目名称和费用金额');
-      return;
-    }
-    if (!draft.dirty) {
-      draft = null;
-      renderExpenses();
-      return;
-    }
-    busy = true;
-    ledgerEpoch++;
-    renderExpenses();
-    try {
-      if (multi && me) writePersonal({ ...personalLedger(), [dayId]: personal });
-      if (data.mode === 'local') {
-        const saved = localLedger();
-        if ((saved[dayId]?.revision || 0) !== draft.revision) {
-          throw Object.assign(new Error('账单已有其他修改，重新打开账单后再编辑。'), { status: 409 });
-        }
-        writeLocal({ ...saved, [dayId]: { revision: draft.revision + 1, rows } });
-      } else if (JSON.stringify(rows) !== JSON.stringify((ledger[dayId]?.rows || []).map(rowPayload))) {
-        const result = await api('/api/expenses', 'PUT', { dayId, revision: draft.revision, rows });
-        ledger = { ...ledger, [dayId]: result.day };
-      }
-      draft = null;
-      toast('已保存');
-    } catch (error) {
-      if (error.status === 409 && window.confirm(error.message + '\n\n放弃本次草稿并加载最新账单？')) {
-        draft = null;
-      } else {
-        toast(data.mode === 'local' && error.status !== 409 ? '这台设备无法保存费用。' : error.message);
-      }
-    } finally {
-      busy = false;
-      renderExpenses();
-      if (!draft) void refresh();
-    }
-  }
-
   days.forEach((day, index) => {
     const button = document.createElement('button');
     button.className = 'dbtn';
@@ -1546,8 +1490,11 @@
   });
 
   addButton.addEventListener('click', () => {
-    if (busy || draft) return;
+    if (busy) return;
     byId('expenseAddForm').reset();
+    editing = null;
+    addSheet.classList.remove('is-editing');
+    byId('expenseAddForm').querySelectorAll('input[name="expenseOwner"]').forEach(input => { input.disabled = false; });
     pendingAdd = null;
     byId('expenseModalDate').textContent = activeDay().date + ' · ' + activeDay().city;
     const ownerField = byId('expenseOwnerField');
@@ -1626,6 +1573,10 @@
   byId('expenseAddForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
+    if (editing) {
+      await saveEdit(event.currentTarget);
+      return;
+    }
     const buttons = [...event.currentTarget.querySelectorAll('[type="submit"]')];
     const more = event.submitter?.value === 'more';
     const category = event.currentTarget.elements.expenseNewCategory.value;
@@ -1682,60 +1633,205 @@
     }
   });
 
-  saveButton.addEventListener('click', () => {
-    if (busy) return;
-    if (draft) {
-      void saveDraft();
+  // ---- Rows: tap to edit in the 记一笔 sheet, swipe left to reveal delete; deleting offers 撤销 for a few seconds. ----
+  // Shared rows are written to the shared ledger (revision-checked), personal rows to this device.
+  async function writeSharedDay(dayId, change) {
+    if (data.mode === 'local') {
+      const saved = localLedger();
+      const day = saved[dayId] || { revision: 0, rows: [] };
+      writeLocal({ ...saved, [dayId]: { revision: day.revision + 1, rows: change(day.rows).map(rowPayload) } });
       return;
     }
-    const { revision } = currentLedger();
-    draft = { revision, rows: visibleRows(activeDay()).map(row => ({ ...row, amount: String(row.cents / 100) })), dirty: false };
-    renderExpenses();
-  });
-  rowsEl.addEventListener('input', event => {
-    if (!draft || busy) return;
-    const row = draft.rows.find(item => item.id === event.target.closest('[data-id]')?.dataset.id);
-    if (!row) return;
-    if (event.target.matches('.expense-name-input')) row.name = event.target.value;
-    if (event.target.matches('.expense-category-input')) row.category = event.target.value;
-    if (event.target.matches('.expense-cost-input')) {
-      row.amount = event.target.value;
-      row.cents = parseAmount(row.amount) ?? 0;
-      renderTotals();
+    const day = ledger[dayId] || { revision: 0, rows: [] };
+    try {
+      const result = await api('/api/expenses', 'PUT', { dayId, revision: day.revision, rows: change(day.rows).map(rowPayload) });
+      ledger = { ...ledger, [dayId]: result.day };
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      ledger = (await api('/api/expenses')).ledger;
+      throw new Error('账单刚被同行人改过，已刷新，请再试一次。');
     }
-    draft.dirty = true;
-  });
-  rowsEl.addEventListener('click', event => {
-    if (busy || !draft || !event.target.closest('.expense-delete')) return;
-    const id = event.target.closest('[data-id]').dataset.id;
-    if (!window.confirm('删除这个费用项目？')) return;
-    draft.rows = draft.rows.filter(row => row.id !== id);
-    draft.dirty = true;
-    renderExpenses();
-  });
-  rowsEl.addEventListener('dragstart', event => {
-    const row = event.target.closest('.expense-row.editing');
+  }
+  function writePersonalDay(dayId, change) {
+    const saved = personalLedger();
+    writePersonal({ ...saved, [dayId]: change(saved[dayId] || []).map(({ by, personal, ...row }) => row) });
+  }
+  async function runLedgerChange(work) {
+    busy = true;
+    ledgerEpoch++;
+    try {
+      return await work();
+    } catch (error) {
+      toast(data.mode === 'local' && !error.message ? '这台设备无法保存费用。' : error.message);
+      return false;
+    } finally {
+      busy = false;
+      renderExpenses();
+    }
+  }
+
+  async function deleteRow(id) {
+    const dayId = activeDay().id;
+    const row = visibleRows(activeDay()).find(item => item.id === id);
     if (!row || busy) return;
-    event.dataTransfer.setData('text/plain', row.dataset.id);
-    event.dataTransfer.effectAllowed = 'move';
+    const list = row.personal ? personalLedger()[dayId] || [] : (data.mode === 'local' ? localLedger() : ledger)[dayId]?.rows || [];
+    const index = list.findIndex(item => item.id === id);
+    swipedId = '';
+    const done = await runLedgerChange(async () => {
+      if (row.personal) writePersonalDay(dayId, rows => rows.filter(item => item.id !== id));
+      else await writeSharedDay(dayId, rows => rows.filter(item => item.id !== id));
+      return true;
+    });
+    if (done) toast(`已删除「${row.name}」`, { label: '撤销', run: () => restoreRow(dayId, row, index) });
+  }
+  async function restoreRow(dayId, row, index) {
+    const put = rows => {
+      if (rows.some(item => item.id === row.id)) return rows;
+      const next = [...rows];
+      next.splice(Math.max(0, Math.min(index, next.length)), 0, row);
+      return next;
+    };
+    const done = await runLedgerChange(async () => {
+      if (row.personal) writePersonalDay(dayId, put);
+      else await writeSharedDay(dayId, put);
+      return true;
+    });
+    if (done) toast('已恢复');
+  }
+
+  function openEditor(id) {
+    const row = visibleRows(activeDay()).find(item => item.id === id);
+    if (!row || busy) return;
+    const form = byId('expenseAddForm');
+    form.reset();
+    pendingAdd = null;
+    editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '' };
+    form.querySelector(`input[name="expenseNewCategory"][value="${row.category}"]`).checked = true;
+    byId('expenseNewName').value = row.name === row.category ? '' : row.name;
+    const ownerField = byId('expenseOwnerField');
+    ownerField.hidden = !(multi && me);
+    // Someone else's shared row can be corrected but not moved into my personal rows.
+    const othersShared = !row.personal && row.by && row.by !== me;
+    form.querySelectorAll('input[name="expenseOwner"]').forEach(input => { input.disabled = Boolean(othersShared); });
+    if (multi && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
+    amountExpr = String(row.cents / 100);
+    addSheet.classList.add('is-editing');
+    resetDeleteConfirm();
+    renderAmount();
+    modal(addDialog, true, form.querySelector('input[name="expenseNewCategory"]:checked'));
+  }
+  function resetDeleteConfirm() {
+    const button = byId('expenseDeleteBtn');
+    button.classList.remove('is-confirming');
+    button.setAttribute('aria-label', '删除这一笔');
+    byId('expenseDeleteText').textContent = '';
+  }
+  byId('expenseBackBtn').addEventListener('click', () => { if (!busy) modal(addDialog, false); });
+  byId('expenseDeleteBtn').addEventListener('click', () => {
+    if (busy || !editing) return;
+    const button = byId('expenseDeleteBtn');
+    if (!button.classList.contains('is-confirming')) {
+      button.classList.add('is-confirming');
+      button.setAttribute('aria-label', '确认删除');
+      byId('expenseDeleteText').textContent = '确认删除';
+      return;
+    }
+    const id = editing.id;
+    modal(addDialog, false);
+    void deleteRow(id);
   });
-  rowsEl.addEventListener('dragover', event => {
-    if (draft && !busy) event.preventDefault();
+
+  async function saveEdit(form) {
+    const category = form.elements.expenseNewCategory.value;
+    const name = byId('expenseNewName').value.trim() || category;
+    const cents = amountTotal(amountExpr);
+    if (!cents) {
+      toast('请先输入金额');
+      return;
+    }
+    const dayId = activeDay().id;
+    const { id, personal: wasPersonal, by } = editing;
+    const toPersonal = Boolean(multi && me && form.elements.expenseOwner.value === 'me');
+    const row = { id, name, category, cents, ...(by ? { by } : multi && me ? { by: me } : {}) };
+    const replace = rows => rows.map(item => item.id === id ? { ...row } : item);
+    const done = await runLedgerChange(async () => {
+      if (wasPersonal && toPersonal) writePersonalDay(dayId, replace);
+      else if (!wasPersonal && !toPersonal) await writeSharedDay(dayId, replace);
+      else if (!wasPersonal && toPersonal) {
+        await writeSharedDay(dayId, rows => rows.filter(item => item.id !== id));
+        writePersonalDay(dayId, rows => [...rows, row]);
+      } else {
+        const result = await api('/api/expenses', 'POST', { dayId, row: rowPayload({ ...row, by: me }) });
+        ledger = { ...ledger, [dayId]: result.day };
+        writePersonalDay(dayId, rows => rows.filter(item => item.id !== id));
+      }
+      return true;
+    });
+    if (done) {
+      modal(addDialog, false);
+      toast('已保存');
+    }
+  }
+
+  const SWIPE = 72;
+  let swipe = null;
+  let swallowClick = false;
+  function setSwiped(id) {
+    swipedId = id;
+    rowsEl.querySelectorAll('.expense-row').forEach(row => {
+      const open = row.dataset.id === id;
+      row.classList.toggle('is-open', open);
+      row.querySelector('.expense-row-delete').tabIndex = open ? 0 : -1;
+    });
+  }
+  rowsEl.addEventListener('pointerdown', event => {
+    const main = event.target.closest('.expense-row-main');
+    if (!main || busy || event.button > 0) return;
+    const row = main.parentElement;
+    swipe = { row, main, x: event.clientX, y: event.clientY, dx: 0, moved: false, base: row.classList.contains('is-open') ? -SWIPE : 0 };
   });
-  rowsEl.addEventListener('drop', event => {
-    if (!draft || busy) return;
-    const target = event.target.closest('[data-id]');
-    if (!target) return;
-    event.preventDefault();
-    moveRow(event.dataTransfer.getData('text/plain'), draft.rows.findIndex(row => row.id === target.dataset.id));
+  rowsEl.addEventListener('pointermove', event => {
+    if (!swipe) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    if (!swipe.moved) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+      swipe.moved = true;
+      swipe.main.setPointerCapture?.(event.pointerId);
+      swipe.main.style.transition = 'none';
+    }
+    swipe.dx = Math.max(-SWIPE, Math.min(0, swipe.base + dx));
+    swipe.main.style.transform = `translateX(${swipe.dx}px)`;
+  });
+  const endSwipe = () => {
+    if (!swipe) return;
+    const { main, row, moved, dx } = swipe;
+    swipe = null;
+    if (!moved) return;
+    main.style.transition = '';
+    main.style.transform = '';
+    swallowClick = true;
+    setSwiped(dx < -SWIPE / 2 ? row.dataset.id : '');
+  };
+  rowsEl.addEventListener('pointerup', endSwipe);
+  rowsEl.addEventListener('pointercancel', endSwipe);
+  rowsEl.addEventListener('click', event => {
+    if (swallowClick) { swallowClick = false; return; }
+    const row = event.target.closest('.expense-row');
+    if (!row || busy) return;
+    if (event.target.closest('.expense-row-delete')) { void deleteRow(row.dataset.id); return; }
+    if (swipedId) { setSwiped(''); return; }
+    openEditor(row.dataset.id);
   });
   rowsEl.addEventListener('keydown', event => {
-    if (!draft || busy || !event.target.closest('.expense-drag') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
-    const id = event.target.closest('[data-id]').dataset.id;
-    const position = draft.rows.findIndex(row => row.id === id);
-    event.preventDefault();
-    moveRow(id, position + (event.key === 'ArrowDown' ? 1 : -1));
-    rowsEl.querySelector(`[data-id="${id}"] .expense-drag`)?.focus();
+    const main = event.target.closest('.expense-row-main');
+    if (!main || busy) return;
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openEditor(main.parentElement.dataset.id); }
+    if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); void deleteRow(main.parentElement.dataset.id); }
+  });
+  document.addEventListener('pointerdown', event => {
+    if (swipedId && !event.target.closest('.expense-row.is-open')) setSwiped('');
   });
   byId('expenseBillOpenBtn').addEventListener('click', () => {
     if (abandonDraft()) {
@@ -1772,13 +1868,13 @@
       days, updateModeTabs, billPng, renderFlight,
       samplePacking(view) { mountPacking(view); },
       selectDay(index) { activeIndex = index; renderItinerary(); },
-      sampleExpenses(index, editing = false) {
+      sampleExpenses(index, swiped = false) {
         activeIndex = index;
         ledger = { [days[index].id]: { revision: 0, rows: [
           { id: 'demo-1', name: '海边午餐', category: '餐饮', cents: 12800 },
           { id: 'demo-2', name: '停车费', category: '交通', cents: 2400 }
         ] } };
-        draft = editing ? { revision: 0, dirty: false, rows: ledger[days[index].id].rows.map(row => ({ ...row, amount: String(row.cents / 100) })) } : null;
+        swipedId = swiped ? 'demo-1' : '';
         renderExpenses();
       },
       sampleBill(category = false) { billMode = category ? 'category' : 'day'; renderBill(); },

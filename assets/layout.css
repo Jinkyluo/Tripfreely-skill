@@ -312,6 +312,30 @@ fieldset.add-row[hidden]{display:none!important}
 .keypad .key:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 .keypad .key:disabled{opacity:.5}
 .add-sheet.is-typing .keypad{display:none}
+/* Editing an existing row reuses the sheet: back (no save) on the left, a red delete on the right that asks
+   once more before deleting, and no 再记一笔. */
+.expense-modal-back,.expense-modal-delete{display:none}
+.add-sheet.is-editing .expense-modal-head h3,.add-sheet.is-editing .expense-modal-close,.add-sheet.is-editing .key-more{display:none}
+.add-sheet.is-editing .expense-modal-head{justify-content:space-between;padding-right:0}
+.add-sheet.is-editing .expense-modal-back{display:grid;place-items:center;width:36px;height:36px;margin-left:-6px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer}
+.add-sheet.is-editing .expense-modal-back .line-icon{width:22px;height:22px}
+.add-sheet.is-editing .expense-modal-delete{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:0 9px;border:0;border-radius:999px;background:#FBE9E5;color:var(--error-ink,#A64032);font:inherit;font-size:14px;cursor:pointer}
+.expense-modal-delete .line-icon{width:18px;height:18px}
+.expense-modal-delete.is-confirming{background:var(--error-ink,#A64032);color:#fff;padding:0 14px}
+.expense-modal-back:focus-visible,.expense-modal-delete:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
+.owner-choice input:disabled+span{opacity:.45}
+.add-sheet.is-editing .keypad [data-key="0"]{grid-column:span 2}
+/* Rows: tap to edit; swipe left to uncover a red delete button behind the row. */
+.expense-row{position:relative;display:block;padding:0;overflow:hidden}
+.expense-row-main{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:17px 0;background:var(--paper);cursor:pointer;touch-action:pan-y;transition:transform 220ms cubic-bezier(.2,.8,.2,1)}
+.expense-row.is-open .expense-row-main{transform:translateX(-72px)}
+.expense-row-main:focus-visible{outline:2px solid var(--field-focus);outline-offset:-2px}
+.expense-row-delete{position:absolute;top:0;right:0;bottom:0;width:72px;display:grid;place-items:center;border:0;background:var(--error-ink,#A64032);color:#fff;cursor:pointer}
+.expense-row-delete .line-icon{width:22px;height:22px}
+@media(prefers-reduced-motion:reduce){.expense-row-main{transition:none}}
+.expense-toast.has-action{display:flex;align-items:center;gap:12px}
+.expense-toast.show.has-action{pointer-events:auto}
+.expense-toast button{min-height:28px;padding:0 4px;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 /* Plain amount field: no number spinners. */
 #expenseNewCost{-moz-appearance:textfield;appearance:textfield}
 #expenseNewCost::-webkit-inner-spin-button,#expenseNewCost::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
