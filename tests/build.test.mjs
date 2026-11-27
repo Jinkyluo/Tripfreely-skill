@@ -81,6 +81,17 @@ try {
     && (!crc32 || Object.values(entries).every(e => crc32(e.body) === e.crc)), 'Excel 导出是完整的 xlsx 包');
   const sheet = entries['xl/worksheets/sheet1.xml'].text;
   check(sheet.includes('<t>午饭 &lt;&amp;&quot;</t>') && sheet.includes('<v>128.5</v>') && /<row r="4">.*?<t>合计<\/t>.*?<v>1484.5<\/v>/.test(sheet), 'Excel 每笔一行、转义并带合计');
+  // 交通卡：四种方式的填充图标，到场提醒写成「建议 … 到机场/车站/码头」，未知方式构建时报错
+  const modes = block('transportModes');
+  check(['flight', 'train', 'ship', 'bus'].every(m => new RegExp('^\\s*' + m + ': \\{ place: ', 'm').test(modes))
+    && client.includes('建议 ${html(arrivalTime)} 到${transportModes[transport].place}') && !client.includes('提前到场'), '交通卡四种方式和到场建议文案');
+  check(local.includes('<div class="flight-track">') && /--flight-priority-bg:\s*var\(--tint-green\)/.test(local), '虚线弧在时间行，到场提醒浅绿');
+  const train = { ...noPhotos, days: noPhotos.days.map((d, i) => i ? d : { ...d, flight: { ...example.days.find(x => x.flight).flight, mode: 'train' } }) };
+  check((await buildTrip('train', train)).includes('"mode":"train"'), '高铁行程可以构建');
+  let badMode = '';
+  try { await buildTrip('bad-mode', { ...train, days: train.days.map((d, i) => i ? d : { ...d, flight: { ...d.flight, mode: 'rocket' } }) }); }
+  catch (error) { badMode = String(error.stderr || error.message); }
+  check(/mode 只能是/.test(badMode), '未知交通方式构建时报错');
   // 封面署名显示在封面角落
   await writeFile(join(out, 'credit.json'), JSON.stringify({ ...noPhotos, coverCredit: '照片：测试 · CC BY 2.0' }));
   execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, 'credit.json'), '--local', join(out, 'credit.html'), '--cover', join(root, 'assets/photos/malibu.jpg')], { stdio: 'pipe' });

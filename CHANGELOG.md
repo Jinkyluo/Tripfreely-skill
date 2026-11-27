@@ -4,6 +4,15 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 交通卡：弧线贴时间、填充图标、高铁轮船大巴、浅绿到场建议
+
+- 虚线弧从整列中间的大弧改成压在时间这一行的扁弧：两端接近时间数字底部，弧顶放交通图标，时长写在弧下方；跨日时整组下移一行，和时间对齐（`assets/client.js` 的 `.flight-track`，`assets/layout.css`）。
+- 交通图标改用填充剪影，新增 `transportModes`：飞机 `flight`、高铁 `train`、轮船 `ship`、大巴 `bus`。`trip.json` 的 `flight.mode` 选方式，默认飞机；`scripts/build.mjs` 遇到未知方式会报错。线性图标 `travelIcons` 不变，当日提示照旧使用。
+- 到场提醒从「提前到场 20:00」改为「建议 20:00 到机场」，按方式换成车站或码头；颜色从橘黄改为浅绿（`--tint-green` 底、`#205525` 字），不再像警示。
+- 组件库新增「高铁、轮船与大巴」示例，用 `renderFlight` 画三张演示卡。`SKILL.md`、`references/trip-format.md`、`references/note-theme.md` 已同步。
+- 测试：`tests/build.test.mjs` 新增 4 项，共 26 项，覆盖四种方式与文案、弧线结构和浅绿配色、高铁行程能构建、未知方式报错；另两组各 10 项通过。在 375px 和 320px 宽度下看过组件库的航班、跨日航班和三种新方式。
+- 未验证：Cursor、Codex 等其它 agent 能否按新文档正确填写 `mode`。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 组件库同步本轮账单和物品清单改动
 
 - `assets/gallery.js`：

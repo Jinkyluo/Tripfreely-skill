@@ -1,6 +1,6 @@
 /* The catalog collects actual rendered guide components from the demo trip.
    Gallery-only interactions are in-memory; no ledger storage or network writes. */
-window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs, billPng}) {
+window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs, billPng, renderFlight}) {
   const q = (s) => document.querySelector(s);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -70,6 +70,14 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   const itinerary=section('03 / 行程组件','航班、住宿、时间轴、景点照片及当日提示，使用真实示例数据。');
   if(found(d=>d.flight)){select(d=>d.flight&&d.flight.airportTime);tile(itinerary,'航班卡片','flight-card',[copy('#flightCard')]);}
   if(found(d=>d.flight?.arrive?.date&&d.flight.arrive.date!==d.flight.depart?.date)){select(d=>d.flight?.arrive?.date&&d.flight.arrive.date!==d.flight.depart?.date);tile(itinerary,'跨日航班状态','flight-date',[copy('#flightCard')]);}
+  if(renderFlight){
+    const samples=[
+      {mode:'train',airline:'高铁',no:'G7501',airportTime:'08:30',duration:'约 1h',depart:{code:'上海虹桥',airport:'上海虹桥站',time:'09:00'},arrive:{code:'杭州东',airport:'杭州东站',time:'09:59'}},
+      {mode:'ship',airline:'渡轮',no:'演示',airportTime:'09:30',duration:'约 1h',depart:{code:'中港城',airport:'香港中国客运码头',time:'10:00'},arrive:{code:'外港',airport:'澳门外港码头',time:'11:00'}},
+      {mode:'bus',airline:'大巴',no:'演示',airportTime:'07:40',duration:'约 2h',depart:{code:'曼谷东站',airport:'Ekkamai 东部巴士站',time:'08:00'},arrive:{code:'芭提雅',airport:'芭提雅北路车站',time:'10:00'}}];
+    const cards=samples.map(flight=>{flight.depart.date='';flight.arrive.date='';renderFlight({date:'演示',flight});return copy('#flightCard')});
+    tile(itinerary,'高铁、轮船与大巴','flight-card · mode',cards);
+  }
   select(d=>d.lodging?.address);
   const lodgingCard=copy('#stay');
   const lodgingNodes=[lodgingCard];

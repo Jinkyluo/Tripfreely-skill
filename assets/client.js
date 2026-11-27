@@ -120,6 +120,18 @@
     return `<svg class="line-icon" data-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${travelIcons[name]}</svg>`;
   }
 
+  // Filled icons for the transport card, all side views facing right.
+  const transportModes = {
+    flight: { place: '机场', icon: '<path d="M22 12c0-.6-.7-1-1.5-1H15l-4-8H8l2 8H5L3 8H1l2 4-2 4h2l2-3h5l-2 8h3l4-8h5.5c.8 0 1.5-.4 1.5-1Z"/>' },
+    train: { place: '车站', icon: '<path fill-rule="evenodd" d="M2 9.5C2 8.1 3.1 7 4.5 7H13c4 0 7.3 2.4 8.7 5.9l.2.6c.3.8-.3 1.5-1.1 1.5H2V9.5ZM4.5 9.5h3V12h-3V9.5Zm5 0h3V12h-3V9.5Zm5 0h1.2c1.6 0 3 .9 3.7 2.3l.1.2h-5V9.5Z"/><path d="M2 16h20v1.6H2zM5 19h3v1.5H5zm11 0h3v1.5h-3z"/>' },
+    ship: { place: '码头', icon: '<path d="M1.5 13.5h21l-2.8 5c-.3.6-.9 1-1.6 1H5.9c-.7 0-1.3-.4-1.6-1l-2.8-5Z"/><path fill-rule="evenodd" d="M5 12.5V9c0-.8.7-1.5 1.5-1.5h7.2c.5 0 1 .3 1.3.7l3 4.3H5Zm2-3h2v1.8H7V9.5Zm3.5 0h2v1.8h-2V9.5Z"/><path d="M8 4h3v2.5H8z"/>' },
+    bus: { place: '车站', icon: '<path fill-rule="evenodd" d="M2 7.5C2 6.7 2.7 6 3.5 6H18c1.3 0 2.4.8 2.9 2l1 2.6c.1.3.1.5.1.8V16c0 .6-.4 1-1 1H2V7.5ZM4 8h3v3.5H4V8Zm4.5 0h3v3.5h-3V8Zm4.5 0h3v3.5h-3V8Zm4.5 0h.6c.5 0 .9.3 1.1.8l1 2.7h-2.7V8Z"/><circle cx="6.5" cy="17.5" r="2.2"/><circle cx="17" cy="17.5" r="2.2"/>' },
+  };
+  function transportIcon(mode) {
+    const name = Object.hasOwn(transportModes, mode) ? mode : 'flight';
+    return `<svg class="transport-icon" data-mode="${name}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">${transportModes[name].icon}</svg>`;
+  }
+
   const totalIcon = document.querySelector('.trip-total-icon');
   if (totalIcon) totalIcon.innerHTML = lineIcon('receipt');
 
@@ -374,6 +386,7 @@
   function renderFlight(day) {
     const flight = day.flight;
     const card = byId('flightCard');
+    const transport = transportModes[flight?.mode] ? flight.mode : 'flight';
     card.classList.toggle('is-hidden', !flight);
     if (!flight) {
       card.replaceChildren();
@@ -391,7 +404,7 @@
       value && !filler.includes(value) && !(arriveLabel && value === '跨日抵达')
     );
     const badges = [
-      arrivalTime ? `<span class="priority">提前到场 ${html(arrivalTime)}</span>` : '',
+      arrivalTime ? `<span class="priority">建议 ${html(arrivalTime)} 到${transportModes[transport].place}</span>` : '',
       ...notes.map(note => `<span>${html(note)}</span>`),
     ].filter(Boolean);
 
@@ -403,11 +416,11 @@
     }
 
     card.innerHTML = `<div class="flight-body"><div class="flight-leg">${flightPoint(flight.depart, departLabel)}
-      <div class="flight-mid">
-        <svg class="flight-arc" viewBox="0 0 160 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path d="M3 55 C24 24 47 14 68 14 M92 14 C113 14 136 24 157 55" vector-effect="non-scaling-stroke"/>
+      <div class="flight-mid${showDates ? ' has-date' : ''}"><div class="flight-track">
+        <svg class="flight-arc" viewBox="0 0 160 28" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d="M4 25 C26 11 46 8 64 8 M96 8 C114 8 134 11 156 25" vector-effect="non-scaling-stroke"/>
         </svg>
-        <span class="flight-plane" aria-hidden="true">${lineIcon('flight')}</span>${flight.duration ? `<b>${html(flight.duration)}</b>` : ''}
+        <span class="flight-plane" aria-hidden="true">${transportIcon(transport)}</span></div>${flight.duration ? `<b>${html(flight.duration)}</b>` : ''}
       </div>${flightPoint(flight.arrive, arriveLabel, 'arr')}</div>
       ${badges.length ? `<div class="flight-meta">${badges.join('')}</div>` : ''}</div>`;
   }
@@ -1370,7 +1383,7 @@
   renderItinerary();
   if (data.mode === 'gallery') {
     window.renderTravelGallery({
-      days, updateModeTabs, billPng,
+      days, updateModeTabs, billPng, renderFlight,
       samplePacking(view) { mountPacking(view); },
       selectDay(index) { activeIndex = index; renderItinerary(); },
       sampleExpenses(index, editing = false) {

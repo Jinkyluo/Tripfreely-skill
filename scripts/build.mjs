@@ -54,9 +54,14 @@ function flightPoint(point, field) {
   };
 }
 
+const TRANSPORT_MODES = ['flight', 'train', 'ship', 'bus'];
+
 function readFlight(flight, field) {
   if (!flight) return null;
+  const mode = flight.mode == null || flight.mode === '' ? 'flight' : flight.mode;
+  if (!TRANSPORT_MODES.includes(mode)) throw new Error(`${field}.mode 只能是 ${TRANSPORT_MODES.join('、')}`);
   return {
+    mode,
     airline: string(flight.airline, field + '.airline', 55),
     no: string(flight.no, field + '.no', 18),
     date: string(flight.date, field + '.date', 40, true),

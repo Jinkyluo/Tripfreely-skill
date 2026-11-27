@@ -305,8 +305,8 @@
   --flight-rule: var(--line);
   --flight-arc: #5C9FBD;
   --flight-glass-bg: var(--panel);
-  --priority-ink: #A04A08;
-  --flight-priority-bg: #FEF3C7;
+  --priority-ink: #205525;
+  --flight-priority-bg: var(--tint-green);
   --nav-bg: #EAF5FB;
   --nav-ink: #164F6B;
   --nav-hover: #DFEDF5;
@@ -378,7 +378,7 @@
 :root .flight-arc path{stroke-width:1.8;stroke-dasharray:4 5;filter:none}
 :root .flight-plane{color:#164F6B}
 :root .flight-meta span{border-radius:var(--control-radius);background:var(--flight-glass-bg);color:var(--flight-muted);border:1px solid transparent;backdrop-filter:none;padding:6px 10px;font-weight:500}
-:root .flight-meta .priority{background:var(--flight-priority-bg);color:var(--priority-ink);border:1px solid rgba(180,83,9,.25);font-weight:500}
+:root .flight-meta .priority{background:var(--flight-priority-bg);color:var(--priority-ink);border:1px solid rgba(32,85,37,.16);font-weight:500}
 :root .stay-card{border-radius:28px}
 :root .stay-label{font-weight:500}
 :root .stay-status{font-size:12px;padding:5px 10px;font-weight:500;border:1px solid rgba(180,83,9,.30)}
