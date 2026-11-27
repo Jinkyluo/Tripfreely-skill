@@ -1,6 +1,9 @@
 const expenseCategories = new Set(['住宿', '交通', '餐饮', '购物', '其他']);
 const cookieName = 'travel_ledger';
-const sessionSeconds = 7 * 24 * 60 * 60;
+// One passphrase entry per device: the session lasts 90 days and slides forward whenever the ledger is used
+// (renewed at most once a day). Changing EXPENSE_PASSPHRASE or EXPENSE_SESSION_KEY still signs everyone out.
+const sessionSeconds = 90 * 24 * 60 * 60;
+const renewAfterSeconds = 24 * 60 * 60;
 const maxRowsPerDay = 200;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -50,8 +53,9 @@ async function isAuthorized(request, env) {
   try {
     const payload = decoder.decode(decode(body));
     const match = /^expense:(\d+)$/.exec(payload);
-    if (!match || Number(match[1]) <= Math.floor(Date.now() / 1000)) return false;
-    return await crypto.subtle.verify('HMAC', await signatureKey(env), decode(proof), encoder.encode(payload));
+    const expiry = Number(match?.[1]);
+    if (!match || expiry <= Math.floor(Date.now() / 1000)) return false;
+    return await crypto.subtle.verify('HMAC', await signatureKey(env), decode(proof), encoder.encode(payload)) ? expiry : false;
   } catch {
     return false;
   }
@@ -185,7 +189,17 @@ async function handleApi(request, env, url) {
     return method === 'POST' ? unlock(request, env) : failure(405, '请求方式不受支持。');
   }
   if (url.pathname !== '/api/expenses') return failure(404, '页面不存在。');
-  if (!await isAuthorized(request, env)) return failure(401, '请输入本次旅行的账单口令。');
+  const expiry = await isAuthorized(request, env);
+  if (!expiry) return failure(401, '请输入本次旅行的账单口令。');
+  const response = await handleLedger(request, env, method);
+  const now = Math.floor(Date.now() / 1000);
+  if (response.ok && expiry - now < sessionSeconds - renewAfterSeconds) {
+    response.headers.append('Set-Cookie', await issueCookie(request, env, 'expense:' + (now + sessionSeconds)));
+  }
+  return response;
+}
+
+async function handleLedger(request, env, method) {
   if (method === 'GET') return loadLedger(env.DB);
   if (method !== 'POST' && method !== 'PUT') return failure(405, '请求方式不受支持。');
   const body = await readJson(request);

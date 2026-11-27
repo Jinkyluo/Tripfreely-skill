@@ -30,6 +30,28 @@ try {
   await writeFile(configPath, JSON.stringify(config));
   build('--cloudflare', join(out, 'cf'));
   check((await readFile(configPath, 'utf8')).includes('keep-me'), 'Cloudflare 重建保留 database_id');
+  // 账单口令：90 天有效，使用时滑动续期（一天最多续一次），改口令后旧登录失效
+  {
+    const worker = (await import(join(out, 'cf/worker/index.js') + '?t=' + Date.now())).default;
+    const env = { EXPENSE_SESSION_KEY: 'k'.repeat(40), EXPENSE_PASSPHRASE: 'test-passphrase-123', DB: { prepare: () => ({ all: async () => ({ results: [] }) }) } };
+    const call = (path, init = {}) => worker.fetch(new Request('https://trip.test' + path, init), env);
+    const unlocked = await call('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://trip.test' }, body: JSON.stringify({ passphrase: env.EXPENSE_PASSPHRASE }) });
+    const cookie = unlocked.headers.get('set-cookie') || '';
+    check(unlocked.status === 200 && /Max-Age=7776000/.test(cookie), '口令登录有效期 90 天');
+    const token = cookie.split(';')[0];
+    const fresh = await call('/api/expenses', { headers: { cookie: token } });
+    check(fresh.status === 200 && !fresh.headers.get('set-cookie'), '刚登录的会话不重复续期');
+    const realNow = Date.now;
+    Date.now = () => realNow() + 10 * 24 * 3600 * 1000;
+    try {
+      const later = await call('/api/expenses', { headers: { cookie: token } });
+      const renewed = later.headers.get('set-cookie') || '';
+      const expiry = Number(atob(renewed.split('=')[1].split('.')[0].replaceAll('-', '+').replaceAll('_', '/')).split(':')[1]);
+      check(later.status === 200 && Math.abs(expiry - (Math.floor(Date.now() / 1000) + 90 * 86400)) < 5, '使用账单时会话顺延到 90 天后');
+    } finally { Date.now = realNow; }
+    const rotated = await worker.fetch(new Request('https://trip.test/api/expenses', { headers: { cookie: token } }), { ...env, EXPENSE_PASSPHRASE: 'another-passphrase-456' });
+    check(rotated.status === 401, '改口令后旧登录失效');
+  }
   // 线性图标：旧 emoji 都对应到已有图标，文档列出的图标名和示例资料用到的图标名都存在
   const client = await readFile(join(root, 'assets/client.js'), 'utf8');
   const block = name => client.match(new RegExp('const ' + name + ' = \\{([\\s\\S]*?)\\n  \\};'))[1];

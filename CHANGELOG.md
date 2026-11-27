@@ -4,6 +4,26 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 账单口令只需输入一次：90 天滑动续期
+
+- 用户希望账单口令不要反复输入。原来是输入后 7 天固定过期，使用中不顺延，出发前一周输过的话，旅途中会再要求输入。
+- `assets/site-worker.mjs`（Cloudflare 版和 Sites 版共用，已先向用户说明影响并获同意）：
+  - 会话有效期改为 90 天。
+  - 已登录的账单请求成功后，如果离上次发放超过一天，就顺延到 90 天后，一天最多续一次。
+  - `isAuthorized` 改为返回到期时间。
+  - 新增 `handleLedger`，账单读写逻辑没变。
+  - 改 `EXPENSE_PASSPHRASE` 或 `EXPENSE_SESSION_KEY` 仍会让所有旧登录失效。
+  - 旧的 7 天会话在下一次使用时会直接续成 90 天。
+- 已发布的攻略要重新生成、发布后才生效。Claude Artifact 版没有口令，不受影响。账单接口的请求和返回格式没变，所以 `claude-ledger.js` 不用改。
+- `SKILL.md` 写明交付在线链接时怎么跟同行人说明。
+- 测试：`tests/build.test.mjs` 新增 4 项，共 34 项，直接调用生成的 Cloudflare Worker：
+  - 登录 Cookie 的 Max-Age 是 90 天。
+  - 刚登录时不重复续期。
+  - 模拟 10 天后访问，会顺延到 90 天后。
+  - 换口令后旧 Cookie 返回 401。
+  - 另两组各 10 项通过。
+- 未验证：没有真的部署到 Cloudflare 或 Sites 上实测，也没在 Safari 里确认长期 Cookie 不会被提前清掉。HttpOnly、由服务器设置的第一方 Cookie 一般不受 Safari 7 天上限的影响。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 当日提示保留和清单重复的提醒
 
 - 用户希望当日提示保留原来那种提醒，和清单重复没有关系。`references/planning-workflow.md`「个人清单规则」改为：出发前要办、又和某一天有关的事，清单和当日提示可以都写，清单用来打勾，当日提示在那一天再提醒一次原因和做法；当天现场才做的事仍只写进当日提示。`SKILL.md` 摘要同步。
