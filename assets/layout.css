@@ -209,7 +209,7 @@ main{width:92vw;padding:27px 0 46px}
 .trip-total-title{font-size:16px;font-weight:700}
 .trip-total-sub{font-size:12px;color:var(--muted);margin-top:3px}
 .trip-total-value{margin-left:auto;font-size:29px;font-weight:800;color:var(--total-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.strip.is-hidden,.expense-view.bill-open>.expense-day-card,.expense-view.bill-open>.trip-total-card{display:none!important}
+.strip.is-hidden,.expense-view.bill-open>.expense-day-card,.expense-view.bill-open>.trip-total-card,.expense-view.bill-open>.expense-me{display:none!important}
 .bill-view{border-top:1px solid var(--line);padding:18px 0 88px}
 /* Ticket printer: the receipt starts at the slit and hangs over the slot's lower lip, square at the top and torn at the bottom. */
 .bill-print{width:min(680px,100%);margin:0 auto}
@@ -368,9 +368,10 @@ main{width:92vw;padding:27px 0 46px}
 .category-seg.owner-seg{grid-template-columns:repeat(2,minmax(0,1fr))}
 .category-seg.who-seg{display:flex;flex-wrap:wrap}
 .category-seg.who-seg span{padding:0 18px}
-.expense-me{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:13px;color:var(--muted)}
-.expense-me strong{color:var(--ink);font-weight:600}
-.expense-me button{min-height:32px;margin-left:2px;padding:0 6px;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* Who is logging sits at the bottom of the expenses tab, like the map choice at the bottom of the day. */
+.expense-me{display:flex;align-items:center;justify-content:center;gap:4px;margin:22px 0 0;font-size:12px;color:var(--muted)}
+.expense-me strong{color:var(--muted);font-weight:400}
+.expense-me button{min-height:32px;margin-left:2px;padding:0 4px;border:0;background:none;color:var(--ink);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .expense-me[hidden]{display:none}
 .expense-owner{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;font-size:12px;background:var(--tint-blue, var(--chip-bg));color:var(--nav-ink, var(--chip-ink));white-space:nowrap}
 .expense-owner.is-personal{background:var(--tint-green, var(--chip-bg));color:#205525}

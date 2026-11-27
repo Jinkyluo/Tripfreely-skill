@@ -4,6 +4,11 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 记账人挪到费用页最底下
+
+- 用户希望「记账人」和每日行程的地图选择一样放在底部。`assets/template.html`：`#expenseMe` 从日账单卡片上方移到全程总金额下面，文字改为「记账人 Ron · 切换」。`assets/layout.css`：居中 12px 灰字，样式和 `.map-pref` 一致；打开完整账单时一起隐藏。`assets/gallery.js` 的多人账单示例同步放到底部。`references/note-theme.md` 已同步。
+- 测试：三组共 76 项通过。在两人多人账单的 Claude 测试页（模拟数据库）里看过：底部显示正常，打开账单时隐藏，返回后重新显示。测试文件和本机记录已删除。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 左滑删除改为圆形浅红按钮
 
 - 用户希望左滑露出的删除和编辑面板里的删除一样。`assets/layout.css`：`.expense-row-delete` 从整块深红改为 44px 圆形，浅红底、深红图标，放在露出的 72px 中间；按下时颜色加深。`references/note-theme.md` 已同步。组件库里单一币种的示例，货币按钮改为不可切换的样子（`assets/gallery.js`）。

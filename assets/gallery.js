@@ -131,7 +131,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   fabMenu.addEventListener('click',e=>{const b=e.target.closest('[data-export]');if(b?.dataset.export==='png')pngImage.scrollIntoView({behavior:'smooth',block:'center'})});
   if(sampleMulti){
     const demo=sampleMulti();
-    const owner=el('div','expense-day-card');owner.innerHTML=`<div class="expense-me">记账人 <strong>Ron</strong><button type="button">切换</button></div><div class="expense-list">${demo.list}</div>`;
+    const owner=el('div','expense-day-card');owner.innerHTML=`<div class="expense-list">${demo.list}</div><p class="expense-me">记账人 <strong>Ron</strong> ·<button type="button">切换</button></p>`;
     const settle=el('div','bill-receipt');settle.innerHTML=demo.settle;
     tile(expenses,'多人账单：归属、记账人与结算','expense-owner / bill-settle',[owner,settle],'wide');
   }
