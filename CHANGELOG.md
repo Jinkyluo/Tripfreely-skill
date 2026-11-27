@@ -4,6 +4,11 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 左滑删除改为圆形浅红按钮
+
+- 用户希望左滑露出的删除和编辑面板里的删除一样。`assets/layout.css`：`.expense-row-delete` 从整块深红改为 44px 圆形，浅红底、深红图标，放在露出的 72px 中间；按下时颜色加深。`references/note-theme.md` 已同步。组件库里单一币种的示例，货币按钮改为不可切换的样子（`assets/gallery.js`）。
+- 测试：三组共 76 项通过；手机宽度下看过左滑效果和组件库。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 币种：结账货币加当地货币
 
 - 按用户方案：

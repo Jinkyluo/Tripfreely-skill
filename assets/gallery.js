@@ -106,7 +106,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   const editSheet=copy('#expenseModalBackdrop .expense-modal');
   editSheet.removeAttribute('role');editSheet.removeAttribute('aria-modal');editSheet.removeAttribute('aria-labelledby');
   editSheet.classList.add('is-editing');
-  editSheet.querySelector('.add-currency').textContent='CNY';editSheet.querySelector('.add-amount strong').textContent='¥128';
+  editSheet.querySelector('.add-currency').textContent='CNY';editSheet.querySelector('.add-currency').disabled=true;editSheet.querySelector('.add-amount strong').textContent='¥128';
   editSheet.querySelector('input[value="餐饮"]').checked=true;editSheet.querySelector('.add-row input').value='海边午餐';
   const del=editSheet.querySelector('.expense-modal-delete');
   del.addEventListener('click',()=>{if(del.classList.toggle('is-confirming'))del.querySelector('span').textContent='确认删除';else del.querySelector('span').textContent=''});
@@ -144,7 +144,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   addModal.classList.add('is-hidden');lockModal.classList.add('is-hidden');toast.classList.remove('show');
   const inlineForm=copy('#expenseModalBackdrop .expense-modal');
   inlineForm.removeAttribute('role');inlineForm.removeAttribute('aria-modal');inlineForm.removeAttribute('aria-labelledby');
-  inlineForm.querySelector('.add-currency').textContent='CNY';inlineForm.querySelector('.add-expr').textContent='45+83';inlineForm.querySelector('.add-amount strong').textContent='¥128';
+  inlineForm.querySelector('.add-currency').textContent='CNY';inlineForm.querySelector('.add-currency').disabled=true;inlineForm.querySelector('.add-expr').textContent='45+83';inlineForm.querySelector('.add-amount strong').textContent='¥128';
   inlineForm.querySelector('.keypad').addEventListener('click',e=>{const k=e.target.closest('[data-key]');if(k)showToast()});
   const closeDialog=(m)=>m.classList.add('is-hidden');
   const openDialog=(m)=>{m.classList.remove('is-hidden');m.querySelector('input')?.focus()};

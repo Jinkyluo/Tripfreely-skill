@@ -332,13 +332,16 @@ main{width:92vw;padding:27px 0 46px}
 .expense-modal-back:focus-visible,.expense-modal-delete:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 .owner-choice input:disabled+span{opacity:.45}
 .add-sheet.is-editing .keypad [data-key="0"]{grid-column:span 2}
-/* Rows: tap to edit; swipe left to uncover a red delete button behind the row. */
+/* Rows: tap to edit; swipe left to uncover a round delete button behind the row. */
 .expense-row{position:relative;display:block;padding:0;overflow:hidden}
 .expense-row-main{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:17px 0;background:var(--paper);cursor:pointer;touch-action:pan-y;transition:transform 220ms cubic-bezier(.2,.8,.2,1)}
 .expense-row.is-open .expense-row-main{transform:translateX(-72px)}
 .expense-row-main:focus-visible{outline:2px solid var(--field-focus);outline-offset:-2px}
-.expense-row-delete{position:absolute;top:0;right:0;bottom:0;width:72px;display:grid;place-items:center;border:0;background:var(--error-ink,#A64032);color:#fff;cursor:pointer}
-.expense-row-delete .line-icon{width:22px;height:22px}
+/* Same look as the delete in the edit sheet: a light-red round button with a red bin, centred in the uncovered 72px. */
+.expense-row-delete{position:absolute;top:50%;right:14px;width:44px;height:44px;margin-top:-22px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:#FBE9E5;color:var(--error-ink,#A64032);cursor:pointer}
+.expense-row-delete .line-icon{width:20px;height:20px}
+.expense-row-delete:active{background:#F6D5CE}
+.expense-row-delete:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 /* Keep the delete button out of sight until the row moves, so its edge never bleeds past a fractional-pixel row. */
 .expense-row:not(.is-open):not(.is-swiping) .expense-row-delete{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.expense-row-main{transition:none}}
