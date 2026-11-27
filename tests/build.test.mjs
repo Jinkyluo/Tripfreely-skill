@@ -108,6 +108,12 @@ try {
     && (!crc32 || Object.values(entries).every(e => crc32(e.body) === e.crc)), 'Excel 导出是完整的 xlsx 包');
   const sheet = entries['xl/worksheets/sheet1.xml'].text;
   check(sheet.includes('<t>午饭 &lt;&amp;&quot;</t>') && sheet.includes('<v>128.5</v>') && /<row r="4">.*?<t>合计<\/t>.*?<v>1484.5<\/v>/.test(sheet), 'Excel 每笔一行、转义并带合计');
+  {
+    const fx = new Function('data', 'groupedRows', 'sum', xlsxSource + '; return billXlsx;')(
+      { trip: { currency: 'CNY' } }, () => [{ ...sampleRows[0], currency: 'THB', original: 64250, rate: 0.2 }, sampleRows[1]], rows => rows.reduce((t, r) => t + r.cents, 0));
+    const bytes = Buffer.from(await fx().arrayBuffer()).toString('utf8');
+    check(bytes.includes('<t>原币种</t>') && bytes.includes('<t>原金额</t>') && bytes.includes('<t>THB</t>') && bytes.includes('<v>642.5</v>'), 'Excel 外币账目带原币种和原金额');
+  }
   // 多人账单：成员名单校验、结算算法（均摊、零头、最少转账、未指定记账人）
   {
     let bad = '';
@@ -151,9 +157,22 @@ try {
     check(/<div class="expense-modal-actions keypad" role="group" aria-label="金额键盘">/.test(local) && /<input type="hidden" id="expenseNewCost">/.test(local)
       && /<input id="expenseNewName"[^>]*placeholder="例如：午饭、打车、门票"[^>]*autocomplete="off"/.test(local) && local.includes('<span>全员均摊<b id="expenseShareEach"></b></span>')
       && client.includes(`input[name="expenseNewCategory"]:checked'));`), '金额用自带键盘，项目和归属在同一张小卡片里');
-    const body = client.slice(client.indexOf('  function amountTotal(expr) {'), client.indexOf('  function renderAmount() {'));
+    const body = client.slice(client.indexOf('  function amountTotal(expr) {'), client.indexOf('  // Currency the amount is typed in'));
     const total = new Function('parseAmount', body + '; return amountTotal;')(text => /^\d+(?:\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : null);
     check(total('45+83') === 12800 && total('30.5+') === 3050 && total('12.') === 1200 && total('') === 0 && total('9999999+1') === null, '键盘金额：加号累加、末尾小数点和加号可忽略、超出上限无效');
+  }
+  // 币种：结账货币加当地货币，外币账目按记账时的汇率折算
+  {
+    const thb = await buildTrip('thb', { ...noPhotos, currency: 'CNY', localCurrency: 'THB', exchangeRate: 0.2, rateDate: '2026-11-27' });
+    check(thb.includes('"currency":"CNY"') && thb.includes('"localCurrency":"THB","exchangeRate":0.2,"rateDate":"2026-11-27"'), '当地货币和汇率写入网页');
+    let bad = '';
+    try { await buildTrip('no-rate', { ...noPhotos, localCurrency: 'THB' }); } catch (error) { bad = String(error.stderr); }
+    check(/请填写 exchangeRate/.test(bad) && local.includes('"localCurrency":"CNY","exchangeRate":1'), '缺汇率时报错，同币种不需要汇率');
+    check(/<button class="add-currency" id="expenseCurrency" type="button"><\/button>/.test(local) && local.includes('<p class="bill-rate" id="billRate" hidden></p>')
+      && client.includes("return { cents: settled(cents), currency: entryCurrency, original: cents, rate: entryRate() };")
+      && client.includes("return editing?.currency === entryCurrency && editing.rate ? editing.rate : tripRate;"), '记一笔可切换币种，外币按记账时的汇率折算');
+    const site = await readFile(join(out, 'cf/worker/index.js'), 'utf8');
+    check(site.includes("Object.assign(clean, { currency: row.currency, original: row.original, rate: row.rate })"), '共享账单保留原币种、原金额和汇率');
   }
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {

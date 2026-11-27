@@ -51,6 +51,9 @@
     const clean = { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
     // Multi-person trips: the member who logged (and paid) a shared expense.
     if (typeof row.by === 'string' && row.by.trim() && row.by.length <= 16) clean.by = row.by.trim();
+    // Paid in another currency: the original amount (in 1/100 units) and the rate used; cents stays the settled value.
+    if (/^[A-Z]{3}$/.test(row.currency) && Number.isSafeInteger(row.original) && row.original >= 0 && row.original <= 999999999
+        && Number.isFinite(row.rate) && row.rate > 0 && row.rate < 1e6) Object.assign(clean, { currency: row.currency, original: row.original, rate: row.rate });
     return clean;
   }
 

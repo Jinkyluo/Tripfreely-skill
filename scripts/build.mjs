@@ -212,6 +212,16 @@ function normalizeTrip(raw) {
   if (!/^[A-Z]{3}$/.test(currency) || !Intl.supportedValuesOf('currency').includes(currency)) {
     throw new Error('currency 请填写有效的三字母货币代码');
   }
+  // Optional second currency: what is paid locally, converted to the settlement currency at a rate looked up when
+  // the guide is generated (settlement units per one local unit). Each row keeps the rate it was logged with.
+  const localCurrency = raw.localCurrency || currency;
+  if (!/^[A-Z]{3}$/.test(localCurrency) || !Intl.supportedValuesOf('currency').includes(localCurrency)) {
+    throw new Error('localCurrency 请填写有效的三字母货币代码');
+  }
+  const exchangeRate = localCurrency === currency ? 1 : Number(raw.exchangeRate);
+  if (!(Number.isFinite(exchangeRate) && exchangeRate > 0 && exchangeRate < 1e6)) {
+    throw new Error('当地货币和结账货币不同，请填写 exchangeRate（1 单位当地货币折合多少结账货币）');
+  }
   const first = days[0].id.slice(5).replace('-', '/');
   const last = days.at(-1).id.slice(5).replace('-', '/');
 
@@ -225,6 +235,9 @@ function normalizeTrip(raw) {
     style: string(raw.style, 'style', 60, true),
     coverCredit: string(raw.coverCredit, 'coverCredit', 160, true),
     localeCurrency: currency,
+    localCurrency,
+    exchangeRate,
+    rateDate: string(raw.rateDate, 'rateDate', 30, true),
     packing: normalizePacking(raw.packing),
     members: normalizeMembers(raw.members),
     maps: normalizeMaps(raw.maps),

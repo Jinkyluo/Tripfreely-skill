@@ -84,7 +84,7 @@
   const addButton = byId('expenseAddBtn');
   const localKey = 'travel-guide-ledger-v1:' + data.trip.id;
   const moneyFormat = new Intl.NumberFormat('zh-CN', {
-    style: 'currency', currency: data.trip.currency, minimumFractionDigits: 0, maximumFractionDigits: 2,
+    style: 'currency', currency: data.trip.currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 2,
   });
   // Multi-person ledger (online versions only): shared rows carry who logged and paid them, personal rows stay on
   // this device. A one-person or local guide keeps the plain ledger.
@@ -96,6 +96,24 @@
   const readStore = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const writeStore = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
   let me = multi && members.includes(readStore(meKey)) ? readStore(meKey) : '';
+  // Two currencies: the settlement currency every total uses, and the local currency a row may be paid in.
+  // A local-currency row keeps its original amount and the rate it was logged with; cents is always settled.
+  const settleCurrency = data.trip.currency;
+  const localCurrency = data.trip.localCurrency || settleCurrency;
+  const tripRate = Number(data.trip.exchangeRate) || 1;
+  const dualCurrency = localCurrency !== settleCurrency;
+  const currencyKey = 'travel-guide-currency-v1:' + data.trip.id;
+  const currencyFormats = new Map();
+  function moneyIn(code, cents) {
+    if (!currencyFormats.has(code)) {
+      currencyFormats.set(code, new Intl.NumberFormat('zh-CN', { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 2 }));
+    }
+    return currencyFormats.get(code).format(cents / 100);
+  }
+  const isForeign = row => Boolean(row.currency && row.currency !== settleCurrency && Number.isFinite(row.original));
+  function rateNote() {
+    return dualCurrency ? `汇率：1 ${localCurrency} = ${tripRate} ${settleCurrency}${data.trip.rateDate ? `（${data.trip.rateDate} 参考）` : '（参考）'}，${localCurrency} 账目按记账时的汇率折算成 ${settleCurrency}` : '';
+  }
   // Map app for 导航: the trip offers two (overseas) or four (China) apps; each device picks one on its first tap.
   const mapNames = { google: 'Google 地图', apple: 'Apple 地图', amap: '高德地图', baidu: '百度地图' };
   const mapApps = Array.isArray(data.trip.maps?.apps) && data.trip.maps.apps.length ? data.trip.maps.apps : ['google', 'apple'];
@@ -678,7 +696,9 @@
     byId('billTripTotal').textContent = money(sum(rows));
     byId('billByDayBtn').classList.toggle('active', billMode === 'day');
     byId('billByCategoryBtn').classList.toggle('active', billMode === 'category');
-    const owner = row => row.owner ? ' · ' + row.owner : '';
+    const owner = row => (row.owner ? ' · ' + row.owner : '') + (isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : '');
+    byId('billRate').hidden = !dualCurrency;
+    byId('billRate').textContent = rateNote();
     const content = billMode === 'day'
       ? days.map(day => billSection(day.date, day.city, rows.filter(row => row.day.id === day.id),
           row => `${row.day.label} · ${row.category}${owner(row)}`))
@@ -756,9 +776,9 @@
     const rows = groupedRows();
     const groups = billMode === 'day'
       ? days.map(day => ({ title: day.date + (day.city ? ' · ' + day.city : ''), rows: rows.filter(row => row.day.id === day.id),
-          meta: row => `${row.day.label} · ${row.category}${row.owner ? ' · ' + row.owner : ''}` }))
+          meta: row => `${row.day.label} · ${row.category}${row.owner ? ' · ' + row.owner : ''}${isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : ''}` }))
       : categories.map(category => ({ title: category, rows: rows.filter(row => row.category === category),
-          meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}${row.owner ? ' · ' + row.owner : ''}` }));
+          meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}${row.owner ? ' · ' + row.owner : ''}${isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : ''}` }));
     const listed = groups.filter(group => group.rows.length);
     if (multi && rows.some(row => !row.personal)) {
       const { result, lines, transfers } = settlementLines(rows);
@@ -795,6 +815,7 @@
     const dash = () => { ops.push({ type: 'dash', y }); };
     const badge = document.querySelector('.bill-top h2')?.textContent.trim() || data.trip.title || '';
     const footer = [...document.querySelectorAll('.bill-footer')].at(-1)?.innerText.split('\n').map(t => t.trim()).filter(Boolean) || [];
+    if (dualCurrency) footer.push(`1 ${localCurrency} = ${tripRate} ${settleCurrency}${data.trip.rateDate ? `（${data.trip.rateDate} 参考）` : '（参考汇率）'}`);
     y += 34;
     font(22, 500, heading);
     for (const part of wrap(badge, inner)) { text(part, W / 2, 22, { weight: 500, family: heading, align: 'center' }); y += 30; }
@@ -901,9 +922,12 @@
       : `<c r="${col(c)}${r}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t>${xml(value)}</t></is></c>`;
     // Multi-person trips add who the row belongs to before the amount.
     const owned = rows.some(row => row.owner);
-    const table = [['日期', '第几天', '城市', '分类', '项目', ...(owned ? ['归属'] : []), `金额（${data.trip.currency}）`]]
-      .concat(rows.map(row => [row.day.date, row.day.label, row.day.city || '', row.category, row.name, ...(owned ? [row.owner || ''] : []), row.cents / 100]))
-      .concat([['合计', '', '', '', '', ...(owned ? [''] : []), sum(rows) / 100]]);
+    // Rows paid in another currency add the original currency and amount before the settled amount.
+    const foreign = rows.some(row => row.currency && Number.isFinite(row.original));
+    const original = row => row.currency && Number.isFinite(row.original) ? [row.currency, row.original / 100] : ['', ''];
+    const table = [['日期', '第几天', '城市', '分类', '项目', ...(owned ? ['归属'] : []), ...(foreign ? ['原币种', '原金额'] : []), `金额（${data.trip.currency}）`]]
+      .concat(rows.map(row => [row.day.date, row.day.label, row.day.city || '', row.category, row.name, ...(owned ? [row.owner || ''] : []), ...(foreign ? original(row) : []), row.cents / 100]))
+      .concat([['合计', '', '', '', '', ...(owned ? [''] : []), ...(foreign ? ['', ''] : []), sum(rows) / 100]]);
     const sheetRows = table.map((values, i) => {
       const style = i === 0 || i === table.length - 1 ? 1 : 0;
       return `<row r="${i + 1}">${values.map((value, c) => cell(value, i + 1, c, style && typeof value === 'number' ? 3 : style)).join('')}</row>`;
@@ -915,7 +939,7 @@
       'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="账单" sheetId="1" r:id="rId1"/></sheets></workbook>`,
       'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
       'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
-      'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${ns}/spreadsheetml/2006/main"><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="4" width="10" customWidth="1"/><col min="5" max="5" width="32" customWidth="1"/><col min="6" max="7" width="14" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`,
+      'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${ns}/spreadsheetml/2006/main"><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="4" width="10" customWidth="1"/><col min="5" max="5" width="32" customWidth="1"/><col min="6" max="9" width="14" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`,
     });
   }
   async function exportBill(kind) {
@@ -962,7 +986,7 @@
         <div class="expense-row-main" role="button" tabindex="0" aria-label="编辑 ${html(row.name)}"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
         ${row.name === row.category ? '' : `<span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span>`}${multi
           ? `<span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(row.personal ? '个人' : (members.includes(row.by) ? row.by : '未指定'))}</span>` : ''}</div>
-        <div class="expense-cost">${html(money(row.cents))}</div></div>
+        <div class="expense-cost">${isForeign(row) ? `${html(moneyIn(row.currency, row.original))}<small>≈ ${html(money(row.cents))}</small>` : html(money(row.cents))}</div></div>
         <button class="expense-row-delete" type="button" aria-label="删除 ${html(row.name)}"${row.id === swipedId ? '' : ' tabindex="-1"'}>${lineIcon('trash')}</button></div>`).join('');
     }
     renderTotals();
@@ -1366,6 +1390,7 @@
   function rowPayload(row) {
     const payload = { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
     if (row.by && !row.personal) payload.by = row.by;
+    if (isForeign(row)) Object.assign(payload, { currency: row.currency, original: row.original, rate: row.rate });
     return payload;
   }
 
@@ -1504,6 +1529,8 @@
       byId('expenseAddForm').elements.expenseOwner.value = owner;
     }
     amountExpr = '';
+    const lastCurrency = readStore(currencyKey);
+    entryCurrency = dualCurrency ? ([localCurrency, settleCurrency].includes(lastCurrency) ? lastCurrency : localCurrency) : settleCurrency;
     renderAmount();
     // Focus the chosen category, not a text field, so the system keyboard stays down; the keypad enters the amount.
     modal(addDialog, true, byId('expenseAddForm').querySelector('input[name="expenseNewCategory"]:checked'));
@@ -1523,14 +1550,36 @@
     }
     return total <= 999999999 ? total : null;
   }
+  // Currency the amount is typed in; a toggle between the local and settlement currencies when they differ.
+  let entryCurrency = settleCurrency;
+  function entryRate() {
+    return editing?.currency === entryCurrency && editing.rate ? editing.rate : tripRate;
+  }
+  function settled(cents) {
+    return entryCurrency === settleCurrency ? cents : Math.round(cents * entryRate());
+  }
   function renderAmount() {
     const cents = amountTotal(amountExpr);
-    byId('expenseCurrency').textContent = data.trip.currency;
-    byId('expenseAmountDisplay').textContent = money(cents ?? 0);
+    const currencyButton = byId('expenseCurrency');
+    currencyButton.textContent = entryCurrency;
+    currencyButton.disabled = !dualCurrency;
+    currencyButton.setAttribute('aria-label', dualCurrency ? `币种 ${entryCurrency}，点按切换` : `币种 ${entryCurrency}`);
+    byId('expenseAmountDisplay').textContent = moneyIn(entryCurrency, cents ?? 0);
     byId('expenseAmountExpr').textContent = amountExpr.includes('+') ? amountExpr : '';
+    byId('expenseAmountSettled').textContent = entryCurrency !== settleCurrency && cents ? '≈ ' + money(settled(cents)) : '';
     byId('expenseNewCost').value = cents === null ? '' : String(cents / 100);
     const shared = multi && me && byId('expenseAddForm').elements.expenseOwner.value === 'shared';
-    byId('expenseShareEach').textContent = shared && cents ? ' · 每人 ' + money(Math.round(cents / members.length)) : '';
+    byId('expenseShareEach').textContent = shared && cents ? ' · 每人 ' + money(Math.round(settled(cents) / members.length)) : '';
+  }
+  byId('expenseCurrency').addEventListener('click', () => {
+    if (!dualCurrency || busy) return;
+    entryCurrency = entryCurrency === localCurrency ? settleCurrency : localCurrency;
+    renderAmount();
+  });
+  // The row to save for an amount typed in the entry currency.
+  function amountFields(cents) {
+    if (entryCurrency === settleCurrency) return { cents };
+    return { cents: settled(cents), currency: entryCurrency, original: cents, rate: entryRate() };
   }
   function pressKey(key) {
     const current = amountExpr.split('+').pop();
@@ -1588,9 +1637,10 @@
       return;
     }
     const dayId = activeDay().id;
-    const key = JSON.stringify({ dayId, name, category, cents });
+    const key = JSON.stringify({ dayId, name, category, cents, entryCurrency });
     if (pendingAdd?.key !== key) pendingAdd = { id: makeId(), key };
-    const row = { id: pendingAdd.id, name, category, cents };
+    const row = { id: pendingAdd.id, name, category, ...amountFields(cents) };
+    if (dualCurrency) writeStore(currencyKey, entryCurrency);
     const personal = multi && me && event.currentTarget.elements.expenseOwner.value === 'me';
     if (multi && me) {
       row.by = me;
@@ -1705,7 +1755,7 @@
     const form = byId('expenseAddForm');
     form.reset();
     pendingAdd = null;
-    editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '' };
+    editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '', currency: isForeign(row) ? row.currency : '', rate: row.rate };
     form.querySelector(`input[name="expenseNewCategory"][value="${row.category}"]`).checked = true;
     byId('expenseNewName').value = row.name === row.category ? '' : row.name;
     const ownerField = byId('expenseOwnerField');
@@ -1714,7 +1764,8 @@
     const othersShared = !row.personal && row.by && row.by !== me;
     form.querySelectorAll('input[name="expenseOwner"]').forEach(input => { input.disabled = Boolean(othersShared); });
     if (multi && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
-    amountExpr = String(row.cents / 100);
+    entryCurrency = isForeign(row) ? row.currency : settleCurrency;
+    amountExpr = String((isForeign(row) ? row.original : row.cents) / 100);
     addSheet.classList.add('is-editing');
     resetDeleteConfirm();
     renderAmount();
@@ -1752,7 +1803,7 @@
     const dayId = activeDay().id;
     const { id, personal: wasPersonal, by } = editing;
     const toPersonal = Boolean(multi && me && form.elements.expenseOwner.value === 'me');
-    const row = { id, name, category, cents, ...(by ? { by } : multi && me ? { by: me } : {}) };
+    const row = { id, name, category, ...amountFields(cents), ...(by ? { by } : multi && me ? { by: me } : {}) };
     const replace = rows => rows.map(item => item.id === id ? { ...row } : item);
     const done = await runLedgerChange(async () => {
       if (wasPersonal && toPersonal) writePersonalDay(dayId, replace);
@@ -1798,6 +1849,7 @@
       if (Math.abs(dx) < 8) return;
       if (Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
       swipe.moved = true;
+      swipe.row.classList.add('is-swiping');
       swipe.main.setPointerCapture?.(event.pointerId);
       swipe.main.style.transition = 'none';
     }
@@ -1812,6 +1864,7 @@
     main.style.transition = '';
     main.style.transform = '';
     swallowClick = true;
+    setTimeout(() => row.classList.remove('is-swiping'), 240);
     setSwiped(dx < -SWIPE / 2 ? row.dataset.id : '');
   };
   rowsEl.addEventListener('pointerup', endSwipe);

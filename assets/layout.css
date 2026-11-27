@@ -300,9 +300,15 @@ main{width:92vw;padding:27px 0 46px}
 .owner-choice input:checked+span{background:var(--dark);border-color:var(--dark);color:var(--on-dark)}
 .owner-choice input:focus-visible+span{outline:2px solid var(--field-focus);outline-offset:2px}
 .add-amount{display:flex;align-items:baseline;gap:8px;padding:2px 4px}
-.add-currency{font-size:12px;color:var(--muted)}
+.add-currency{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border:1px solid var(--line-strong,rgba(46,41,38,.18));border-radius:999px;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.add-currency:not(:disabled)::after{content:"";width:6px;height:6px;margin-left:2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);opacity:.6}
+.add-currency:disabled{padding:0;border:0;color:var(--muted);font-weight:400;cursor:default}
+.add-currency:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
+.add-total{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.add-total small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.add-total small:empty{display:none}
 .add-expr{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:13px;color:var(--muted)}
-.add-amount strong{margin-left:auto;font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.add-amount strong{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .expense-modal-actions.keypad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .keypad .key{min-height:48px;border:0;border-radius:12px;background:rgba(46,41,38,.06);color:var(--ink);font:inherit;font-size:20px;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
 .keypad .key:active{background:rgba(46,41,38,.12)}
@@ -333,6 +339,8 @@ main{width:92vw;padding:27px 0 46px}
 .expense-row-main:focus-visible{outline:2px solid var(--field-focus);outline-offset:-2px}
 .expense-row-delete{position:absolute;top:0;right:0;bottom:0;width:72px;display:grid;place-items:center;border:0;background:var(--error-ink,#A64032);color:#fff;cursor:pointer}
 .expense-row-delete .line-icon{width:22px;height:22px}
+/* Keep the delete button out of sight until the row moves, so its edge never bleeds past a fractional-pixel row. */
+.expense-row:not(.is-open):not(.is-swiping) .expense-row-delete{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.expense-row-main{transition:none}}
 .expense-toast.has-action{display:flex;align-items:center;gap:12px}
 .expense-toast.show.has-action{pointer-events:auto}
@@ -527,3 +535,7 @@ h1,h2,h3,.mode-tab{font-family:var(--font-heading)}
 .map-options button:hover{background:var(--soft-hover, var(--paper-warm))}
 .map-options button.is-current{background:var(--dark);border-color:var(--dark);color:var(--on-dark)}
 .map-options button small{font-size:12px;opacity:.7}
+/* A row paid in the local currency shows that amount, with the settled value in small grey below. */
+.expense-cost{text-align:right}
+.expense-cost small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.bill-rate{margin:0;padding:12px 0 0;border-top:1px dashed var(--receipt-line);color:var(--muted);font-size:11px;line-height:1.6;text-align:center}

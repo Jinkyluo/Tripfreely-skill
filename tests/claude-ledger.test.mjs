@@ -33,6 +33,10 @@ r = await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(5), 
 check(r.day.rows.at(-1).by === 'Ron' && (await api('/api/expenses')).ledger['2026-03-02'].rows.at(-1).by === 'Ron', '全员账目保留记账人');
 r = await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(6), by: 'x'.repeat(17) } });
 check(!('by' in r.day.rows.at(-1)), '过长的记账人名字不保存');
+r = await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(7, 2400), currency: 'THB', original: 12000, rate: 0.2 } });
+check(JSON.stringify(r.day.rows.at(-1)).includes('"currency":"THB","original":12000,"rate":0.2') && r.day.rows.at(-1).cents === 2400, '外币账目保留原币种、原金额和汇率');
+r = await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(8), currency: 'thb', original: 100, rate: 0.2 } });
+check(!('currency' in r.day.rows.at(-1)), '不合规的币种不保存');
 ctx.__deny = true;
 try { await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: row(4) }); check(false, 'x'); } catch (e) { check(e.status === 403 && /Contributor/.test(e.message), '只读成员写入给出权限提示'); }
 console.log(ok + ' checks passed');
