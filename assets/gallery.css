@@ -47,3 +47,8 @@ body.gallery-page{background:var(--bg)}
 
 @media(max-width:1050px){.gallery-token-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.gallery-token-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gallery-stage .bill-fab{position:relative;right:auto;bottom:auto;justify-content:flex-end;padding-top:118px}
+.gallery-stage .bill-fab .bill-export-menu{bottom:58px}
+.gallery-stage .bill-print{margin:0}
+.gallery-stage>.expense-btn{justify-self:start}
+.gallery-bill-png{display:block;width:100%;max-width:360px;margin:0 auto;border-radius:6px}

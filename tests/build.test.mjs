@@ -58,6 +58,8 @@ try {
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
   check(!local.includes('trip-total-arrow') && local.includes('<div class="bill-print"><div class="bill-slot"')
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');
+  const gallery = await readFile(join(out, 'gallery.html'), 'utf8');
+  check(gallery.includes("copy('.bill-print',true)") && gallery.includes('重新出票') && gallery.includes("copy('.bill-fab')") && gallery.includes('billPng().then'), '组件库展示出票口、悬浮按钮和 PNG 长图');
   // Excel 导出：在 Node 里跑浏览器端的 xlsx 生成代码，检查 zip 结构、CRC、转义和合计行
   const xlsxSource = client.slice(client.indexOf('  const crcTable'), client.indexOf('  async function exportBill'));
   const sampleRows = [

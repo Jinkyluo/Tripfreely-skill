@@ -1370,7 +1370,7 @@
   renderItinerary();
   if (data.mode === 'gallery') {
     window.renderTravelGallery({
-      days, updateModeTabs,
+      days, updateModeTabs, billPng,
       samplePacking(view) { mountPacking(view); },
       selectDay(index) { activeIndex = index; renderItinerary(); },
       sampleExpenses(index, editing = false) {

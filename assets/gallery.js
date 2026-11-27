@@ -1,6 +1,6 @@
 /* The catalog collects actual rendered guide components from the demo trip.
    Gallery-only interactions are in-memory; no ledger storage or network writes. */
-window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs}) {
+window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs, billPng}) {
   const q = (s) => document.querySelector(s);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -64,6 +64,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   tile(nav,'栏目与日期选择','mode-tabs / dbtn',[tabs,strip]);
   const packing = copy('#packingView');
   samplePacking(packing);
+  const packingAdd=packing.querySelector('.packing-add');if(packingAdd)packingAdd.open=true;
   tile(nav,'物品清单','packing-view',[packing],'wide');
 
   const itinerary=section('03 / 行程组件','航班、住宿、时间轴、景点照片及当日提示，使用真实示例数据。');
@@ -100,8 +101,20 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   const dayContent=receipt.querySelector('#billContent').innerHTML;
   const categoryButton=receipt.querySelector('#billByCategoryBtn'),dayButton=receipt.querySelector('#billByDayBtn');
   receipt.querySelector('.bill-sort').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dayButton.classList.toggle('active',b===dayButton);categoryButton.classList.toggle('active',b===categoryButton);receipt.querySelector('#billContent').innerHTML=b===dayButton?dayContent:categoryContent});
-  tile(expenses,'完整账单与分组','bill-receipt',[receipt],'wide');
-  total.addEventListener('click',()=>receipt.scrollIntoView({behavior:'smooth',block:'center'}));
+  const reprint=el('button','expense-btn','重新出票');reprint.type='button';
+  const billStage=tile(expenses,'完整账单：出票口与分组','bill-print / bill-receipt',[reprint,receipt],'wide');
+  const printOut=()=>{billStage.classList.remove('is-printing');void billStage.offsetWidth;billStage.classList.add('is-printing')};
+  reprint.addEventListener('click',printOut);
+  total.addEventListener('click',()=>{receipt.scrollIntoView({behavior:'smooth',block:'center'});printOut()});
+  const fab=copy('.bill-fab');const fabMenu=fab.querySelector('.bill-export-menu'),fabExport=fab.querySelector('.bill-fab-export');
+  fabMenu.hidden=false;fabExport.setAttribute('aria-expanded','true');
+  fabExport.addEventListener('click',e=>{e.stopPropagation();fabMenu.hidden=!fabMenu.hidden;fabExport.setAttribute('aria-expanded',String(!fabMenu.hidden))});
+  fab.querySelector('.bill-fab-back').addEventListener('click',()=>receipt.scrollIntoView({behavior:'smooth',block:'center'}));
+  const pngImage=el('img','gallery-bill-png');pngImage.alt='导出的账单长图';
+  fabMenu.addEventListener('click',e=>{const b=e.target.closest('[data-export]');if(b?.dataset.export==='png')pngImage.scrollIntoView({behavior:'smooth',block:'center'})});
+  tile(expenses,'悬浮返回与导出菜单','bill-fab / bill-export-menu',[fab]);
+  const pngStage=tile(expenses,'导出的 PNG 长图','canvas → png',[pngImage]);
+  if(billPng){sampleBill(false);billPng().then(blob=>{if(blob)pngImage.src=URL.createObjectURL(blob);else pngStage.closest('.gallery-tile').remove()})}
 
   const forms=section('05 / 表单与反馈','打开真实弹窗样式，体验进场动画。模拟确认仅产生提示。');
   const addModal=copy('#expenseModalBackdrop',true),lockModal=copy('#expenseLock',true),toast=copy('#expenseToast');
