@@ -181,6 +181,15 @@ function normalizePacking(raw = {}) {
   }));
 }
 
+// Optional multi-person ledger: 2–12 short, distinct names. Shared expenses record who logged (and paid) them.
+function normalizeMembers(value) {
+  if (value == null) return [];
+  const members = list(value, 'members', 12).map(name => string(name, 'members', 16));
+  if (members.length < 2) throw new Error('members 至少填两个人，一个人出行不用填');
+  if (new Set(members).size !== members.length) throw new Error('members 里的名字不能重复');
+  return members;
+}
+
 function normalizeTrip(raw) {
   const days = list(raw?.days, 'days', 90).map(normalizeDay);
   if (!days.length) throw new Error('至少需要一天行程');
@@ -206,6 +215,7 @@ function normalizeTrip(raw) {
     coverCredit: string(raw.coverCredit, 'coverCredit', 160, true),
     localeCurrency: currency,
     packing: normalizePacking(raw.packing),
+    members: normalizeMembers(raw.members),
     days,
   };
 }

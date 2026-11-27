@@ -276,6 +276,21 @@ main{width:92vw;padding:27px 0 46px}
 .category-seg input:checked+span{background:var(--dark);border-color:var(--dark);color:var(--on-dark)}
 .category-seg input:focus-visible+span{outline:2px solid var(--field-focus);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.category-seg span{transition:none}}
+/* Multi-person ledger: owner is one of two choices; the member picker wraps for up to 12 names. */
+.category-seg.owner-seg{grid-template-columns:repeat(2,minmax(0,1fr))}
+.category-seg.who-seg{display:flex;flex-wrap:wrap}
+.category-seg.who-seg span{padding:0 18px}
+.expense-owner-hint{margin:2px 0 0;font-size:12px;line-height:1.5;color:var(--muted);font-weight:400}
+.expense-me{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:13px;color:var(--muted)}
+.expense-me strong{color:var(--ink);font-weight:600}
+.expense-me button{min-height:32px;margin-left:2px;padding:0 6px;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.expense-me[hidden]{display:none}
+.expense-owner{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;font-size:12px;background:var(--tint-blue, var(--chip-bg));color:var(--nav-ink, var(--chip-ink));white-space:nowrap}
+.expense-owner.is-personal{background:var(--tint-green, var(--chip-bg));color:#205525}
+.bill-settle{border-top:1px dashed var(--receipt-line);padding:14px 0}
+.bill-settle .bill-line-cost.is-plus{color:#205525}
+.bill-settle .bill-line-cost.is-minus{color:var(--alert-ink)}
+.bill-settle-note{margin:6px 0 0;font-size:11px;color:var(--alert-ink)}
 .expense-form input:not([type="radio"]),.expense-form select{font-size:16px;padding:12px 13px;border:var(--field-border);border-radius:12px;outline:none;background:var(--form-field-bg);color:var(--ink)}
 .expense-modal-actions{display:flex;gap:8px;margin-top:18px}
 .expense-modal-actions button{flex:1}

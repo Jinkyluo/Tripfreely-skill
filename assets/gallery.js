@@ -1,6 +1,6 @@
 /* The catalog collects actual rendered guide components from the demo trip.
    Gallery-only interactions are in-memory; no ledger storage or network writes. */
-window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs, billPng, renderFlight}) {
+window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBill, samplePacking, updateModeTabs, billPng, renderFlight, sampleMulti}) {
   const q = (s) => document.querySelector(s);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -120,6 +120,12 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   fab.querySelector('.bill-fab-back').addEventListener('click',()=>receipt.scrollIntoView({behavior:'smooth',block:'center'}));
   const pngImage=el('img','gallery-bill-png');pngImage.alt='导出的账单长图';
   fabMenu.addEventListener('click',e=>{const b=e.target.closest('[data-export]');if(b?.dataset.export==='png')pngImage.scrollIntoView({behavior:'smooth',block:'center'})});
+  if(sampleMulti){
+    const demo=sampleMulti();
+    const owner=el('div','expense-day-card');owner.innerHTML=`<div class="expense-me">记账人 <strong>Ron</strong><button type="button">切换</button></div><div class="expense-list">${demo.list}</div>`;
+    const settle=el('div','bill-receipt');settle.innerHTML=demo.settle;
+    tile(expenses,'多人账单：归属、记账人与结算','expense-owner / bill-settle',[owner,settle],'wide');
+  }
   tile(expenses,'悬浮返回与导出菜单','bill-fab / bill-export-menu',[fab]);
   const pngStage=tile(expenses,'导出的 PNG 长图','canvas → png',[pngImage]);
   if(billPng){sampleBill(false);billPng().then(blob=>{if(blob)pngImage.src=URL.createObjectURL(blob);else pngStage.closest('.gallery-tile').remove()})}

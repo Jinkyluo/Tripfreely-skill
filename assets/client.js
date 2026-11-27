@@ -87,6 +87,16 @@
   const moneyFormat = new Intl.NumberFormat('zh-CN', {
     style: 'currency', currency: data.trip.currency, minimumFractionDigits: 0, maximumFractionDigits: 2,
   });
+  // Multi-person ledger (online versions only): shared rows carry who logged and paid them, personal rows stay on
+  // this device. A one-person or local guide keeps the plain ledger.
+  let members = Array.isArray(data.trip.members) ? data.trip.members : [];
+  const multi = members.length >= 2 && data.mode !== 'local';
+  const meKey = 'travel-guide-me-v1:' + data.trip.id;
+  const personalKey = 'travel-guide-personal-v1:' + data.trip.id;
+  const ownerKey = 'travel-guide-owner-v1:' + data.trip.id;
+  const readStore = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  const writeStore = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
+  let me = multi && members.includes(readStore(meKey)) ? readStore(meKey) : '';
   let activeIndex = 0;
   let ledger = {};
   let mode = 'trip';
@@ -542,15 +552,69 @@
       <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${navigationLink(day, detail, label)}</div></div></li>`).join('');
   }
 
+  function personalLedger() {
+    try {
+      const all = JSON.parse(readStore(personalKey) || '{}');
+      const mine = all && typeof all === 'object' ? all[me] : null;
+      return mine && typeof mine === 'object' ? mine : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writePersonal(next) {
+    let all = {};
+    try { all = JSON.parse(readStore(personalKey) || '{}') || {}; } catch { all = {}; }
+    if (!writeStore(personalKey, JSON.stringify({ ...all, [me]: next }))) throw new Error('这台设备无法保存个人账目。');
+  }
+
+  // Rows shown for a day: the shared ledger plus, on multi-person trips, my personal rows from this device.
+  function visibleRows(day) {
+    if (day.id === activeDay().id && draft) return draft.rows;
+    const shared = ledger[day.id]?.rows || [];
+    if (!multi || !me) return shared;
+    const personal = (personalLedger()[day.id] || []).map(row => ({ ...row, personal: true }));
+    return [...shared, ...personal];
+  }
+
+  function ownerLabel(row) {
+    if (!multi) return '';
+    return row.personal ? '个人' : '全员 · ' + (members.includes(row.by) ? row.by : '未指定');
+  }
+
   function groupedRows() {
-    return days.flatMap(day => {
-      const rows = day.id === activeDay().id && draft ? draft.rows : ledger[day.id]?.rows || [];
-      return rows.map(row => ({ ...row, day }));
+    return days.flatMap(day => visibleRows(day).map(row => ({ ...row, day, ...(multi ? { owner: ownerLabel(row) } : {}) })));
+  }
+
+  // Equal split of all shared rows, then the fewest transfers that settle it. Cents left over go to the first members.
+  function settlement(rows) {
+    const shared = rows.filter(row => !row.personal);
+    const total = sum(shared);
+    const base = Math.floor(total / members.length);
+    const people = members.map((name, index) => {
+      const share = base + (index < total - base * members.length ? 1 : 0);
+      const paid = sum(shared.filter(row => row.by === name));
+      return { name, share, paid, net: paid - share };
     });
+    const unassigned = shared.filter(row => !members.includes(row.by));
+    const debtors = people.filter(p => p.net < 0).map(p => ({ name: p.name, left: -p.net })).sort((a, b) => b.left - a.left);
+    const creditors = people.filter(p => p.net > 0).map(p => ({ name: p.name, left: p.net })).sort((a, b) => b.left - a.left);
+    const transfers = [];
+    for (const debtor of debtors) {
+      for (const creditor of creditors) {
+        if (!debtor.left) break;
+        const amount = Math.min(debtor.left, creditor.left);
+        if (!amount) continue;
+        transfers.push({ from: debtor.name, to: creditor.name, cents: amount });
+        debtor.left -= amount;
+        creditor.left -= amount;
+      }
+    }
+    return { total, count: shared.length, people, transfers, unassigned: unassigned.length };
   }
 
   function renderTotals() {
-    byId('expenseDayTotal').textContent = money(sum(draft?.rows || currentLedger().rows));
+    byId('expenseDayTotal').textContent = money(sum(visibleRows(activeDay())));
     byId('expenseTripTotal').textContent = money(sum(groupedRows()));
   }
 
@@ -568,12 +632,40 @@
     byId('billTripTotal').textContent = money(sum(rows));
     byId('billByDayBtn').classList.toggle('active', billMode === 'day');
     byId('billByCategoryBtn').classList.toggle('active', billMode === 'category');
+    const owner = row => row.owner ? ' · ' + row.owner : '';
     const content = billMode === 'day'
       ? days.map(day => billSection(day.date, day.city, rows.filter(row => row.day.id === day.id),
-          row => `${row.day.label} · ${row.category}`))
+          row => `${row.day.label} · ${row.category}${owner(row)}`))
       : categories.map(category => billSection(category, '', rows.filter(row => row.category === category),
-          row => `${row.day.date} · ${row.day.label} · ${row.day.city}`));
+          row => `${row.day.date} · ${row.day.label} · ${row.day.city}${owner(row)}`));
+    byId('billSettle').innerHTML = multi ? settlementHtml(rows) : '';
     byId('billContent').innerHTML = content.join('') || '<div class="bill-empty">当前还没有费用记录</div>';
+  }
+
+  function settlementLines(rows) {
+    const result = settlement(rows);
+    const lines = result.people.map(p => ({
+      name: p.name + (p.name === me ? '（我）' : ''),
+      meta: `垫付 ${money(p.paid)} · 应摊 ${money(p.share)}`,
+      cost: p.net === 0 ? '已结清' : (p.net > 0 ? '应收 ' : '应付 ') + money(Math.abs(p.net)),
+      tone: p.net > 0 ? 'is-plus' : p.net < 0 ? 'is-minus' : '',
+    }));
+    const transfers = result.transfers.map(t => ({ name: `${t.from} → ${t.to}`, meta: '', cost: money(t.cents), tone: '' }));
+    const mine = me ? result.people.find(p => p.name === me) : null;
+    const personal = sum(rows.filter(row => row.personal));
+    return { result, lines, transfers, mine, personal };
+  }
+
+  function settlementHtml(rows) {
+    const { result, lines, transfers, mine, personal } = settlementLines(rows);
+    const line = item => `<div class="bill-line"><div class="bill-line-main"><div class="bill-line-name">${html(item.name)}</div>
+      ${item.meta ? `<div class="bill-line-meta">${html(item.meta)}</div>` : ''}</div><div class="bill-line-cost ${item.tone}">${html(item.cost)}</div></div>`;
+    return `<section class="bill-settle"><div class="bill-section-title"><span>全员结算 · ${members.length} 人均摊</span>
+      <strong>${html(money(result.total))}</strong></div>${lines.map(line).join('')}
+      ${transfers.length ? `<div class="bill-section-title" style="margin-top:12px"><span>转账建议</span></div>${transfers.map(line).join('')}` : ''}
+      ${result.unassigned ? `<p class="bill-settle-note">有 ${result.unassigned} 笔全员账目没有记账人，结算还不准确，可在编辑里补记或重新记一笔。</p>` : ''}
+      ${mine ? `<div class="bill-section-title" style="margin-top:12px"><span>我的花费 · 应摊 ${html(money(mine.share))} + 个人 ${html(money(personal))}</span>
+      <strong>${html(money(mine.share + personal))}</strong></div>` : ''}</section>`;
   }
 
   function showBill(open, scroll = true) {
@@ -618,10 +710,16 @@
     const rows = groupedRows();
     const groups = billMode === 'day'
       ? days.map(day => ({ title: day.date + (day.city ? ' · ' + day.city : ''), rows: rows.filter(row => row.day.id === day.id),
-          meta: row => `${row.day.label} · ${row.category}` }))
+          meta: row => `${row.day.label} · ${row.category}${row.owner ? ' · ' + row.owner : ''}` }))
       : categories.map(category => ({ title: category, rows: rows.filter(row => row.category === category),
-          meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}` }));
-    return { rows, groups: groups.filter(group => group.rows.length) };
+          meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}${row.owner ? ' · ' + row.owner : ''}` }));
+    const listed = groups.filter(group => group.rows.length);
+    if (multi && rows.some(row => !row.personal)) {
+      const { result, lines, transfers } = settlementLines(rows);
+      const asRows = items => items.map(item => ({ name: item.name, metaText: item.meta, costText: item.cost }));
+      listed.push({ title: `全员结算 · ${members.length} 人均摊`, total: result.total, rows: asRows([...lines, ...transfers]), meta: row => row.metaText });
+    }
+    return { rows, groups: listed };
   }
 
   async function billPng() {
@@ -663,11 +761,11 @@
     for (const group of groups) {
       y += 16;
       text(group.title, pad + 12, 13, { weight: 700 });
-      text(money(sum(group.rows)), W - pad - 12, 13, { weight: 700, align: 'right' });
+      text(money(group.total ?? sum(group.rows)), W - pad - 12, 13, { weight: 700, align: 'right' });
       y += 30;
       for (const row of group.rows) {
         font(13);
-        const cost = money(row.cents);
+        const cost = row.costText ?? money(row.cents);
         const costWidth = ctx.measureText(cost).width;
         const names = wrap(row.name, inner - costWidth - 14);
         text(cost, W - pad - 12, 13, { align: 'right' });
@@ -755,9 +853,11 @@
     const cell = (value, r, c, style = 0) => typeof value === 'number'
       ? `<c r="${col(c)}${r}" s="${style || 2}"><v>${value}</v></c>`
       : `<c r="${col(c)}${r}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t>${xml(value)}</t></is></c>`;
-    const table = [['日期', '第几天', '城市', '分类', '项目', `金额（${data.trip.currency}）`]]
-      .concat(rows.map(row => [row.day.date, row.day.label, row.day.city || '', row.category, row.name, row.cents / 100]))
-      .concat([['合计', '', '', '', '', sum(rows) / 100]]);
+    // Multi-person trips add who the row belongs to before the amount.
+    const owned = rows.some(row => row.owner);
+    const table = [['日期', '第几天', '城市', '分类', '项目', ...(owned ? ['归属'] : []), `金额（${data.trip.currency}）`]]
+      .concat(rows.map(row => [row.day.date, row.day.label, row.day.city || '', row.category, row.name, ...(owned ? [row.owner || ''] : []), row.cents / 100]))
+      .concat([['合计', '', '', '', '', ...(owned ? [''] : []), sum(rows) / 100]]);
     const sheetRows = table.map((values, i) => {
       const style = i === 0 || i === table.length - 1 ? 1 : 0;
       return `<row r="${i + 1}">${values.map((value, c) => cell(value, i + 1, c, style && typeof value === 'number' ? 3 : style)).join('')}</row>`;
@@ -769,7 +869,7 @@
       'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="账单" sheetId="1" r:id="rId1"/></sheets></workbook>`,
       'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
       'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
-      'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${ns}/spreadsheetml/2006/main"><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="4" width="10" customWidth="1"/><col min="5" max="5" width="32" customWidth="1"/><col min="6" max="6" width="14" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`,
+      'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${ns}/spreadsheetml/2006/main"><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="4" width="10" customWidth="1"/><col min="5" max="5" width="32" customWidth="1"/><col min="6" max="7" width="14" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`,
     });
   }
   async function exportBill(kind) {
@@ -799,7 +899,9 @@
 
   function renderExpenses() {
     const day = activeDay();
-    const rows = draft?.rows || currentLedger().rows;
+    const rows = visibleRows(day);
+    byId('expenseMe').hidden = !(multi && me);
+    byId('expenseMeName').textContent = me;
     byId('expenseDayLabel').textContent = day.label;
     byId('expenseDateTitle').textContent = day.date;
     byId('expenseCity').textContent = day.city;
@@ -816,14 +918,15 @@
         const options = categories.map(category => `<option value="${html(category)}"${category === row.category ? ' selected' : ''}>${html(category)}</option>`).join('');
         return `<div class="expense-row editing" draggable="true" data-id="${html(row.id)}">
           <button class="expense-drag" type="button" aria-label="拖拽排序，或用上下方向键移动">≡</button>
-          <input class="expense-input expense-name-input" aria-label="项目" maxlength="60" value="${html(row.name)}" placeholder="项目">
+          <input class="expense-input expense-name-input" aria-label="项目${multi ? '（' + html(ownerLabel(row)) + '）' : ''}" maxlength="60" value="${html(row.name)}" placeholder="${multi && row.personal ? '个人项目' : '项目'}">
           <select class="expense-input expense-category-input" aria-label="分类">${options}</select>
           <input class="expense-input expense-cost-input" aria-label="费用" type="number" inputmode="decimal" min="0" max="9999999.99" step="0.01" value="${row.amount}">
           <button class="expense-delete" type="button" aria-label="删除">×</button></div>`;
       }).join('');
     } else {
       rowsEl.innerHTML = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
-        <span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span></div>
+        <span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span>${multi
+          ? `<span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(row.personal ? '个人' : (members.includes(row.by) ? row.by : '未指定'))}</span>` : ''}</div>
         <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
     }
     if (data.mode !== 'gallery') enhanceCategoryPickers(rowsEl);
@@ -936,6 +1039,7 @@
       if (error.status === 401) {
         ledger = {};
         setMode('trip');
+        prepareLockWho();
         modal(lockDialog, true, passphrase);
       } else {
         showStatus('暂时无法读取共享账单，联网后会重试。');
@@ -955,10 +1059,12 @@
     try {
       ledger = data.mode === 'local' ? localLedger() : (await api('/api/expenses')).ledger;
       showStatus('');
-      setMode('expenses');
+      if (multi && !me) askWho(true);
+      else setMode('expenses');
     } catch (error) {
       if (error.status === 401) {
         byId('expenseLockError').textContent = '';
+        prepareLockWho();
         modal(lockDialog, true, passphrase);
       } else {
         toast(error.message);
@@ -1203,12 +1309,15 @@
   }
 
   function rowPayload(row) {
-    return { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+    const payload = { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+    if (row.by && !row.personal) payload.by = row.by;
+    return payload;
   }
 
   async function saveDraft() {
     const dayId = activeDay().id;
-    const rows = draft.rows.map(rowPayload);
+    const rows = draft.rows.filter(row => !row.personal).map(rowPayload);
+    const personal = draft.rows.filter(row => row.personal).map(rowPayload);
     if (draft.rows.some(row => !row.name.trim() || parseAmount(row.amount) === null)) {
       toast('请检查项目名称和费用金额');
       return;
@@ -1222,13 +1331,14 @@
     ledgerEpoch++;
     renderExpenses();
     try {
+      if (multi && me) writePersonal({ ...personalLedger(), [dayId]: personal });
       if (data.mode === 'local') {
         const saved = localLedger();
         if ((saved[dayId]?.revision || 0) !== draft.revision) {
           throw Object.assign(new Error('账单已有其他修改，重新打开账单后再编辑。'), { status: 409 });
         }
         writeLocal({ ...saved, [dayId]: { revision: draft.revision + 1, rows } });
-      } else {
+      } else if (JSON.stringify(rows) !== JSON.stringify((ledger[dayId]?.rows || []).map(rowPayload))) {
         const result = await api('/api/expenses', 'PUT', { dayId, revision: draft.revision, rows });
         ledger = { ...ledger, [dayId]: result.day };
       }
@@ -1284,9 +1394,17 @@
     opening = true;
     const errorEl = byId('expenseLockError');
     errorEl.textContent = '';
+    const chosen = multi ? event.currentTarget.querySelector('#expenseLockWho input:checked')?.value : '';
+    if (multi && !chosen) {
+      errorEl.textContent = '请选择你是谁';
+      button.disabled = false;
+      opening = false;
+      return;
+    }
     try {
       await api('/api/unlock', 'POST', { passphrase: passphrase.value });
       ledger = (await api('/api/expenses')).ledger;
+      if (multi) setMe(chosen);
       modal(lockDialog, false);
       showStatus('');
       setMode('expenses');
@@ -1299,13 +1417,65 @@
     }
   });
 
+  // "Who am I" on multi-person trips: asked once per device, in the passphrase dialog or on its own.
+  function whoChips(container, selected) {
+    container.innerHTML = members.map(name => `<label><input type="radio" name="${container.closest('form').id}Who" value="${html(name)}"${name === selected ? ' checked' : ''}><span>${html(name)}</span></label>`).join('');
+  }
+  function prepareLockWho() {
+    const field = byId('expenseLockWho');
+    field.hidden = !multi;
+    if (multi) whoChips(field.querySelector('.who-seg'), me);
+  }
+  function setMe(name) {
+    me = name;
+    writeStore(meKey, name);
+  }
+  let whoOpensExpenses = false;
+  function askWho(opensExpenses = false) {
+    whoOpensExpenses = opensExpenses;
+    byId('expenseWhoError').textContent = '';
+    whoChips(byId('expenseWhoForm').querySelector('.who-seg'), me);
+    modal(byId('expenseWho'), true, byId('expenseWhoForm').querySelector('input:checked') || byId('expenseWhoForm').querySelector('input'));
+  }
+  byId('expenseMeSwitch').addEventListener('click', () => {
+    if (!busy && abandonDraft()) askWho(false);
+  });
+  byId('expenseWhoCancel').addEventListener('click', () => modal(byId('expenseWho'), false));
+  byId('expenseWhoForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const chosen = event.currentTarget.querySelector('input:checked')?.value;
+    if (!chosen) {
+      byId('expenseWhoError').textContent = '请选择你是谁';
+      return;
+    }
+    setMe(chosen);
+    modal(byId('expenseWho'), false);
+    if (whoOpensExpenses) setMode('expenses');
+    else renderExpenses();
+  });
+
   addButton.addEventListener('click', () => {
     if (busy || draft) return;
     byId('expenseAddForm').reset();
     pendingAdd = null;
     byId('expenseModalDate').textContent = activeDay().date + ' · ' + activeDay().city;
+    const ownerField = byId('expenseOwnerField');
+    ownerField.hidden = !(multi && me);
+    if (multi && me) {
+      byId('expenseOwnerMe').textContent = '个人';
+      const owner = readStore(ownerKey) === 'me' ? 'me' : 'shared';
+      byId('expenseAddForm').elements.expenseOwner.value = owner;
+      updateOwnerHint();
+    }
     modal(addDialog, true, byId('expenseNewName'));
   });
+  function updateOwnerHint() {
+    const owner = byId('expenseAddForm').elements.expenseOwner.value;
+    byId('expenseOwnerHint').textContent = owner === 'me'
+      ? '只记在这台设备上，别人看不到，也不参与均摊。'
+      : `记在 ${me} 名下，算作 ${me} 垫付，${members.length} 人均摊。`;
+  }
+  byId('expenseOwnerField').addEventListener('change', updateOwnerHint);
   byId('expenseCancelBtn').addEventListener('click', () => {
     if (!busy) modal(addDialog, false);
   });
@@ -1324,11 +1494,20 @@
     const key = JSON.stringify({ dayId, name, category, cents });
     if (pendingAdd?.key !== key) pendingAdd = { id: makeId(), key };
     const row = { id: pendingAdd.id, name, category, cents };
+    const personal = multi && me && event.currentTarget.elements.expenseOwner.value === 'me';
+    if (multi && me) {
+      row.by = me;
+      writeStore(ownerKey, personal ? 'me' : 'shared');
+    }
     button.disabled = true;
     busy = true;
     ledgerEpoch++;
     try {
-      if (data.mode === 'local') {
+      if (personal) {
+        const { by, ...own } = row;
+        const saved = personalLedger();
+        writePersonal({ ...saved, [dayId]: [...(saved[dayId] || []).filter(item => item.id !== own.id), own] });
+      } else if (data.mode === 'local') {
         const saved = localLedger();
         const day = saved[dayId] || { revision: 0, rows: [] };
         writeLocal({ ...saved, [dayId]: { revision: day.revision + 1, rows: [...day.rows, row] } });
@@ -1355,8 +1534,8 @@
       void saveDraft();
       return;
     }
-    const { revision, rows } = currentLedger();
-    draft = { revision, rows: rows.map(row => ({ ...row, amount: String(row.cents / 100) })), dirty: false };
+    const { revision } = currentLedger();
+    draft = { revision, rows: visibleRows(activeDay()).map(row => ({ ...row, amount: String(row.cents / 100) })), dirty: false };
     renderExpenses();
   });
   rowsEl.addEventListener('input', event => {
@@ -1448,7 +1627,23 @@
         draft = editing ? { revision: 0, dirty: false, rows: ledger[days[index].id].rows.map(row => ({ ...row, amount: String(row.cents / 100) })) } : null;
         renderExpenses();
       },
-      sampleBill(category = false) { billMode = category ? 'category' : 'day'; renderBill(); }
+      sampleBill(category = false) { billMode = category ? 'category' : 'day'; renderBill(); },
+      // Demo of a four-person trip: shared rows with who logged them, one personal row, and the settlement.
+      sampleMulti() {
+        members = ['Alice', 'Ron', 'Jack', 'Phill'];
+        me = 'Ron';
+        const day = days[0];
+        const rows = [
+          { name: '晚餐', category: '餐饮', cents: 36000, by: 'Ron' },
+          { name: '包车', category: '交通', cents: 48000, by: 'Alice' },
+          { name: '门票', category: '其他', cents: 20000, by: 'Jack' },
+          { name: '按摩', category: '其他', cents: 8000, personal: true },
+        ].map(row => ({ ...row, day }));
+        const list = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
+          <span class="expense-category">${html(row.category)}</span><span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(row.personal ? '个人' : row.by)}</span></div>
+          <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
+        return { list, settle: settlementHtml(rows) };
+      }
     });
   } else {
     mountPacking(packingView, 'travel-guide-packing-v1:' + data.trip.id);

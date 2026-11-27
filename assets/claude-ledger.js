@@ -48,7 +48,10 @@
       !categories.has(row.category) ||
       !Number.isSafeInteger(row.cents) || row.cents < 0 || row.cents > 999999999
     ) return null;
-    return { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+    const clean = { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+    // Multi-person trips: the member who logged (and paid) a shared expense.
+    if (typeof row.by === 'string' && row.by.trim() && row.by.length <= 16) clean.by = row.by.trim();
+    return clean;
   }
 
   function readDay(snapshot) {

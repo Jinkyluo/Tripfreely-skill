@@ -107,6 +107,22 @@ try {
     && (!crc32 || Object.values(entries).every(e => crc32(e.body) === e.crc)), 'Excel 导出是完整的 xlsx 包');
   const sheet = entries['xl/worksheets/sheet1.xml'].text;
   check(sheet.includes('<t>午饭 &lt;&amp;&quot;</t>') && sheet.includes('<v>128.5</v>') && /<row r="4">.*?<t>合计<\/t>.*?<v>1484.5<\/v>/.test(sheet), 'Excel 每笔一行、转义并带合计');
+  // 多人账单：成员名单校验、结算算法（均摊、零头、最少转账、未指定记账人）
+  {
+    let bad = '';
+    try { await buildTrip('one-member', { ...noPhotos, members: ['Ron'] }); } catch (error) { bad = String(error.stderr); }
+    check(/members 至少填两个人/.test(bad) && (await buildTrip('members', { ...noPhotos, members: ['Alice', 'Ron', 'Jack'] })).includes('"members":["Alice","Ron","Jack"]'), '成员名单校验并写入网页');
+    const body = client.slice(client.indexOf('  function settlement(rows) {'), client.indexOf('  function renderTotals() {'));
+    const settle = (names, rows) => new Function('members', 'sum', body + '; return settlement;')(names, list => list.reduce((t, r) => t + r.cents, 0))(rows);
+    const r1 = settle(['A', 'B', 'C', 'D'], [{ cents: 36000, by: 'B' }, { cents: 20000, by: 'C' }, { cents: 8000, personal: true }]);
+    check(r1.total === 56000 && r1.people.every(p => p.share === 14000) && r1.people.find(p => p.name === 'B').net === 22000
+      && JSON.stringify(r1.transfers) === JSON.stringify([{ from: 'A', to: 'B', cents: 14000 }, { from: 'D', to: 'B', cents: 8000 }, { from: 'D', to: 'C', cents: 6000 }]), '全员均摊与转账建议，个人账目不参与');
+    const r2 = settle(['A', 'B', 'C'], [{ cents: 10000, by: 'A' }, { cents: 500, by: 'X' }]);
+    check(r2.people.map(p => p.share).join() === '3500,3500,3500' && r2.unassigned === 1
+      && settle(['A', 'B', 'C'], [{ cents: 100, by: 'A' }]).people.map(p => p.share).join() === '34,33,33', '按分取整零头补给前面的人，提示未指定记账人');
+    check(/id="expenseLockWho"/.test(local) && /id="expenseWho"/.test(local) && /name="expenseOwner" value="shared"/.test(local) && local.includes('<div id="billSettle"></div>')
+      && client.includes("const multi = members.length >= 2 && data.mode !== 'local';"), '你是谁、全员或个人、全员结算都在页面上，本地版不开启');
+  }
   // 交通卡：四种方式的填充图标，到场提醒写成「建议 … 到机场/车站/码头」，未知方式构建时报错
   const modes = block('transportModes');
   check(['flight', 'train', 'ship', 'bus'].every(m => new RegExp('^\\s*' + m + ': \\{ place: ', 'm').test(modes))

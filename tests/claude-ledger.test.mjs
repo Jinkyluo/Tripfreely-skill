@@ -29,6 +29,10 @@ try { await api('/api/expenses', 'PUT', { dayId: '2026-03-01', revision: cur.rev
 catch (e) { check(e.status === 409, '旧版本编辑被拒 409'); }
 try { await api('/api/expenses', 'POST', { dayId: '2099-01-01', row: row(2) }); check(false, 'x'); } catch (e) { check(e.status === 400, '非行程日期被拒'); }
 try { await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(3), category: '黑' } }); check(false, 'x'); } catch (e) { check(e.status === 400, '非法分类被拒'); }
+r = await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(5), by: ' Ron ' } });
+check(r.day.rows.at(-1).by === 'Ron' && (await api('/api/expenses')).ledger['2026-03-02'].rows.at(-1).by === 'Ron', '全员账目保留记账人');
+r = await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(6), by: 'x'.repeat(17) } });
+check(!('by' in r.day.rows.at(-1)), '过长的记账人名字不保存');
 ctx.__deny = true;
 try { await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: row(4) }); check(false, 'x'); } catch (e) { check(e.status === 403 && /Contributor/.test(e.message), '只读成员写入给出权限提示'); }
 console.log(ok + ' checks passed');
