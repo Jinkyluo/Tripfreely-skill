@@ -123,6 +123,8 @@ try {
     check(/id="expenseLockWho"/.test(local) && /id="expenseWho"/.test(local) && /name="expenseOwner" value="shared"/.test(local) && local.includes('<div id="billSettle"></div>')
       && client.includes("const multi = members.length >= 2 && data.mode !== 'local';"), '你是谁、全员或个人、全员结算都在页面上，本地版不开启');
   }
+  check(/<div class="expense-modal-backdrop sheet is-hidden" id="expenseModalBackdrop">/.test(local) && /<div class="expense-modal-backdrop sheet is-hidden" id="mapPicker">/.test(local)
+    && /\.expense-modal-backdrop\.sheet\{place-items:end stretch/.test(local) && client.includes('function liftSheets('), '记一笔和选地图在手机上从底部弹出，键盘弹出时上移');
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {
     check(local.includes('"maps":{"region":"overseas","apps":["google","apple"],"city":""}') && /id="mapPicker"/.test(local) && /id="mapPrefChange"/.test(local), '海外行程默认提供 Google 和 Apple，页面有选择弹窗和更换入口');

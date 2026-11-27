@@ -993,9 +993,19 @@
     renderExpenses();
   }
 
+  // Keep an open bottom sheet above the on-screen keyboard (the visual viewport shrinks when it shows).
+  function liftSheets() {
+    const vv = window.visualViewport;
+    const covered = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    document.documentElement.style.setProperty('--kb', Math.round(covered) + 'px');
+  }
+  window.visualViewport?.addEventListener('resize', liftSheets);
+  window.visualViewport?.addEventListener('scroll', liftSheets);
+
   function modal(element, open, focusTarget) {
     closeCategoryMenu();
     element.classList.toggle('is-hidden', !open);
+    if (element.classList.contains('sheet')) liftSheets();
     if (open) enhanceCategoryPickers(element);
     if (open) focusTarget?.focus();
   }
@@ -1462,6 +1472,9 @@
   });
   byId('mapPrefChange').addEventListener('click', () => openMapPicker());
   byId('mapPickerCancel').addEventListener('click', () => modal(byId('mapPicker'), false));
+  byId('mapPicker').addEventListener('click', event => {
+    if (event.target === event.currentTarget) modal(byId('mapPicker'), false);
+  });
   byId('mapOptions').addEventListener('click', event => {
     const choice = event.target.closest('[data-map]');
     if (!choice) return;

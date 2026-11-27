@@ -4,6 +4,17 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 记一笔和选地图改为底部弹出
+
+- 用户希望这两个弹窗改成从底部往上的形式。`assets/template.html` 给 `#expenseModalBackdrop` 和 `#mapPicker` 加上 `sheet` 类。
+- `assets/layout.css`：在 780px 以下，这两个弹窗贴底铺满宽度，只有上方两角是圆角，顶部有把手，滑出动画 340ms；底部留出安全区；开启减少动态效果时不播放动画。宽屏仍在中间弹出。
+- `assets/client.js`：
+  - 新增 `liftSheets`，按可见视口算出被键盘挡住的高度，写入 `--kb`，打开面板时和视口变化时都会更新，面板会抬到键盘上方。
+  - 选地图的面板点外面可以关闭。
+- `references/note-theme.md` 已同步。
+- 测试：`tests/build.test.mjs` 新增 1 项，共 43 项；另两组共 22 项通过。在手机宽度下看过两个底部面板。
+- 未验证：没在真机上确认键盘弹出时面板的位置。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 导航地图可选：Google、Apple、高德、百度
 
 - 和用户讨论后定下：
