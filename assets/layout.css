@@ -2,7 +2,7 @@
 /* No grey flash on tap: tabs have their sliding underline and buttons their own hover/active states. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Tab switches set the scroll position themselves; the browser's scroll anchoring would shift it again. */
-html{scroll-behavior:smooth;overflow-anchor:none}
+html{scroll-behavior:smooth;overflow-anchor:none;background-color:var(--status-tint,var(--bg))}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body)}
 .hero{position:relative;min-height:520px;display:flex;align-items:flex-end;background:var(--cover-overlay),var(--cover,var(--cover-fallback)) center 50%/cover no-repeat}
 /* Photo or map credit, tucked into the cover corner just above the content sheet. */

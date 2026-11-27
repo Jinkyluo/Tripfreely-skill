@@ -4,6 +4,16 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 手机浏览器顶部状态栏跟封面同色
+
+- 用户在 iPhone 浏览器里看到顶部总有一块白色。原因：`theme-color` 用的是主题页面底色 `--bg`（#F5F3F2），浏览器拿它填充状态栏区域，正好在封面上方。
+- `scripts/build.mjs`：`theme-color` 改为有封面时用深墨 `--dark`，没封面时用 `--cover-fallback`；同时写出 `--status-tint`。`assets/layout.css`：`html` 背景用 `--status-tint`，下拉回弹露出的顶部也是这个颜色。`assets/client.js`：新增 `tintStatusBarFromCover`，打开网页后按 `background-size: cover` 的裁切取封面照片顶边的平均色，混入 18% 深墨，更新 `theme-color` 和 `--status-tint`。
+- `references/note-theme.md` 已同步。
+- 测试：`tests/build.test.mjs` 新增 1 项，共 29 项；另两组各 10 项通过。浏览器里曼谷攻略取到的是封面天空的蓝色 #2760A2。
+- 未验证：
+  - 没有在真机上看效果。iOS 26 的 Safari 对 `theme-color` 的支持有变化，可能改为取页面顶部的背景色，所以这次两处都改了。
+  - 页面底部下拉回弹时，露出的也会是这个颜色，而不是暖纸底。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 去掉点按闪色，切换栏目不再上下跳
 
 - 用户反馈两件事：触屏点三个栏目标签会闪底色；下滑后切换栏目，三页起始位置不一样，页面来回跳。

@@ -32,6 +32,37 @@
     syncNavHeight();
     if (pinned) window.scrollTo({ top: navPinPoint(), behavior: 'instant' });
   }
+  // Status bar and top overscroll take the colour of the cover's top edge instead of the page background.
+  tintStatusBarFromCover();
+  function tintStatusBarFromCover() {
+    const source = getComputedStyle(document.documentElement).getPropertyValue('--cover').trim().match(/^url\(["']?(data:image\/[^"')]+)["']?\)$/)?.[1];
+    const hero = document.querySelector('.hero');
+    if (!source || !hero) return;
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const width = hero.offsetWidth || 375, height = hero.offsetHeight || 520;
+        // background-size: cover, centred: find the slice of the photo shown along the hero's top edge.
+        const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+        const sx = (image.naturalWidth - width / scale) / 2, sy = (image.naturalHeight - height / scale) / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = 24; canvas.height = 4;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(image, sx, sy, width / scale, (height / scale) * 0.06, 0, 0, 24, 4);
+        const pixels = ctx.getImageData(0, 0, 24, 4).data;
+        const rgb = [0, 1, 2].map(channel => {
+          let total = 0;
+          for (let i = channel; i < pixels.length; i += 4) total += pixels[i];
+          // Blend a little of the dark ink in, as the cover's overlay does.
+          return Math.round((total / (pixels.length / 4)) * 0.82 + 0x2E * 0.18);
+        });
+        const hex = '#' + rgb.map(value => value.toString(16).padStart(2, '0')).join('');
+        document.documentElement.style.setProperty('--status-tint', hex);
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', hex);
+      } catch { /* keep the build-time colour */ }
+    };
+    image.src = source;
+  }
   const modeTabs = document.querySelector('.mode-tabs');
   const itineraryView = document.querySelector('.shell');
   const packingView = byId('packingView');

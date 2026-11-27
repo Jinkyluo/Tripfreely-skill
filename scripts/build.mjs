@@ -260,9 +260,12 @@ async function loadTheme(name, ancestors = new Set()) {
     embedded += '\n/* ' + license.replaceAll('*/', '* /') + ' */\n';
   }
   const css = inherited ? inherited.css + '\n' + embedded : embedded;
-  const color = [...css.matchAll(/--bg:\s*(#[0-9a-f]{6})\s*;/gi)].at(-1)?.[1];
+  const lastHex = name => [...css.matchAll(new RegExp('--' + name + ':\\s*(#[0-9a-f]{6})\\s*;', 'gi'))].at(-1)?.[1];
+  const color = lastHex('bg');
   if (!color) throw new Error('主题 ' + key + ' 需要定义六位 HEX 背景色 --bg');
-  return { key, css, color };
+  // The status bar sits above the cover, so it takes a cover-like tone rather than the page background:
+  // the theme's dark ink when there is a cover photo (the page refines it from the photo), else the plain cover colour.
+  return { key, css, color, coverColor: lastHex('dark') || color, fallbackColor: lastHex('cover-fallback') || color };
 }
 
 function render({ template, client, layout, theme, trip, mode, cover, icon }) {
@@ -273,7 +276,7 @@ function render({ template, client, layout, theme, trip, mode, cover, icon }) {
     TITLE: html(trip.title),
     LAYOUT: layout,
     THEME: theme.css,
-    THEMECOLOR: theme.color,
+    THEMECOLOR: cover ? theme.coverColor : theme.fallbackColor,
     HERO: (trip.titleLines.length ? trip.titleLines : [trip.title]).map(html).join('<br>'),
     BADGE: html(trip.badge),
     SUBTITLE: html(trip.subtitle),
@@ -281,7 +284,7 @@ function render({ template, client, layout, theme, trip, mode, cover, icon }) {
     PILLS: [trip.dates, trip.days.length + ' DAYS', trip.style].filter(Boolean)
       .map(value => `<span class="pill">${html(value)}</span>`).join(''),
     ICON: icon ? `<link rel="icon" href="${icon}"><link rel="apple-touch-icon" href="${icon}">` : '',
-    COVER: cover ? `:root{--cover:url("${cover}")}` : '',
+    COVER: `:root{--status-tint:${cover ? theme.coverColor : theme.fallbackColor}}` + (cover ? `:root{--cover:url("${cover}")}` : ''),
     CREDIT: trip.coverCredit ? `<div class="cover-credit">${html(trip.coverCredit)}</div>` : '',
     DATA: data,
     CLIENT: client,

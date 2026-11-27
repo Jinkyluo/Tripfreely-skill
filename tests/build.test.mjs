@@ -101,6 +101,8 @@ try {
   execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, 'credit.json'), '--local', join(out, 'credit.html'), '--cover', join(root, 'assets/photos/malibu.jpg')], { stdio: 'pipe' });
   const credited = await readFile(join(out, 'credit.html'), 'utf8');
   check(credited.includes('--cover:url("data:image/jpeg;base64,') && credited.includes('<div class="cover-credit">照片：测试 · CC BY 2.0</div>'), '封面和封面署名');
+  check(credited.includes('<meta name="theme-color" content="#2E2926">') && credited.includes(':root{--status-tint:#2E2926}')
+    && (await buildTrip('no-cover', noPhotos)).includes('<meta name="theme-color" content="#797B70">') && client.includes('function tintStatusBarFromCover('), '状态栏跟封面同色，不用页面底色');
   const { theme, ...noTheme } = noPhotos;
   check(await buildTrip('old-theme', { ...noPhotos, theme: 'classic' }) === await buildTrip('no-theme', noTheme), '旧主题名自动改用笔记风格');
   console.log(ok + ' checks passed');
