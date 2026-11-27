@@ -139,7 +139,7 @@
 :root .navlink:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 
 /* Ledger: rounded button group, white fields and clear black totals. */
-:root .expense-btn,:root .bill-back{font-size:15px;font-weight:650;min-height:46px}
+:root .expense-btn{font-size:15px;font-weight:650;min-height:46px}
 :root .expense-modal{padding:22px}
 :root .expense-form input,:root .expense-form select{border-radius:999px;min-height:50px;padding:12px 16px}
 :root .expense-input{border-radius:16px}
@@ -152,7 +152,7 @@
 :root .bill-sort button.active{border:0;background:var(--paper);color:var(--ink);box-shadow:var(--knob-shadow)}
 :root .expense-category{font-weight:650}
 :root .expense-toast{box-shadow:var(--knob-shadow)}
-:root :is(.dbtn,.expense-btn,.bill-back,.bill-sort button,.stay-nav>span,.navpin,.trip-total-card){
+:root :is(.dbtn,.expense-btn,.bill-sort button,.stay-nav>span,.navpin,.trip-total-card){
   transition:background-color var(--motion-fade-duration) var(--motion-fade),
     color var(--motion-fade-duration) var(--motion-fade),
     box-shadow var(--motion-fade-duration) var(--motion-fade),
@@ -160,7 +160,7 @@
     transform var(--motion-spring-duration) var(--motion-spring);
 }
 :root .dbtn span{transition:color var(--motion-fade-duration) var(--motion-fade)}
-:root :is(.dbtn,.expense-btn,.bill-back,.bill-sort button,.trip-total-card):active{
+:root :is(.dbtn,.expense-btn,.bill-sort button,.trip-total-card):active{
   transform:scale(.95);transition-duration:var(--motion-press-duration)
 }
 :root .stay-nav:active>span,:root .navlink:active .navpin{
@@ -235,9 +235,9 @@
   :root .flight-clock{font-size:23px}
 }
 @media(prefers-reduced-motion:reduce){
-  :root :is(.dbtn,.dbtn span,.expense-btn,.bill-back,.bill-sort button,.stay-nav>span,.navpin,.trip-total-card),
+  :root :is(.dbtn,.dbtn span,.expense-btn,.bill-sort button,.stay-nav>span,.navpin,.trip-total-card),
   :root .bill-sort::before{transition:none}
-  :root :is(.dbtn,.expense-btn,.bill-back,.bill-sort button,.stay-nav>span,.navpin,.trip-total-card):active{transform:none}
+  :root :is(.dbtn,.expense-btn,.bill-sort button,.stay-nav>span,.navpin,.trip-total-card):active{transform:none}
   :root .dbtn.active,:root .expense-modal-backdrop:not(.is-hidden),
   :root .expense-modal-backdrop:not(.is-hidden) .expense-modal{animation:none}
 }
@@ -361,7 +361,7 @@
 :root .day-notes h3,:root .day-notes strong{font-size:15px;font-weight:500}
 :root .expense-modal h3,:root .bill-top h2{font-family:var(--font-heading);font-weight:500;letter-spacing:-.03em}
 :root .expense-modal h3{font-size:24px}
-:root .expense-btn,:root .bill-back{font-size:15px;font-weight:500;min-height:46px}
+:root .expense-btn{font-size:15px;font-weight:500;min-height:46px}
 :root .expense-form label{font-weight:500}
 :root .expense-category{font-weight:500}
 :root .bill-section-title,:root .trip-total-title{font-weight:500}
@@ -393,7 +393,7 @@
 :root .dot{background:var(--blue)}
 :root .trip-total-icon{width:46px;height:46px;border-radius:14px;background:rgba(46,41,38,.06);color:var(--ink)}
 :root .trip-total-icon .line-icon{width:22px;height:22px}
-/* Trip total: a white card like the others, with a chevron hinting it opens the full bill. */
+/* Trip total: a white card like the others; the subtitle says it opens the full bill. */
 :root .trip-total-card{position:relative;box-shadow:var(--card-shadow)}
 
 /* Monoline travel symbols replace emoji visually; original data remains intact. */
@@ -409,20 +409,20 @@
 /* White floating cards share one inset, matching the Symmetry task card (20px 22px). */
 :root :is(.stay-card,.flight-card,.expense-day-card,.packing-group){padding:20px 22px}
 :root .day-notes ul{font-size:14px}
-:root .expense-btn:not(.primary),:root .bill-back{background:var(--paper);color:var(--ink)}
+:root .expense-btn:not(.primary){background:var(--paper);color:var(--ink)}
 :root .expense-btn.primary{background:var(--dark);color:var(--on-dark)}
 :root .expense-btn:disabled{opacity:.55;cursor:default}
-:root :is(.expense-btn,.bill-back,.stay-nav>span,.navpin){
+:root :is(.expense-btn,.stay-nav>span,.navpin){
   transition:background-color var(--motion-hover-duration) ease,border-color var(--motion-hover-duration) ease;
 }
-:root :is(.dbtn,.expense-btn,.bill-back,.bill-sort button,.trip-total-card):active{transform:none}
+:root :is(.dbtn,.expense-btn,.bill-sort button,.trip-total-card):active{transform:none}
 :root .stay-nav:active>span,:root .navlink:active .navpin{transform:none}
 @media(hover:hover){
-  :root .expense-btn:not(.primary):not(:disabled):hover,:root .bill-back:hover{background:var(--button-hover);color:var(--ink)}
+  :root .expense-btn:not(.primary):not(:disabled):hover{background:var(--button-hover);color:var(--ink)}
   :root .expense-btn.primary:not(:disabled):hover{background:var(--dark-hover);border-color:var(--dark-hover);color:var(--on-dark)}
   :root .stay-nav:hover>span,:root .navlink:hover .navpin{background:var(--nav-hover);color:var(--nav-ink)}
 }
-:root .expense-btn:focus-visible,:root .bill-back:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
+:root .expense-btn:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 :root .navlink:focus-visible .navpin,:root .stay-nav:focus-visible>span{outline:2px solid var(--field-focus);outline-offset:2px}
 @keyframes note-modal-rise{from{transform:translateY(8px)}to{transform:none}}
 :root .expense-modal-backdrop:not(.is-hidden) .expense-modal{animation:note-modal-rise var(--motion-spring-duration) var(--motion-spring),travel-modal-fade var(--motion-fade-duration) var(--motion-fade)}
@@ -440,7 +440,7 @@
 }
 @media(max-width:350px){:root .flight-clock{font-size:23px}:root :is(.stay-card,.flight-card,.expense-day-card,.packing-group){padding:18px 16px}}
 @media(prefers-reduced-motion:reduce){
- :root :is(.expense-btn,.bill-back,.stay-nav>span,.navpin){transition:none}
+ :root :is(.expense-btn,.stay-nav>span,.navpin){transition:none}
  :root .expense-modal-backdrop:not(.is-hidden) .expense-modal{animation:none}
  :root .expense-toast{transition:none}
 }

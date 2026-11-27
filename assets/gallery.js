@@ -95,7 +95,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   tile(expenses,'费用编辑、分类、拖拽与删除','expense-row.editing',[copy('.expense-day-card')],'wide');
   tile(expenses,'全程总额','trip-total-card',[total]);
   sampleExpenses(dayIndex);
-  sampleBill(false);const receipt=copy('.bill-receipt',true);
+  sampleBill(false);const receipt=copy('.bill-print',true);
   sampleBill(true);const categoryContent=q('#billContent').innerHTML;
   const dayContent=receipt.querySelector('#billContent').innerHTML;
   const categoryButton=receipt.querySelector('#billByCategoryBtn'),dayButton=receipt.querySelector('#billByDayBtn');

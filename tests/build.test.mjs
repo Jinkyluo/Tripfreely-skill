@@ -55,6 +55,30 @@ try {
   };
   check(local.includes("essentials: '必带物品'") && !local.includes('packing-count'), '物品清单分组叫「必带物品」，不显示已准备计数');
   check(!local.includes('expense-actions') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?id="expenseEditSaveBtn"[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local), '记账的编辑和「记一笔」都在日账单卡片里');
+  // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
+  check(!local.includes('trip-total-arrow') && local.includes('<div class="bill-print"><div class="bill-slot"')
+    && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');
+  // Excel 导出：在 Node 里跑浏览器端的 xlsx 生成代码，检查 zip 结构、CRC、转义和合计行
+  const xlsxSource = client.slice(client.indexOf('  const crcTable'), client.indexOf('  async function exportBill'));
+  const sampleRows = [
+    { name: '午饭 <&"', category: '餐饮', cents: 12850, day: { date: '1/1 周五', label: 'D1', city: '暹罗' } },
+    { name: '机票', category: '交通', cents: 135600, day: { date: '1/1 周五', label: 'D1', city: '暹罗' } }];
+  const billXlsx = new Function('data', 'groupedRows', 'sum', xlsxSource + '; return billXlsx;')(
+    { trip: { currency: 'CNY' } }, () => sampleRows, rows => rows.reduce((t, r) => t + r.cents, 0));
+  const zipBytes = Buffer.from(await billXlsx().arrayBuffer());
+  const entries = {};
+  for (let at = 0; zipBytes.readUInt32LE(at) === 0x04034b50;) {
+    const size = zipBytes.readUInt32LE(at + 18), nameLength = zipBytes.readUInt16LE(at + 26);
+    const name = zipBytes.toString('utf8', at + 30, at + 30 + nameLength);
+    const body = zipBytes.subarray(at + 30 + nameLength, at + 30 + nameLength + size);
+    entries[name] = { crc: zipBytes.readUInt32LE(at + 14), text: body.toString('utf8'), body };
+    at += 30 + nameLength + size;
+  }
+  const { crc32 } = await import('node:zlib');
+  check(['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml', 'xl/worksheets/sheet1.xml'].every(n => entries[n])
+    && (!crc32 || Object.values(entries).every(e => crc32(e.body) === e.crc)), 'Excel 导出是完整的 xlsx 包');
+  const sheet = entries['xl/worksheets/sheet1.xml'].text;
+  check(sheet.includes('<t>午饭 &lt;&amp;&quot;</t>') && sheet.includes('<v>128.5</v>') && /<row r="4">.*?<t>合计<\/t>.*?<v>1484.5<\/v>/.test(sheet), 'Excel 每笔一行、转义并带合计');
   // 封面署名显示在封面角落
   await writeFile(join(out, 'credit.json'), JSON.stringify({ ...noPhotos, coverCredit: '照片：测试 · CC BY 2.0' }));
   execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, 'credit.json'), '--local', join(out, 'credit.html'), '--cover', join(root, 'assets/photos/malibu.jpg')], { stdio: 'pipe' });

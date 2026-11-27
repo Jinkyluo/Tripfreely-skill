@@ -519,7 +519,217 @@
     bill.classList.toggle('is-hidden', !open);
     strip.classList.toggle('is-hidden', open || mode === 'packing');
     if (open) renderBill();
-    if (open && scroll) bill.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!open) closeExportMenu();
+    // Replay the print-out each time the bill opens.
+    bill.classList.remove('is-printing');
+    if (open) { void bill.offsetWidth; bill.classList.add('is-printing'); }
+    // Land with the printer slot just under the pinned tabs.
+    if (open && scroll) {
+      const top = bill.getBoundingClientRect().top + window.scrollY - (dayNav?.offsetHeight || 0) - 8;
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  }
+
+  // ---- Bill export: PNG long image drawn on a canvas, or an .xlsx built in the browser. ----
+  const exportMenu = byId('billExportMenu');
+  const exportButton = byId('billExportBtn');
+  function closeExportMenu() {
+    if (!exportMenu) return;
+    exportMenu.hidden = true;
+    exportButton.setAttribute('aria-expanded', 'false');
+  }
+  function billFileName(ext) {
+    const name = (data.trip.title || '旅行').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    return `${name}-账单.${ext}`;
+  }
+  function downloadBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  function billGroups() {
+    const rows = groupedRows();
+    const groups = billMode === 'day'
+      ? days.map(day => ({ title: day.date + (day.city ? ' · ' + day.city : ''), rows: rows.filter(row => row.day.id === day.id),
+          meta: row => `${row.day.label} · ${row.category}` }))
+      : categories.map(category => ({ title: category, rows: rows.filter(row => row.category === category),
+          meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}` }));
+    return { rows, groups: groups.filter(group => group.rows.length) };
+  }
+
+  async function billPng() {
+    await document.fonts?.ready;
+    const { rows, groups } = billGroups();
+    const css = getComputedStyle(document.documentElement);
+    const color = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const ink = color('--ink', '#2e2926'), muted = color('--muted', '#8a8580');
+    const paper = color('--paper', '#fff'), bg = color('--bg', '#f4f1ec'), line = color('--receipt-line', '#dcdcd9');
+    const body = getComputedStyle(document.body).fontFamily;
+    const heading = css.getPropertyValue('--font-heading').trim() || body;
+    const W = 420, pad = 26, inner = W - pad * 2 - 24, scale = 3;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const font = (size, weight = 400, family = body) => { ctx.font = `${weight} ${size}px ${family}`; };
+    const wrap = (text, width) => {
+      const out = []; let lineText = '';
+      for (const ch of String(text)) {
+        if (ctx.measureText(lineText + ch).width > width && lineText) { out.push(lineText); lineText = ch; } else lineText += ch;
+      }
+      return out.concat(lineText ? [lineText] : []);
+    };
+    // Lay out once to measure the height, then draw.
+    const ops = [];
+    let y = 0;
+    const text = (value, x, size, opts = {}) => ops.push({ type: 'text', value, x, y: y + size, size, ...opts });
+    const dash = () => { ops.push({ type: 'dash', y }); };
+    const badge = document.querySelector('.bill-top h2')?.textContent.trim() || data.trip.title || '';
+    const footer = [...document.querySelectorAll('.bill-footer')].at(-1)?.innerText.split('\n').map(t => t.trim()).filter(Boolean) || [];
+    y += 34;
+    font(22, 500, heading);
+    for (const part of wrap(badge, inner)) { text(part, W / 2, 22, { weight: 500, family: heading, align: 'center' }); y += 30; }
+    text('完整账单', W / 2, 12, { color: muted, align: 'center' }); y += 30;
+    dash(); y += 20;
+    text('全程总金额', pad + 12, 12, { color: muted, weight: 600, y: y + 24 });
+    text(money(sum(rows)), W - pad - 12, 30, { weight: 600, align: 'right', y: y + 26 });
+    y += 40; dash(); y += 4;
+    if (!groups.length) { y += 22; text('当前还没有费用记录', W / 2, 13, { color: muted, align: 'center' }); y += 30; }
+    for (const group of groups) {
+      y += 16;
+      text(group.title, pad + 12, 13, { weight: 700 });
+      text(money(sum(group.rows)), W - pad - 12, 13, { weight: 700, align: 'right' });
+      y += 30;
+      for (const row of group.rows) {
+        font(13);
+        const cost = money(row.cents);
+        const costWidth = ctx.measureText(cost).width;
+        const names = wrap(row.name, inner - costWidth - 14);
+        text(cost, W - pad - 12, 13, { align: 'right' });
+        for (const part of names) { text(part, pad + 12, 13); y += 19; }
+        font(11);
+        for (const part of wrap(group.meta(row), inner)) { text(part, pad + 12, 11, { color: muted }); y += 16; }
+        y += 14;
+      }
+      dash();
+    }
+    y += 16;
+    for (const part of footer) { text(part, W / 2, 11, { color: muted, align: 'center' }); y += 18; }
+    y += 22;
+    const H = Math.ceil(y + 40);
+    canvas.width = W * scale; canvas.height = H * scale;
+    ctx.scale(scale, scale);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // Receipt paper with a torn bottom edge.
+    const top = 14, bottom = H - 20, left = pad - 2, right = W - pad + 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(46,41,38,.12)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(right, top); ctx.lineTo(right, bottom);
+    for (let x = right, up = true; x > left; x -= 9, up = !up) ctx.lineTo(Math.max(left, x - 9), up ? bottom - 9 : bottom);
+    ctx.lineTo(left, top); ctx.closePath(); ctx.fillStyle = paper; ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = ink;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(pad - 14, 4, W - pad * 2 + 28, 20, 10) : ctx.rect(pad - 14, 4, W - pad * 2 + 28, 20); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(pad, 12, W - pad * 2, 4);
+    ctx.textBaseline = 'alphabetic';
+    for (const op of ops) {
+      if (op.type === 'dash') {
+        ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(pad + 12, op.y + 14 + .5); ctx.lineTo(W - pad - 12, op.y + 14 + .5); ctx.stroke();
+        ctx.setLineDash([]);
+        continue;
+      }
+      font(op.size, op.weight || 400, op.family || body);
+      ctx.fillStyle = op.color || ink;
+      ctx.textAlign = op.align || 'left';
+      ctx.fillText(op.value, op.x, op.y + 14);
+    }
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  }
+
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (const b of bytes) c = crcTable[(c ^ b) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  // Minimal uncompressed zip, enough for an .xlsx package.
+  function zip(files) {
+    const encoder = new TextEncoder();
+    const chunks = [], central = [];
+    let offset = 0;
+    for (const [name, content] of Object.entries(files)) {
+      const nameBytes = encoder.encode(name), body = encoder.encode(content), crc = crc32(body);
+      const header = new DataView(new ArrayBuffer(30));
+      [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, body.length, 4], [22, body.length, 4], [26, nameBytes.length, 2], [28, 0, 2]]
+        .forEach(([at, value, size]) => size === 4 ? header.setUint32(at, value, true) : header.setUint16(at, value, true));
+      const entry = new DataView(new ArrayBuffer(46));
+      [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, body.length, 4], [24, body.length, 4], [28, nameBytes.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, offset, 4]]
+        .forEach(([at, value, size]) => size === 4 ? entry.setUint32(at, value, true) : entry.setUint16(at, value, true));
+      chunks.push(header, nameBytes, body);
+      central.push(entry, nameBytes);
+      offset += 30 + nameBytes.length + body.length;
+    }
+    const size = central.reduce((total, part) => total + part.byteLength, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    [[0, 0x06054b50, 4], [8, central.length / 2, 2], [10, central.length / 2, 2], [12, size, 4], [16, offset, 4]]
+      .forEach(([at, value, bytes]) => bytes === 4 ? end.setUint32(at, value, true) : end.setUint16(at, value, true));
+    return new Blob([...chunks, ...central, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function billXlsx() {
+    const rows = groupedRows();
+    const xml = value => String(value).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[ch]);
+    const col = index => String.fromCharCode(65 + index);
+    const cell = (value, r, c, style = 0) => typeof value === 'number'
+      ? `<c r="${col(c)}${r}" s="${style || 2}"><v>${value}</v></c>`
+      : `<c r="${col(c)}${r}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t>${xml(value)}</t></is></c>`;
+    const table = [['日期', '第几天', '城市', '分类', '项目', `金额（${data.trip.currency}）`]]
+      .concat(rows.map(row => [row.day.date, row.day.label, row.day.city || '', row.category, row.name, row.cents / 100]))
+      .concat([['合计', '', '', '', '', sum(rows) / 100]]);
+    const sheetRows = table.map((values, i) => {
+      const style = i === 0 || i === table.length - 1 ? 1 : 0;
+      return `<row r="${i + 1}">${values.map((value, c) => cell(value, i + 1, c, style && typeof value === 'number' ? 3 : style)).join('')}</row>`;
+    }).join('');
+    const ns = 'http://schemas.openxmlformats.org';
+    return zip({
+      '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+      '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets><sheet name="账单" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+      'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+      'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${ns}/spreadsheetml/2006/main"><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="4" width="10" customWidth="1"/><col min="5" max="5" width="32" customWidth="1"/><col min="6" max="6" width="14" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`,
+    });
+  }
+  async function exportBill(kind) {
+    closeExportMenu();
+    try {
+      if (kind === 'xlsx') {
+        downloadBlob(billXlsx(), billFileName('xlsx'));
+        toast('已导出 Excel 表格');
+        return;
+      }
+      const blob = await billPng();
+      if (!blob) throw new Error('png');
+      const preview = byId('billPreview');
+      const url = URL.createObjectURL(blob);
+      const old = byId('billPreviewImg').src;
+      if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+      byId('billPreviewImg').src = url;
+      const save = byId('billPreviewSave');
+      save.href = url;
+      save.download = billFileName('png');
+      preview.classList.remove('is-hidden');
+      byId('billPreviewClose').focus();
+    } catch {
+      toast('导出没有成功，请再试一次');
+    }
   }
 
   function renderExpenses() {
@@ -1132,6 +1342,23 @@
     }
   });
   byId('billBackBtn').addEventListener('click', () => showBill(false));
+  exportButton.addEventListener('click', event => {
+    event.stopPropagation();
+    exportMenu.hidden = !exportMenu.hidden;
+    exportButton.setAttribute('aria-expanded', String(!exportMenu.hidden));
+    if (!exportMenu.hidden) exportMenu.querySelector('button').focus();
+  });
+  exportMenu.addEventListener('click', event => {
+    const choice = event.target.closest('[data-export]');
+    if (choice) exportBill(choice.dataset.export);
+  });
+  document.addEventListener('click', event => { if (!event.target.closest('.bill-fab')) closeExportMenu(); });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (!byId('billPreview').classList.contains('is-hidden')) byId('billPreview').classList.add('is-hidden');
+    else if (!exportMenu.hidden) { closeExportMenu(); exportButton.focus(); }
+  });
+  byId('billPreviewClose').addEventListener('click', () => byId('billPreview').classList.add('is-hidden'));
   byId('billByDayBtn').addEventListener('click', () => { billMode = 'day'; renderBill(); });
   byId('billByCategoryBtn').addEventListener('click', () => { billMode = 'category'; renderBill(); });
   window.addEventListener('online', refresh);
