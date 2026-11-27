@@ -52,3 +52,4 @@ body.gallery-page{background:var(--bg)}
 .gallery-stage .bill-print{margin:0}
 .gallery-stage>.expense-btn{justify-self:start}
 .gallery-bill-png{display:block;width:100%;max-width:360px;margin:0 auto;border-radius:6px}
+.gallery-stage :is(.shell,.expense-view,.packing-view){min-height:0}

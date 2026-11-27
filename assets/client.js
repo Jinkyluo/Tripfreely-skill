@@ -12,13 +12,25 @@
     const markStuck = () => dayNav.classList.toggle('is-stuck', dayNav.getBoundingClientRect().top <= 0 && window.scrollY > 0);
     window.addEventListener('scroll', markStuck, { passive: true });
     markStuck();
+    if (window.ResizeObserver) new ResizeObserver(syncNavHeight).observe(dayNav);
+    syncNavHeight();
   }
-  // After switching day or tab from the pinned bar, start the new content right under it.
-  function revealBelowNav() {
-    if (!dayNav?.classList.contains('is-stuck')) return;
+  // The content below uses the bar's height for its minimum height (the date row hides on the packing tab).
+  function syncNavHeight() {
+    if (dayNav) document.documentElement.style.setProperty('--day-nav-h', dayNav.offsetHeight + 'px');
+  }
+  // Scroll position at which the bar pins to the top.
+  function navPinPoint() {
     const main = dayNav.parentElement;
-    const start = main.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(main).paddingTop);
-    if (window.scrollY > start) window.scrollTo({ top: start, behavior: 'auto' });
+    return main.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(main).paddingTop);
+  }
+  // Switch day or tab without the page jumping: if the bar was pinned before the switch, every tab lands at the
+  // same spot afterwards, the bar pinned and the new content starting right under it; otherwise the page stays put.
+  function switchKeepingNav(change) {
+    const pinned = Boolean(dayNav) && window.scrollY >= navPinPoint() - 1;
+    change();
+    syncNavHeight();
+    if (pinned) window.scrollTo({ top: navPinPoint(), behavior: 'instant' });
   }
   const modeTabs = document.querySelector('.mode-tabs');
   const itineraryView = document.querySelector('.shell');
@@ -825,6 +837,10 @@
   }
 
   function setMode(next) {
+    switchKeepingNav(() => applyMode(next));
+  }
+
+  function applyMode(next) {
     mode = next;
     updateModeTabs(modeTabs, next);
     itineraryView.classList.toggle('is-hidden', next !== 'trip');
@@ -832,7 +848,6 @@
     packingView.classList.toggle('is-hidden', next !== 'packing');
     showBill(false);
     if (next === 'expenses') renderExpenses();
-    revealBelowNav();
   }
 
   function localLedger() {
@@ -1200,11 +1215,12 @@
     button.innerHTML = `<strong>${html(day.date)}</strong><span>${html(day.label)}</span>`;
     button.addEventListener('click', () => {
       if (index === activeIndex || !abandonDraft()) return;
-      activeIndex = index;
-      renderItinerary();
-      if (mode === 'expenses') renderExpenses();
+      switchKeepingNav(() => {
+        activeIndex = index;
+        renderItinerary();
+        if (mode === 'expenses') renderExpenses();
+      });
       button.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      revealBelowNav();
     });
     strip.append(button);
   });

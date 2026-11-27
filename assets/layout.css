@@ -1,6 +1,8 @@
 :root{color-scheme:var(--color-scheme);--sheet-overlap:calc(var(--sheet-radius) + 10px);--date-radius:12px}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
+/* No grey flash on tap: tabs have their sliding underline and buttons their own hover/active states. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* Tab switches set the scroll position themselves; the browser's scroll anchoring would shift it again. */
+html{scroll-behavior:smooth;overflow-anchor:none}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body)}
 .hero{position:relative;min-height:520px;display:flex;align-items:flex-end;background:var(--cover-overlay),var(--cover,var(--cover-fallback)) center 50%/cover no-repeat}
 /* Photo or map credit, tucked into the cover corner just above the content sheet. */
@@ -19,6 +21,9 @@ main{width:min(1160px,92vw);margin:auto;padding:36px 0 60px}
 /* Tabs and date buttons stay pinned while scrolling so switching is always one tap away. */
 .day-nav{position:sticky;top:0;z-index:30;background:var(--bg);margin:0 -4vw;padding:8px 4vw 0;transition:box-shadow 200ms ease}
 .day-nav.is-stuck{box-shadow:0 1px 0 var(--line)}
+/* Without the date row (packing tab) the tabs' bottom margin would leak below the bar and push that tab's content lower. */
+.day-nav{display:flow-root}
+.day-nav:has(> .strip.is-hidden) .mode-tabs{margin-bottom:0}
 @media(prefers-reduced-motion:reduce){.day-nav{transition:none}}
 .strip{display:flex;gap:8px;overflow:auto;padding:2px 2px 13px;scroll-snap-type:x proximity}
 .dbtn{flex:0 0 auto;min-width:94px;border:var(--control-border);border-radius:var(--date-radius);padding:10px 11px;background:var(--paper);color:var(--ink);text-align:left;cursor:pointer;scroll-snap-align:center;box-shadow:var(--control-shadow)}
@@ -125,7 +130,10 @@ main{width:92vw;padding:27px 0 46px}
 .mode-tab.active{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.mode-tabs::after{transition:none}}
 
-.packing-view{margin-top:6px}
+.packing-view{border-top:1px solid var(--line);margin-top:13px;padding-top:25px}
+/* Each tab's content is at least one screen tall below the pinned bar, so any tab can scroll to where the bar
+   pins; switching tabs then never forces the page back up to the cover. */
+.shell,.expense-view,.packing-view{min-height:calc(100svh - var(--day-nav-h, 0px))}
 .packing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
 .packing-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 .packing-head-actions{display:flex;align-items:center;gap:8px}
@@ -269,7 +277,7 @@ main{width:92vw;padding:27px 0 46px}
 .expense-toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:780px){
   .mode-tabs{--mode-gap:20px;margin-bottom:14px}
-  .expense-view{padding-top:21px}
+  .expense-view,.packing-view{padding-top:21px}
   .expense-day-card{padding:17px}
 .expense-day-card h2{font-size:30px}
   .expense-row.editing{grid-template-columns:28px minmax(0,1fr) 86px 88px 32px;gap:7px}

@@ -95,7 +95,7 @@
 :root .dbtn strong{font-weight:650}
 :root .dbtn.active{background-color:var(--dark);color:var(--on-dark);box-shadow:0 3px 9px rgba(20,20,20,.10)}
 :root .dbtn.active span{color:var(--on-dark-muted)}
-:root .shell,:root .expense-view{border-top:0;margin-top:4px;padding-top:20px}
+:root .shell,:root .expense-view,:root .packing-view{border-top:0;margin-top:4px;padding-top:20px}
 :root .head h2,:root .expense-day-card h2{font-weight:700;letter-spacing:-.04em}
 :root h1{font-weight:740;letter-spacing:-.045em}
 :root .dot{background:var(--selection)}
