@@ -973,7 +973,7 @@
   }
 
   function mountPacking(view, storageKey) {
-    const groups = { essentials: '必带物品', suggested: '建议携带' };
+    const groups = { essentials: '必备事项', suggested: '建议事项' };
     const defaults = Object.keys(groups).flatMap(group => data.trip.packing[group].map(name => ({
       id: 'default:' + group + ':' + name, group, name,
     })));
@@ -1016,9 +1016,9 @@
           <p class="packing-edit-error" role="alert" hidden></p>
           <ul class="packing-items"></ul>
           <details class="packing-add">
-            <summary>＋ 新增物品</summary>
+            <summary>＋ 新增事项</summary>
             <form class="packing-form">
-              <input name="item" maxlength="60" required aria-label="${title}名称" placeholder="物品名称">
+              <input name="item" maxlength="60" required aria-label="${title}名称" placeholder="例如：换汇、订餐厅">
               <button type="submit">添加</button>
             </form>
           </details>
@@ -1045,11 +1045,11 @@
         const rows = draft ? [...draft.items].map(([id, name]) => ({ id, name })) : entriesInGroup;
         section.querySelector('.packing-items').innerHTML = rows.length ? rows.map(item => `
           <li class="packing-item" data-packing-item="${html(item.id)}">${draft ? `
-            <input class="packing-rename" type="text" maxlength="60" aria-label="物品名称" value="${html(item.name)}">
+            <input class="packing-rename" type="text" maxlength="60" aria-label="事项名称" value="${html(item.name)}">
             <button class="packing-delete" type="button" aria-label="删除 ${html(item.name)}"><span aria-hidden="true">−</span></button>` : `
             <label><input class="packing-check" type="checkbox" ${state.checked.includes(item.id) ? 'checked' : ''}>
               <span class="packing-check-mark" aria-hidden="true"></span><span class="packing-name">${html(item.name)}</span></label>`}
-          </li>`).join('') : '<li class="packing-empty">暂无物品</li>';
+          </li>`).join('') : '<li class="packing-empty">暂无事项</li>';
       }
     }
 
@@ -1084,7 +1084,7 @@
       const renamed = new Map([...draft.items].map(([id, name]) => [id, name.trim()])
         .filter(([id, name]) => name !== draft.original.get(id)));
       if ([...renamed.values()].includes('')) {
-        editError(section, '请填写物品名称');
+        editError(section, '请填写事项名称');
         [...section.querySelectorAll('.packing-rename')].find(input => !input.value.trim())?.focus();
         return;
       }
@@ -1105,7 +1105,7 @@
         drafts.delete(group);
       });
       if (!saved) {
-        editError(section, '这一类已有同名物品，请换个名称');
+        editError(section, '这一类已有同名事项，请换个名称');
         return;
       }
       editError(section);
@@ -1177,7 +1177,7 @@
       const name = input.value.trim();
       const group = form.closest('[data-packing-group]').dataset.packingGroup;
       if (!name) {
-        input.setCustomValidity('请输入物品名称');
+        input.setCustomValidity('请输入事项名称');
         input.reportValidity();
         return;
       }
@@ -1188,7 +1188,7 @@
       if (added) {
         form.reset();
       } else {
-        input.setCustomValidity('这一类已经有这个物品');
+        input.setCustomValidity('这一类已经有这个事项');
         input.reportValidity();
       }
     });

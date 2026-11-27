@@ -65,7 +65,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   const packing = copy('#packingView');
   samplePacking(packing);
   const packingAdd=packing.querySelector('.packing-add');if(packingAdd)packingAdd.open=true;
-  tile(nav,'物品清单','packing-view',[packing],'wide');
+  tile(nav,'个人清单','packing-view',[packing],'wide');
 
   const itinerary=section('03 / 行程组件','航班、住宿、时间轴、景点照片及当日提示，使用真实示例数据。');
   if(found(d=>d.flight)){select(d=>d.flight&&d.flight.airportTime);tile(itinerary,'航班卡片','flight-card',[copy('#flightCard')]);}
