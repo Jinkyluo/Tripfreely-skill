@@ -623,17 +623,20 @@
     canvas.width = W * scale; canvas.height = H * scale;
     ctx.scale(scale, scale);
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    // Receipt paper with a torn bottom edge.
-    const top = 14, bottom = H - 20, left = pad - 2, right = W - pad + 2;
+    // Printer slot first, then the paper over its lower lip, starting at the slit.
+    ctx.fillStyle = ink;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(pad - 14, 4, W - pad * 2 + 28, 20, 10) : ctx.rect(pad - 14, 4, W - pad * 2 + 28, 20); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(pad, 12, W - pad * 2, 4);
+    const top = 16, bottom = H - 20, left = pad - 2, right = W - pad + 2;
     ctx.save();
     ctx.shadowColor = 'rgba(46,41,38,.12)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
     ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(right, top); ctx.lineTo(right, bottom);
     for (let x = right, up = true; x > left; x -= 9, up = !up) ctx.lineTo(Math.max(left, x - 9), up ? bottom - 9 : bottom);
     ctx.lineTo(left, top); ctx.closePath(); ctx.fillStyle = paper; ctx.fill();
     ctx.restore();
-    ctx.fillStyle = ink;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(pad - 14, 4, W - pad * 2 + 28, 20, 10) : ctx.rect(pad - 14, 4, W - pad * 2 + 28, 20); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(pad, 12, W - pad * 2, 4);
+    const lip = ctx.createLinearGradient(0, top, 0, top + 10);
+    lip.addColorStop(0, 'rgba(0,0,0,.14)'); lip.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lip; ctx.fillRect(left, top, right - left, 10);
     ctx.textBaseline = 'alphabetic';
     for (const op of ops) {
       if (op.type === 'dash') {
