@@ -4,6 +4,15 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 记一笔再精简：去掉日期，归属写进选项，项目可不填
+
+- 用户觉得上一版太丑，提了三点：
+  - `assets/layout.css`：「记一笔」不再显示右侧的日期小字，标题改为 19px；金额框去掉数字增减箭头。
+  - `assets/template.html`：归属选项改为「全员均摊 / 个人开销」，去掉下方说明小字。`assets/client.js` 删除 `updateOwnerHint`，`assets/layout.css` 删除 `.expense-owner-hint`。
+  - `assets/client.js`：项目可以不填，留空时用所选分类做名称，提示改为「项目（可不填）」，只校验金额。日账单里，名称和分类相同时不再重复显示分类胶囊。
+- `SKILL.md`、`references/trip-format.md`、`references/note-theme.md` 已同步。`tests/build.test.mjs` 里 Codex 的可见视口测试不再依赖已删除的说明元素。
+- 测试：三组共 68 项通过。两人多人账单的 Claude 测试页（模拟数据库）里试过：只填金额、选「餐饮」后保存，记为「餐饮 ¥128」，名称后面没有重复的分类胶囊。测试文件和本机记录已删除。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 记一笔压进一屏：金额在前，字段更紧凑
 
 - 用户在 iPhone 上看到「记一笔」超出屏幕，要求控制在一屏内，并把费用放第一，后面依次是名称、分类、归属。这一版沿用了 Codex 上一条的结构：面板跟随可见视口，标题和按钮固定，字段区单独滚动。

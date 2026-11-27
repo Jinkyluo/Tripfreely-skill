@@ -961,7 +961,7 @@
       }).join('');
     } else {
       rowsEl.innerHTML = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
-        <span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span>${multi
+        ${row.name === row.category ? '' : `<span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span>`}${multi
           ? `<span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(row.personal ? '个人' : (members.includes(row.by) ? row.by : '未指定'))}</span>` : ''}</div>
         <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
     }
@@ -1552,20 +1552,11 @@
     const ownerField = byId('expenseOwnerField');
     ownerField.hidden = !(multi && me);
     if (multi && me) {
-      byId('expenseOwnerMe').textContent = '个人';
       const owner = readStore(ownerKey) === 'me' ? 'me' : 'shared';
       byId('expenseAddForm').elements.expenseOwner.value = owner;
-      updateOwnerHint();
     }
     modal(addDialog, true, byId('expenseNewCost'));
   });
-  function updateOwnerHint() {
-    const owner = byId('expenseAddForm').elements.expenseOwner.value;
-    byId('expenseOwnerHint').textContent = owner === 'me'
-      ? '只记在这台设备上，别人看不到，也不参与均摊。'
-      : `记在 ${me} 名下，算作 ${me} 垫付，${members.length} 人均摊。`;
-  }
-  byId('expenseOwnerField').addEventListener('change', updateOwnerHint);
   // The amount comes first; its Enter key moves on to the item name instead of submitting.
   byId('expenseNewCost').addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing) return;
@@ -1580,11 +1571,12 @@
     if (busy) return;
     const buttons = [...event.currentTarget.querySelectorAll('[type="submit"]')];
     const more = event.submitter?.value === 'more';
-    const name = byId('expenseNewName').value.trim();
     const category = event.currentTarget.elements.expenseNewCategory.value;
+    // The item name is optional; left empty it takes the category's name.
+    const name = byId('expenseNewName').value.trim() || category;
     const cents = parseAmount(byId('expenseNewCost').value);
-    if (!name || cents === null) {
-      toast('请输入项目名称和有效金额');
+    if (cents === null) {
+      toast('请输入有效金额');
       return;
     }
     const dayId = activeDay().id;

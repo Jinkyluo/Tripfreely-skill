@@ -273,13 +273,17 @@ main{width:92vw;padding:27px 0 46px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* 记一笔 fits one screen above the keyboard: amount first and large, then item, category, owner; the field
    labels are read by screen readers only, the inputs and chips speak for themselves. */
-#expenseModalBackdrop .expense-modal-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+#expenseModalBackdrop .expense-modal-head{display:flex;align-items:center;min-height:36px;margin-bottom:12px}
+#expenseModalBackdrop .expense-modal-head p{display:none}
+:root #expenseModalBackdrop .expense-modal-head h3{font-size:19px;line-height:1.3}
 #expenseModalBackdrop .expense-modal-head h3,#expenseModalBackdrop .expense-modal-head p{margin:0}
 #expenseModalBackdrop .expense-form-fields{gap:10px}
 #expenseModalBackdrop .expense-amount input{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 #expenseModalBackdrop .category-seg span{min-height:36px}
 :root #expenseModalBackdrop .expense-form-fields input:not([type="radio"]){min-height:46px;padding-top:10px;padding-bottom:10px}
-#expenseModalBackdrop .expense-owner-hint{margin:0}
+/* Plain amount field: no number spinners. */
+#expenseNewCost{-moz-appearance:textfield;appearance:textfield}
+#expenseNewCost::-webkit-inner-spin-button,#expenseNewCost::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .expense-form label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
 /* New-expense category: five separate capsules in one row, one tap to choose; the chosen one turns dark,
    the same "current" cue as the selected date button. */
@@ -297,7 +301,6 @@ main{width:92vw;padding:27px 0 46px}
 .category-seg.owner-seg{grid-template-columns:repeat(2,minmax(0,1fr))}
 .category-seg.who-seg{display:flex;flex-wrap:wrap}
 .category-seg.who-seg span{padding:0 18px}
-.expense-owner-hint{margin:2px 0 0;font-size:12px;line-height:1.5;color:var(--muted);font-weight:400}
 .expense-me{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:13px;color:var(--muted)}
 .expense-me strong{color:var(--ink);font-weight:600}
 .expense-me button{min-height:32px;margin-left:2px;padding:0 6px;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
