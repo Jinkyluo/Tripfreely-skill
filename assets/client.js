@@ -96,6 +96,9 @@
   // this device. A one-person or local guide keeps the plain ledger.
   let members = Array.isArray(data.trip.members) ? data.trip.members : [];
   const multi = members.length >= 2 && data.mode !== 'local';
+  // split: false keeps one shared book for a family or couple: rows still note who logged them, but there are no
+  // personal rows, no 全员/个人 choice and no AA settlement.
+  const splitOn = multi && data.trip.split !== false;
   const meKey = 'travel-guide-me-v1:' + data.trip.id;
   const personalKey = 'travel-guide-personal-v1:' + data.trip.id;
   const ownerKey = 'travel-guide-owner-v1:' + data.trip.id;
@@ -642,7 +645,7 @@
   // Rows shown for a day: the shared ledger plus, on multi-person trips, my personal rows from this device.
   function visibleRows(day) {
     const shared = ledger[day.id]?.rows || [];
-    if (!multi || !me) return shared;
+    if (!splitOn || !me) return shared;
     const personal = (personalLedger()[day.id] || []).map(row => ({ ...row, personal: true }));
     return [...shared, ...personal];
   }
@@ -651,9 +654,11 @@
   // split, not as two different people.
   function ownerLabel(row) {
     if (!multi) return '';
+    if (!splitOn) return members.includes(row.by) ? `${row.by} 记` : '';
     return row.personal ? '个人' : members.includes(row.by) ? `全员 · ${row.by} 付` : '全员 · 未指定';
   }
   function ownerChip(row) {
+    if (!splitOn) return members.includes(row.by) ? (row.by === me ? '我记' : `${row.by} 记`) : '';
     if (row.personal) return '个人';
     if (!members.includes(row.by)) return '全员 · 未指定';
     return row.by === me ? '全员 · 我付' : `全员 · ${row.by} 付`;
@@ -717,7 +722,7 @@
           row => `${row.day.label} · ${row.category}${owner(row)}`))
       : categories.map(category => billSection(category, '', rows.filter(row => row.category === category),
           row => `${row.day.date} · ${row.day.label} · ${row.day.city}${owner(row)}`));
-    byId('billSettle').innerHTML = multi ? settlementHtml(rows) : '';
+    byId('billSettle').innerHTML = splitOn ? settlementHtml(rows) : multi ? loggerHtml(rows) : '';
     byId('billContent').innerHTML = content.join('') || '<div class="bill-empty">当前还没有费用记录</div>';
   }
 
@@ -733,6 +738,16 @@
     const mine = me ? result.people.find(p => p.name === me) : null;
     const personal = sum(rows.filter(row => row.personal));
     return { result, lines, transfers, mine, personal };
+  }
+
+  // One shared book without splitting: just how much each person logged.
+  function loggerHtml(rows) {
+    const line = (name, cents) => `<div class="bill-line"><div class="bill-line-main"><div class="bill-line-name">${html(name)}</div></div>
+      <div class="bill-line-cost">${html(money(cents))}</div></div>`;
+    const people = members.map(name => line(name + (name === me ? '（我）' : ''), sum(rows.filter(row => row.by === name))));
+    const unknown = sum(rows.filter(row => !members.includes(row.by)));
+    return `<section class="bill-settle"><div class="bill-section-title"><span>按记账人 · 不分摊</span><strong>${html(money(sum(rows)))}</strong></div>
+      ${people.join('')}${unknown ? line('未指定', unknown) : ''}</section>`;
   }
 
   function settlementHtml(rows) {
@@ -793,7 +808,7 @@
       : categories.map(category => ({ title: category, rows: rows.filter(row => row.category === category),
           meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}${row.owner ? ' · ' + row.owner : ''}${isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : ''}` }));
     const listed = groups.filter(group => group.rows.length);
-    if (multi && rows.some(row => !row.personal)) {
+    if (splitOn && rows.some(row => !row.personal)) {
       const { result, lines, transfers } = settlementLines(rows);
       const asRows = items => items.map(item => ({ name: item.name, metaText: item.meta, costText: item.cost }));
       listed.push({ title: `全员结算 · ${members.length} 人均摊`, total: result.total, rows: asRows([...lines, ...transfers]), meta: row => row.metaText });
@@ -1536,8 +1551,8 @@
     pendingAdd = null;
     byId('expenseModalDate').textContent = activeDay().date + ' · ' + activeDay().city;
     const ownerField = byId('expenseOwnerField');
-    ownerField.hidden = !(multi && me);
-    if (multi && me) {
+    ownerField.hidden = !(splitOn && me);
+    if (splitOn && me) {
       const owner = readStore(ownerKey) === 'me' ? 'me' : 'shared';
       byId('expenseAddForm').elements.expenseOwner.value = owner;
     }
@@ -1581,7 +1596,7 @@
     byId('expenseAmountExpr').textContent = amountExpr.includes('+') ? amountExpr : '';
     byId('expenseAmountSettled').textContent = entryCurrency !== settleCurrency && cents ? '≈ ' + money(settled(cents)) : '';
     byId('expenseNewCost').value = cents === null ? '' : String(cents / 100);
-    const shared = multi && me && byId('expenseAddForm').elements.expenseOwner.value === 'shared';
+    const shared = splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'shared';
     byId('expenseShareEach').textContent = shared && cents ? ' · 每人 ' + money(Math.round(settled(cents) / members.length)) : '';
   }
   byId('expenseCurrency').addEventListener('click', () => {
@@ -1654,7 +1669,7 @@
     if (pendingAdd?.key !== key) pendingAdd = { id: makeId(), key };
     const row = { id: pendingAdd.id, name, category, ...amountFields(cents) };
     if (dualCurrency) writeStore(currencyKey, entryCurrency);
-    const personal = multi && me && event.currentTarget.elements.expenseOwner.value === 'me';
+    const personal = splitOn && me && event.currentTarget.elements.expenseOwner.value === 'me';
     if (multi && me) {
       row.by = me;
       writeStore(ownerKey, personal ? 'me' : 'shared');
@@ -1772,11 +1787,11 @@
     form.querySelector(`input[name="expenseNewCategory"][value="${row.category}"]`).checked = true;
     byId('expenseNewName').value = row.name === row.category ? '' : row.name;
     const ownerField = byId('expenseOwnerField');
-    ownerField.hidden = !(multi && me);
+    ownerField.hidden = !(splitOn && me);
     // Someone else's shared row can be corrected but not moved into my personal rows.
     const othersShared = !row.personal && row.by && row.by !== me;
     form.querySelectorAll('input[name="expenseOwner"]').forEach(input => { input.disabled = Boolean(othersShared); });
-    if (multi && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
+    if (splitOn && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
     entryCurrency = isForeign(row) ? row.currency : settleCurrency;
     amountExpr = String((isForeign(row) ? row.original : row.cents) / 100);
     addSheet.classList.add('is-editing');
@@ -1815,7 +1830,7 @@
     }
     const dayId = activeDay().id;
     const { id, personal: wasPersonal, by } = editing;
-    const toPersonal = Boolean(multi && me && form.elements.expenseOwner.value === 'me');
+    const toPersonal = Boolean(splitOn && me && form.elements.expenseOwner.value === 'me');
     const row = { id, name, category, ...amountFields(cents), ...(by ? { by } : multi && me ? { by: me } : {}) };
     const replace = rows => rows.map(item => item.id === id ? { ...row } : item);
     const done = await runLedgerChange(async () => {

@@ -182,7 +182,15 @@ try {
     let bad = '';
     try { await buildTrip('bad-ledger', { ...noPhotos, ledger: 'no' }); } catch (error) { bad = String(error.stderr); }
     const skill = await readFile(join(root, 'SKILL.md'), 'utf8');
-    check(/ledger 只能是 true 或 false/.test(bad) && skill.includes('## 账单模块（可选）') && skill.includes('### 账单问卷') && skill.includes('**确认账单模块**') && skill.includes('A. 只有我自己记') && skill.includes('B. 同行人一起记在一本账里，不分摊') && skill.includes('4. 选了 3C 的话，请提供全部成员的称呼（包括你自己）'), 'ledger 只接受布尔值，SKILL 有独立的账单模块和问卷');
+    check(/ledger 只能是 true 或 false/.test(bad) && skill.includes('## 账单模块（可选）') && skill.includes('### 账单问卷') && skill.includes('**确认账单模块**') && skill.includes('A. 只有我自己记') && skill.includes('B. 同行人一起记在一本账里，不分摊') && skill.includes('4. 选了 3B 或 3C 的话，请提供全部成员的称呼（包括你自己）') && skill.includes('`"split": false`'), 'ledger 只接受布尔值，SKILL 有独立的账单模块和问卷');
+  }
+  {
+    const oneBook = await buildTrip('one-book', { ...noPhotos, members: ['Ron', 'Alice'], split: false });
+    let bad = '';
+    try { await buildTrip('bad-split', { ...noPhotos, split: 'no' }); } catch (error) { bad = String(error.stderr); }
+    check(oneBook.includes('"members":["Ron","Alice"],"split":false') && /split 只能是 true 或 false/.test(bad)
+      && client.includes("const splitOn = multi && data.trip.split !== false;") && client.includes('function loggerHtml(rows)')
+      && client.includes("if (!splitOn || !me) return shared;"), '多人一本账不分摊：标记账人、不算 AA、没有个人账目');
   }
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {

@@ -225,6 +225,8 @@ function normalizeTrip(raw) {
   // The ledger is an optional module: false leaves a guide with only the itinerary and the personal checklist.
   if (raw.ledger !== undefined && typeof raw.ledger !== 'boolean') throw new Error('ledger 只能是 true 或 false');
   const ledger = raw.ledger !== false;
+  // With members, split: false keeps one shared book (no AA); the default splits into 全员均摊 and 个人开销.
+  if (raw.split !== undefined && typeof raw.split !== 'boolean') throw new Error('split 只能是 true 或 false');
   const first = days[0].id.slice(5).replace('-', '/');
   const last = days.at(-1).id.slice(5).replace('-', '/');
 
@@ -244,6 +246,7 @@ function normalizeTrip(raw) {
     packing: normalizePacking(raw.packing),
     ledger,
     members: ledger ? normalizeMembers(raw.members) : [],
+    split: raw.split !== false,
     maps: normalizeMaps(raw.maps),
     days,
   };
