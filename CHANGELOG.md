@@ -4,6 +4,11 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 「记一笔」分类改为独立胶囊
+
+- 用户觉得暖灰分段底配色不协调。`assets/layout.css`：`.category-seg` 去掉整条暖灰底，改为五个等宽独立胶囊，白底加细边；选中项改为深色底、白字，和选中的日期按钮一致。结构和单选框逻辑不变。`references/note-theme.md` 已同步。
+- 测试：三组共 47 项通过；在 320px 和 375px 宽度下看过组件库的表单。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 「记一笔」的分类改为五格平铺
 
 - 用户希望少点一次。`assets/template.html`：「记一笔」弹窗的分类从下拉改为一行五格分段按钮，底层是原生单选框（`name="expenseNewCategory"`），默认「其他」，`form.reset()` 会恢复默认。`assets/client.js` 提交时从单选组读值。`assets/layout.css` 新增 `.category-seg` 样式，和账单「按日期 / 按分类」一致；表单输入框的选择器排除单选框。
