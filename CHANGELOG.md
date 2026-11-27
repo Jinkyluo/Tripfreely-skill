@@ -4,6 +4,14 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 「记一笔」的分类改为五格平铺
+
+- 用户希望少点一次。`assets/template.html`：「记一笔」弹窗的分类从下拉改为一行五格分段按钮，底层是原生单选框（`name="expenseNewCategory"`），默认「其他」，`form.reset()` 会恢复默认。`assets/client.js` 提交时从单选组读值。`assets/layout.css` 新增 `.category-seg` 样式，和账单「按日期 / 按分类」一致；表单输入框的选择器排除单选框。
+- 编辑账单时每行的分类仍用下拉菜单，那里放不下五格。
+- `SKILL.md`、`references/note-theme.md` 已同步；组件库直接复制弹窗，自动更新。
+- 测试：`tests/build.test.mjs` 新增 1 项，共 27 项；另两组各 10 项通过。在浏览器 320px 宽度下，用另一份 trip id 的测试副本新增了一笔，选「餐饮」后保存正确，重开弹窗恢复为「其他」；编辑模式的行内下拉仍在。测试副本和它的本地账单已删除，没动原攻略的账单。
+- 未验证：线上模式（Cloudflare、Sites、Claude Artifact）没单独测，提交给账单接口的数据结构没变。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 票根提示字号降到 12px
 
 - 用户要求票根提示的字号降一档：`assets/themes/plush-note.css` 中从 13px 改为 12px，和其它卡片的辅助小字一致。`references/note-theme.md` 已同步。

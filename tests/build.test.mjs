@@ -55,6 +55,8 @@ try {
   };
   check(local.includes("essentials: '必带物品'") && !local.includes('packing-count'), '物品清单分组叫「必带物品」，不显示已准备计数');
   check(!local.includes('expense-actions') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?id="expenseEditSaveBtn"[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local), '记账的编辑和「记一笔」都在日账单卡片里');
+  check(/<fieldset class="expense-category-seg"><legend>分类<\/legend><div class="category-seg" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span>[^<]+<\/span><\/label>){5}<\/div>/.test(local)
+    && local.includes('value="其他" checked') && !/<select id="expenseNewCategory"/.test(local) && client.includes('elements.expenseNewCategory.value'), '记一笔的分类是五格平铺单选，默认其他');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
   check(!local.includes('trip-total-arrow') && local.includes('<div class="bill-print"><div class="bill-slot"')
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');

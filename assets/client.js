@@ -1259,7 +1259,7 @@
     if (busy) return;
     const button = event.currentTarget.querySelector('[type="submit"]');
     const name = byId('expenseNewName').value.trim();
-    const category = byId('expenseNewCategory').value;
+    const category = event.currentTarget.elements.expenseNewCategory.value;
     const cents = parseAmount(byId('expenseNewCost').value);
     if (!name || cents === null) {
       toast('请输入项目名称和有效金额');
