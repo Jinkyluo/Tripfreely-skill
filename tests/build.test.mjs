@@ -143,7 +143,7 @@ try {
     liftSheets();
     check(normal && classes.get('expense-sheet-compact')
       && /#expenseModalBackdrop \.expense-form-fields\{[^}]*overflow-y:auto/.test(local)
-      && /<div class="expense-modal-head">[\s\S]*?<div class="expense-form-fields">[\s\S]*?id="expenseOwnerField"[\s\S]*?<\/fieldset><\/div><div class="add-amount"[\s\S]*?<\/div><\/div><div class="expense-modal-actions keypad"/.test(local),
+      && /<div class="expense-modal-head">[\s\S]*?<div class="expense-form-fields">[\s\S]*?id="expenseOwnerField"[\s\S]*?<\/div><\/div><\/div><div class="add-amount"[\s\S]*?<\/div><\/div><div class="expense-modal-actions keypad"/.test(local),
     '记一笔以键盘上方的可见区域为准，表单独立滚动');
   }
   {
