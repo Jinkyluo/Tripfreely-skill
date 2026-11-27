@@ -72,6 +72,12 @@
     image.src = source;
   }
   const modeTabs = document.querySelector('.mode-tabs');
+  // Without the ledger module the page has two tabs: 每日行程 and 个人清单.
+  const ledgerOn = data.trip.ledger !== false;
+  if (!ledgerOn) {
+    document.getElementById('expenseModeTab')?.remove();
+    modeTabs?.classList.add('no-ledger');
+  }
   const itineraryView = document.querySelector('.shell');
   const packingView = byId('packingView');
   const expensesView = byId('expenseView');
@@ -1421,7 +1427,7 @@
   byId('tripModeTab').addEventListener('click', () => {
     if (!opening && abandonDraft()) setMode('trip');
   });
-  byId('expenseModeTab').addEventListener('click', openExpenses);
+  byId('expenseModeTab')?.addEventListener('click', openExpenses);
   byId('packingModeTab').addEventListener('click', () => {
     if (!opening && abandonDraft()) setMode('packing');
   });

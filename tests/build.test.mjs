@@ -174,6 +174,16 @@ try {
     const site = await readFile(join(out, 'cf/worker/index.js'), 'utf8');
     check(site.includes("Object.assign(clean, { currency: row.currency, original: row.original, rate: row.rate })"), '共享账单保留原币种、原金额和汇率');
   }
+  // 账单模块：可以关闭，关闭后只有每日行程和个人清单
+  {
+    const off = await buildTrip('no-ledger', { ...noPhotos, ledger: false, members: ['Ron', 'Alice'] });
+    check(off.includes('"ledger":false') && off.includes('"members":[]') && local.includes('"ledger":true')
+      && client.includes("document.getElementById('expenseModeTab')?.remove();") && /\.mode-tabs\.no-ledger\[data-active="packing"\]\{--mode-index:1\}/.test(off), '关闭账单时去掉旅行费用栏目，忽略多人名单');
+    let bad = '';
+    try { await buildTrip('bad-ledger', { ...noPhotos, ledger: 'no' }); } catch (error) { bad = String(error.stderr); }
+    const skill = await readFile(join(root, 'SKILL.md'), 'utf8');
+    check(/ledger 只能是 true 或 false/.test(bad) && skill.includes('## 账单模块（可选）') && skill.includes('### 账单问卷') && skill.includes('**确认账单模块**'), 'ledger 只接受布尔值，SKILL 有独立的账单模块和问卷');
+  }
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {
     check(local.includes('"maps":{"region":"overseas","apps":["google","apple"],"city":""}') && /id="mapPicker"/.test(local) && /id="mapPrefChange"/.test(local), '海外行程默认提供 Google 和 Apple，页面有选择弹窗和更换入口');

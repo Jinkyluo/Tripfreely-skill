@@ -222,6 +222,9 @@ function normalizeTrip(raw) {
   if (!(Number.isFinite(exchangeRate) && exchangeRate > 0 && exchangeRate < 1e6)) {
     throw new Error('当地货币和结账货币不同，请填写 exchangeRate（1 单位当地货币折合多少结账货币）');
   }
+  // The ledger is an optional module: false leaves a guide with only the itinerary and the personal checklist.
+  if (raw.ledger !== undefined && typeof raw.ledger !== 'boolean') throw new Error('ledger 只能是 true 或 false');
+  const ledger = raw.ledger !== false;
   const first = days[0].id.slice(5).replace('-', '/');
   const last = days.at(-1).id.slice(5).replace('-', '/');
 
@@ -239,7 +242,8 @@ function normalizeTrip(raw) {
     exchangeRate,
     rateDate: string(raw.rateDate, 'rateDate', 30, true),
     packing: normalizePacking(raw.packing),
-    members: normalizeMembers(raw.members),
+    ledger,
+    members: ledger ? normalizeMembers(raw.members) : [],
     maps: normalizeMaps(raw.maps),
     days,
   };
@@ -355,6 +359,9 @@ async function main() {
     const caption = string(photo.caption, 'days[].photo.caption', 100, true);
     day.photo = { src: await imageData(resolve(dirname(resolve(positionals[0])), path), 350 * 1024), alt, caption };
   }));
+  if (!trip.ledger && (values.site || values.cloudflare || values.claude)) {
+    console.warn('提示：这趟攻略没有账单（ledger: false），在线发布只用来分享链接，不需要设置账单口令和数据库。');
+  }
   const page = { template, client, layout, theme, trip, cover, icon };
   if (values.gallery) {
     const target = resolve(values.gallery);

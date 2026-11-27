@@ -126,6 +126,9 @@ main{width:92vw;padding:27px 0 46px}
 }
 .mode-tabs[data-active="expenses"]{--mode-index:1}
 .mode-tabs[data-active="packing"]{--mode-index:2}
+.mode-tabs.no-ledger{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mode-tabs.no-ledger[data-active="packing"]{--mode-index:1}
+.mode-tabs.no-ledger::after{width:calc((100% - var(--mode-gap))/2)}
 .mode-tabs::after{
   content:"";position:absolute;left:0;bottom:3px;width:calc((100% - 2 * var(--mode-gap))/3);
   height:3px;border-radius:2px;background:var(--ink);pointer-events:none;
