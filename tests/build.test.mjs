@@ -79,7 +79,7 @@ try {
     && /:root \.shell,:root \.expense-view,:root \.packing-view\{/.test(local) && client.includes('function switchKeepingNav(') && !client.includes('revealBelowNav'), '点按不闪底色，三页切换落在同一位置');
   check(local.includes("essentials: '必备事项', suggested: '建议事项'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「建议事项」，不显示已完成计数');
   check(!local.includes('expense-actions') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?id="expenseEditSaveBtn"[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local), '记账的编辑和「记一笔」都在日账单卡片里');
-  check(/<fieldset class="expense-category-seg"><legend>分类<\/legend><div class="category-seg" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span>[^<]+<\/span><\/label>){5}<\/div>/.test(local)
+  check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-seg" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span>[^<]+<\/span><\/label>){5}<\/div>/.test(local)
     && local.includes('value="其他" checked') && !/<select id="expenseNewCategory"/.test(local) && client.includes('elements.expenseNewCategory.value'), '记一笔的分类是五格平铺单选，默认其他');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
   check(!local.includes('trip-total-arrow') && local.includes('<div class="bill-print"><div class="bill-slot"')
@@ -141,9 +141,11 @@ try {
     liftSheets();
     check(normal && classes.get('expense-sheet-compact')
       && /#expenseModalBackdrop \.expense-form-fields\{[^}]*overflow-y:auto/.test(local)
-      && /<div class="expense-modal-head">[\s\S]*?<div class="expense-form-fields">[\s\S]*?id="expenseNewCost"[^>]*><\/label><\/div><div class="expense-modal-actions">/.test(local),
+      && /<div class="expense-modal-head">[\s\S]*?<div class="expense-form-fields">[\s\S]*?id="expenseOwnerHint"><\/p><\/fieldset><\/div><div class="expense-modal-actions">/.test(local),
     '记一笔以键盘上方的可见区域为准，表单独立滚动');
   }
+  check(/<div class="expense-form-fields"><label class="expense-amount"><span class="sr-only">费用<\/span><input id="expenseNewCost"[^>]*><\/label><label><span class="sr-only">项目<\/span><input id="expenseNewName"[^>]*autocomplete="off"/.test(local)
+    && client.includes("modal(addDialog, true, byId('expenseNewCost'))") && client.includes("byId('expenseNewCost').addEventListener('keydown'"), '记一笔先填金额，再填项目、分类、归属，不弹联系人自动填充');
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {
     check(local.includes('"maps":{"region":"overseas","apps":["google","apple"],"city":""}') && /id="mapPicker"/.test(local) && /id="mapPrefChange"/.test(local), '海外行程默认提供 Google 和 Apple，页面有选择弹窗和更换入口');

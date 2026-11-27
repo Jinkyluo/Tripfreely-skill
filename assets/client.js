@@ -1013,7 +1013,7 @@
     style.setProperty('--kb', covered + 'px');
     style.setProperty('--sheet-viewport-top', top + 'px');
     style.setProperty('--sheet-viewport-height', height + 'px');
-    document.documentElement.classList.toggle('expense-sheet-compact', height <= 360);
+    document.documentElement.classList.toggle('expense-sheet-compact', height <= 390);
     requestAnimationFrame(keepExpenseFieldVisible);
   }
   window.addEventListener('resize', liftSheets);
@@ -1557,7 +1557,7 @@
       byId('expenseAddForm').elements.expenseOwner.value = owner;
       updateOwnerHint();
     }
-    modal(addDialog, true, byId('expenseNewName'));
+    modal(addDialog, true, byId('expenseNewCost'));
   });
   function updateOwnerHint() {
     const owner = byId('expenseAddForm').elements.expenseOwner.value;
@@ -1566,6 +1566,12 @@
       : `记在 ${me} 名下，算作 ${me} 垫付，${members.length} 人均摊。`;
   }
   byId('expenseOwnerField').addEventListener('change', updateOwnerHint);
+  // The amount comes first; its Enter key moves on to the item name instead of submitting.
+  byId('expenseNewCost').addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    byId('expenseNewName').focus({ preventScroll: true });
+  });
   byId('expenseCancelBtn').addEventListener('click', () => {
     if (!busy) modal(addDialog, false);
   });
@@ -1611,7 +1617,7 @@
         // Keep the sheet open with the same category and owner; clear what changes between entries.
         byId('expenseNewName').value = '';
         byId('expenseNewCost').value = '';
-        byId('expenseNewName').focus({ preventScroll: true });
+        byId('expenseNewCost').focus({ preventScroll: true });
         requestAnimationFrame(keepExpenseFieldVisible);
         toast('已记录，接着记下一笔');
       } else {

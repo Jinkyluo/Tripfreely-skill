@@ -270,6 +270,16 @@ main{width:92vw;padding:27px 0 46px}
 .expense-modal-close:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 .expense-modal p{margin:0 0 16px;font-size:13px;color:var(--muted)}
 .expense-form,.expense-form-fields{display:grid;gap:12px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* 记一笔 fits one screen above the keyboard: amount first and large, then item, category, owner; the field
+   labels are read by screen readers only, the inputs and chips speak for themselves. */
+#expenseModalBackdrop .expense-modal-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+#expenseModalBackdrop .expense-modal-head h3,#expenseModalBackdrop .expense-modal-head p{margin:0}
+#expenseModalBackdrop .expense-form-fields{gap:10px}
+#expenseModalBackdrop .expense-amount input{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+#expenseModalBackdrop .category-seg span{min-height:36px}
+:root #expenseModalBackdrop .expense-form-fields input:not([type="radio"]){min-height:46px;padding-top:10px;padding-bottom:10px}
+#expenseModalBackdrop .expense-owner-hint{margin:0}
 .expense-form label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
 /* New-expense category: five separate capsules in one row, one tap to choose; the chosen one turns dark,
    the same "current" cue as the selected date button. */
