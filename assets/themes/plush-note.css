@@ -437,14 +437,19 @@
   :root .navpin{background:var(--nav-bg);color:var(--nav-ink)}
 }
 @media(max-width:350px){:root .flight-clock{font-size:23px}:root :is(.stay-card,.flight-card,.expense-day-card,.packing-group){padding:18px 16px}}
-/* Transport card as a ticket: a white body and a tinted stub with white capsules, joined by a perforation.
-   The rounded inner corners read as the ticket's notches; drop-shadows follow the two shapes. */
-:root{--flight-stub-bg:#DFEFF8;--flight-stub-ink:var(--nav-ink);--flight-perforation:rgba(22,79,107,.28)}
+/* Transport card as a ticket: a white body and a tinted stub with white capsules, joined by a straight perforation
+   with a small half-circle notch cut into each side; drop-shadows follow the cut shape. */
+:root{--flight-stub-bg:#DFEFF8;--flight-stub-ink:var(--nav-ink);--flight-perforation:rgba(22,79,107,.28);--ticket-notch:9px}
 :root .flight-card{padding:0;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible;
   filter:drop-shadow(0 0 .6px rgba(46,41,38,.2)) drop-shadow(0 14px 16px rgba(46,41,38,.07))}
 :root .flight-body{padding:20px 22px;background:var(--flight-card-bg);border-radius:var(--flight-radius)}
-:root .flight-meta{position:relative;margin:0;padding:14px 18px 16px;border:0;background:var(--flight-stub-bg);border-radius:18px 18px var(--flight-radius) var(--flight-radius);gap:8px}
-:root .flight-meta::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:2px;background:repeating-linear-gradient(90deg,var(--flight-perforation) 0 5px,transparent 5px 10px)}
+:root .flight-body:has(+ .flight-meta){border-radius:var(--flight-radius) var(--flight-radius) 0 0;
+  -webkit-mask:radial-gradient(circle at 0 100%,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% 100%,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) right/51% 100% no-repeat;
+  mask:radial-gradient(circle at 0 100%,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% 100%,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) right/51% 100% no-repeat}
+:root .flight-meta{position:relative;margin:0;padding:14px 18px 16px;border:0;background:var(--flight-stub-bg);border-radius:0 0 var(--flight-radius) var(--flight-radius);gap:8px;
+  -webkit-mask:radial-gradient(circle at 0 0,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% 0,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) right/51% 100% no-repeat;
+  mask:radial-gradient(circle at 0 0,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% 0,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) right/51% 100% no-repeat}
+:root .flight-meta::before{content:"";position:absolute;left:16px;right:16px;top:-1px;height:2px;background:repeating-linear-gradient(90deg,var(--flight-perforation) 0 5px,transparent 5px 10px)}
 :root .flight-meta span{background:var(--paper);color:var(--flight-muted);border:0;padding:7px 12px}
 :root .flight-meta .priority{background:var(--paper);color:var(--flight-stub-ink);border:0}
 :root .flight-track{height:30px;width:calc(100% - 12px)}
