@@ -182,7 +182,7 @@ try {
     let bad = '';
     try { await buildTrip('bad-ledger', { ...noPhotos, ledger: 'no' }); } catch (error) { bad = String(error.stderr); }
     const skill = await readFile(join(root, 'SKILL.md'), 'utf8');
-    check(/ledger 只能是 true 或 false/.test(bad) && skill.includes('## 账单模块（可选）') && skill.includes('### 账单问卷') && skill.includes('**确认账单模块**'), 'ledger 只接受布尔值，SKILL 有独立的账单模块和问卷');
+    check(/ledger 只能是 true 或 false/.test(bad) && skill.includes('## 账单模块（可选）') && skill.includes('### 账单问卷') && skill.includes('**确认账单模块**') && skill.includes('3. 账单要不要分开算？') && skill.includes('请提供全部成员的称呼（包括你自己）'), 'ledger 只接受布尔值，SKILL 有独立的账单模块和问卷');
   }
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {
