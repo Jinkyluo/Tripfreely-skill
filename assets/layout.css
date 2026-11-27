@@ -261,6 +261,13 @@ main{width:92vw;padding:27px 0 46px}
 .expense-modal-backdrop.is-hidden,.expense-view.is-hidden,.packing-view.is-hidden,.shell.is-hidden,.bill-view.is-hidden,.bill-preview.is-hidden{display:none!important}
 .expense-modal{width:min(420px,100%);background:var(--paper);border:var(--card-border);border-radius:var(--large-card-radius);padding:20px;box-shadow:var(--modal-shadow)}
 .expense-modal h3{margin:0 0 6px;font-size:22px}
+/* Close sits in the card's top-right corner; the bottom row is for saving (再记一笔 keeps the sheet open). */
+.expense-modal{position:relative}
+.expense-modal-close{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--soft-hover,rgba(46,41,38,.06));color:var(--ink);font:inherit;font-size:22px;line-height:1;cursor:pointer}
+/* 确认新增 stays first in the markup so Enter confirms; 再记一笔 is shown on the left. */
+#expenseAddMoreBtn{order:-1}
+.expense-modal-close:hover{background:var(--line,rgba(46,41,38,.1))}
+.expense-modal-close:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 .expense-modal p{margin:0 0 16px;font-size:13px;color:var(--muted)}
 .expense-form{display:grid;gap:12px}
 .expense-form label{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
@@ -301,6 +308,8 @@ main{width:92vw;padding:27px 0 46px}
   :root .expense-modal-backdrop.sheet:not(.is-hidden) .expense-modal{animation:sheet-rise 340ms cubic-bezier(.2,.8,.2,1)}
 }
 @keyframes sheet-rise{from{transform:translateY(100%)}to{transform:none}}
+/* While a bottom sheet is open, toasts show at the top so they don't cover its buttons. */
+@media(max-width:780px){html:has(.expense-modal-backdrop.sheet:not(.is-hidden)) .expense-toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}}
 @media(prefers-reduced-motion:reduce){:root .expense-modal-backdrop.sheet:not(.is-hidden) .expense-modal{animation:none}}
 .expense-modal-actions button{flex:1}
 .expense-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,10px);background:var(--dark);color:var(--on-dark);border-radius:999px;padding:10px 15px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:120}

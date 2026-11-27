@@ -125,6 +125,9 @@ try {
   }
   check(/<div class="expense-modal-backdrop sheet is-hidden" id="expenseModalBackdrop">/.test(local) && /<div class="expense-modal-backdrop sheet is-hidden" id="mapPicker">/.test(local)
     && /\.expense-modal-backdrop\.sheet\{place-items:end stretch/.test(local) && client.includes('function liftSheets('), '记一笔和选地图在手机上从底部弹出，键盘弹出时上移');
+  check(/<button class="expense-modal-close" id="expenseCancelBtn" type="button" aria-label="关闭">×<\/button><h3 id="expenseModalTitle">记一笔<\/h3>/.test(local)
+    && /<button class="expense-btn primary" type="submit" value="done">确认新增<\/button><button class="expense-btn" id="expenseAddMoreBtn" type="submit" value="more">再记一笔<\/button>/.test(local)
+    && client.includes("event.submitter?.value === 'more'"), '记一笔右上角关闭，底部再记一笔和确认新增，回车是确认');
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {
     check(local.includes('"maps":{"region":"overseas","apps":["google","apple"],"city":""}') && /id="mapPicker"/.test(local) && /id="mapPrefChange"/.test(local), '海外行程默认提供 Google 和 Apple，页面有选择弹窗和更换入口');

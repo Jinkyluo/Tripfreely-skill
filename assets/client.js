@@ -1551,7 +1551,8 @@
   byId('expenseAddForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
-    const button = event.currentTarget.querySelector('[type="submit"]');
+    const buttons = [...event.currentTarget.querySelectorAll('[type="submit"]')];
+    const more = event.submitter?.value === 'more';
     const name = byId('expenseNewName').value.trim();
     const category = event.currentTarget.elements.expenseNewCategory.value;
     const cents = parseAmount(byId('expenseNewCost').value);
@@ -1568,7 +1569,7 @@
       row.by = me;
       writeStore(ownerKey, personal ? 'me' : 'shared');
     }
-    button.disabled = true;
+    buttons.forEach(item => { item.disabled = true; });
     busy = true;
     ledgerEpoch++;
     try {
@@ -1585,13 +1586,21 @@
         ledger = { ...ledger, [dayId]: result.day };
       }
       pendingAdd = null;
-      modal(addDialog, false);
-      toast('已记录费用');
+      if (more) {
+        // Keep the sheet open with the same category and owner; clear what changes between entries.
+        byId('expenseNewName').value = '';
+        byId('expenseNewCost').value = '';
+        byId('expenseNewName').focus();
+        toast('已记录，接着记下一笔');
+      } else {
+        modal(addDialog, false);
+        toast('已记录费用');
+      }
     } catch (error) {
       toast(data.mode === 'local' ? '这台设备无法保存费用。' : error.message);
     } finally {
       busy = false;
-      button.disabled = false;
+      buttons.forEach(item => { item.disabled = false; });
       renderExpenses();
       if (!pendingAdd) void refresh();
     }

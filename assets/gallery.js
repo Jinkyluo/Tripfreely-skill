@@ -139,11 +139,11 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   const openDialog=(m)=>{m.classList.remove('is-hidden');m.querySelector('input')?.focus()};
   let timer;const showToast=()=>{toast.textContent='演示完成 · 未保存数据';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2500)};
   for(const modal of [addModal,lockModal]){
-    modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('.expense-modal-actions button[type="button"]'))closeDialog(modal)});
+    modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('.expense-modal-actions button[type="button"],.expense-modal-close'))closeDialog(modal)});
     modal.querySelector('form').addEventListener('submit',e=>{e.preventDefault();closeDialog(modal);showToast()});
   }
   inlineForm.querySelector('form').addEventListener('submit',e=>{e.preventDefault();showToast()});
-  inlineForm.querySelector('button[type="button"]').addEventListener('click',()=>inlineForm.querySelector('form').reset());
+  inlineForm.querySelector('.expense-modal-close').addEventListener('click',()=>inlineForm.querySelector('form').reset());
   const demoButtons=el('div','gallery-demo-actions');
   for(const [name,fn] of [['记一笔',()=>openDialog(addModal)],['账单口令',()=>openDialog(lockModal)],['提示消息',showToast]]){
     const button=el('button','expense-btn'+(name==='记一笔'?' primary':''),name);button.type='button';button.addEventListener('click',fn);demoButtons.append(button);

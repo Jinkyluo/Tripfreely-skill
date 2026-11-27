@@ -4,6 +4,17 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 记一笔：右上角关闭，加「再记一笔」
+
+- 用户要求把「取消」移到卡片右上角变成「×」，原来的位置改成「再记一笔」。
+- `assets/template.html`：
+  - 「记一笔」卡片右上角加圆形关闭按钮（沿用 `#expenseCancelBtn`）。
+  - 底部两个按钮都是提交：「确认新增」（`value="done"`）放在前面，所以回车就是确认；「再记一笔」（`value="more"`）用 CSS `order` 显示在左边。
+- `assets/client.js`：按 `event.submitter` 区分两个按钮。点「再记一笔」时，保存后面板不关，清空项目和金额，保留分类和归属，光标回到项目，提示「已记录，接着记下一笔」；提交过程中两个按钮都禁用。
+- `assets/layout.css`：关闭按钮样式；底部面板打开时，手机上的提示消息改到屏幕顶部，不再挡住按钮。
+- `assets/gallery.js`：表单示例改用右上角关闭按钮来重置。`SKILL.md`、`references/note-theme.md` 已同步。
+- 测试：`tests/build.test.mjs` 新增 1 项，共 44 项；另两组共 22 项通过。浏览器里用另一个旅行 ID 的测试副本试过：「再记一笔」连续记两笔都保存了，第二笔用回车确认后面板关闭，「×」能关闭，提示显示在顶部。测试副本和它的本地账单已删除。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 记一笔和选地图改为底部弹出
 
 - 用户希望这两个弹窗改成从底部往上的形式。`assets/template.html` 给 `#expenseModalBackdrop` 和 `#mapPicker` 加上 `sheet` 类。
