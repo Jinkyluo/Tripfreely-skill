@@ -454,7 +454,7 @@
    so a note that wraps to a new line has its dot cut off and lines never start with a separator. */
 :root .flight-meta{padding:14px 22px 16px}
 :root .flight-notes{margin-left:-18px;gap:4px 0;align-items:baseline;clip-path:inset(0 0 0 18px)}
-:root .flight-meta span{position:relative;margin-left:18px;background:none;color:var(--flight-muted);border:0;border-radius:0;padding:0;font-size:13px;line-height:1.5}
+:root .flight-meta span{position:relative;margin-left:18px;background:none;color:var(--flight-muted);border:0;border-radius:0;padding:0;font-size:12px;line-height:1.5}
 :root .flight-meta span::before{content:"·";position:absolute;left:-12px;color:var(--flight-perforation)}
 :root .flight-meta .priority{background:none;color:var(--flight-stub-ink);border:0;font-weight:600}
 :root .flight-track{height:30px;width:calc(100% - 12px)}

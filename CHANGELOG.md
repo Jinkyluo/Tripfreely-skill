@@ -4,6 +4,11 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 票根提示字号降到 12px
+
+- 用户要求票根提示的字号降一档：`assets/themes/plush-note.css` 中从 13px 改为 12px，和其它卡片的辅助小字一致。`references/note-theme.md` 已同步。
+- 测试：三组共 46 项通过；在手机宽度下看过组件库。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 票根提示改为纯文字
 
 - 用户要求票根里的胶囊换成纯文字。`assets/themes/plush-note.css`：去掉白色胶囊底，13px 文字，用浅蓝「·」分隔；到场提醒深蓝加粗，其它灰字。提示外面包了一层 `.flight-notes`（`assets/client.js`、`assets/layout.css`），整体左移一个间距再裁回来，窄屏换行时行首的「·」被裁掉，新行不会以分隔点开头。在 320px 和桌面宽度下看过。`references/note-theme.md` 同步。
