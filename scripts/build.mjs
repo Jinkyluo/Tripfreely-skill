@@ -190,6 +190,17 @@ function normalizeMembers(value) {
   return members;
 }
 
+// Which map apps the guide offers: overseas trips get Google and Apple; mainland China and places where both
+// worlds are common (Hong Kong, Macau, Taiwan) get all four. city helps Amap and Baidu search.
+const MAP_REGIONS = { overseas: ['google', 'apple'], domestic: ['amap', 'baidu', 'apple', 'google'], both: ['google', 'apple', 'amap', 'baidu'] };
+function normalizeMaps(value) {
+  if (value == null) return { region: 'overseas', apps: MAP_REGIONS.overseas, city: '' };
+  if (typeof value !== 'object' || Array.isArray(value)) throw new Error('maps 必须是对象，例如 {"region":"domestic","city":"上海"}');
+  const region = value.region ?? 'overseas';
+  if (!Object.hasOwn(MAP_REGIONS, region)) throw new Error('maps.region 只能是 overseas、domestic 或 both');
+  return { region, apps: MAP_REGIONS[region], city: string(value.city, 'maps.city', 20, true) };
+}
+
 function normalizeTrip(raw) {
   const days = list(raw?.days, 'days', 90).map(normalizeDay);
   if (!days.length) throw new Error('至少需要一天行程');
@@ -216,6 +227,7 @@ function normalizeTrip(raw) {
     localeCurrency: currency,
     packing: normalizePacking(raw.packing),
     members: normalizeMembers(raw.members),
+    maps: normalizeMaps(raw.maps),
     days,
   };
 }

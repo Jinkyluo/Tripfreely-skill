@@ -123,6 +123,20 @@ try {
     check(/id="expenseLockWho"/.test(local) && /id="expenseWho"/.test(local) && /name="expenseOwner" value="shared"/.test(local) && local.includes('<div id="billSettle"></div>')
       && client.includes("const multi = members.length >= 2 && data.mode !== 'local';"), '你是谁、全员或个人、全员结算都在页面上，本地版不开启');
   }
+  // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
+  {
+    check(local.includes('"maps":{"region":"overseas","apps":["google","apple"],"city":""}') && /id="mapPicker"/.test(local) && /id="mapPrefChange"/.test(local), '海外行程默认提供 Google 和 Apple，页面有选择弹窗和更换入口');
+    const domestic = await buildTrip('domestic', { ...noPhotos, maps: { region: 'domestic', city: '上海' } });
+    check(domestic.includes('"maps":{"region":"domestic","apps":["amap","baidu","apple","google"],"city":"上海"}'), '国内行程提供高德、百度、Apple、Google');
+    let bad = '';
+    try { await buildTrip('bad-map', { ...noPhotos, maps: { region: 'moon' } }); } catch (error) { bad = String(error.stderr); }
+    check(/maps\.region 只能是/.test(bad), '未知地区构建时报错');
+    const body = client.slice(client.indexOf('  function navigationUrl('), client.indexOf('  function navAttributes('));
+    const url = (app, city = '') => new Function('data', 'mapApp', 'mapApps', body + '; return navigationUrl;')({ trip: { maps: { city } } }, '', ['google'])({ travelMode: 'walking' }, '上海 武康大楼', app);
+    check(url('google').startsWith('https://www.google.com/maps/dir/?api=1&destination=') && url('apple').includes('daddr=') && url('apple').endsWith('dirflg=w')
+      && url('amap', '上海').startsWith('https://uri.amap.com/search?keyword=') && url('amap', '上海').includes('city=')
+      && url('baidu', '上海').includes('region=%E4%B8%8A%E6%B5%B7') && url('baidu').includes('region=%E5%85%A8%E5%9B%BD'), '四个地图的导航链接都带上关键词');
+  }
   // 交通卡：四种方式的填充图标，到场提醒写成「建议 … 到机场/车站/码头」，未知方式构建时报错
   const modes = block('transportModes');
   check(['flight', 'train', 'ship', 'bus'].every(m => new RegExp('^\\s*' + m + ': \\{ place: ', 'm').test(modes))

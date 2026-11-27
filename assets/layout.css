@@ -414,3 +414,11 @@ h1,h2,h3,.mode-tab{font-family:var(--font-heading)}
   .category-picker-trigger>svg{transition:none}
   .category-picker-menu:not([hidden]){animation:none}
 }
+/* Map choice: asked on the first 导航 tap, remembered per device, changeable from one line at the bottom of the day. */
+.map-pref{margin:22px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+.map-pref button{min-height:32px;margin-left:4px;padding:0 4px;border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.map-options{display:grid;gap:8px;margin:4px 0 6px}
+.map-options button{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:0 18px;border:1px solid var(--line-strong, rgba(46,41,38,.14));border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
+.map-options button:hover{background:var(--soft-hover, var(--paper-warm))}
+.map-options button.is-current{background:var(--dark);border-color:var(--dark);color:var(--on-dark)}
+.map-options button small{font-size:12px;opacity:.7}

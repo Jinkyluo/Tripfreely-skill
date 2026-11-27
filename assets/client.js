@@ -97,6 +97,11 @@
   const readStore = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const writeStore = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
   let me = multi && members.includes(readStore(meKey)) ? readStore(meKey) : '';
+  // Map app for 导航: the trip offers two (overseas) or four (China) apps; each device picks one on its first tap.
+  const mapNames = { google: 'Google 地图', apple: 'Apple 地图', amap: '高德地图', baidu: '百度地图' };
+  const mapApps = Array.isArray(data.trip.maps?.apps) && data.trip.maps.apps.length ? data.trip.maps.apps : ['google', 'apple'];
+  const mapKey = 'travel-guide-map-v1:' + data.trip.id;
+  let mapApp = mapApps.includes(readStore(mapKey)) ? readStore(mapKey) : '';
   let activeIndex = 0;
   let ledger = {};
   let mode = 'trip';
@@ -428,15 +433,45 @@
     return matching[0]?.[1];
   }
 
-  function navigationUrl(day, target) {
-    const query = new URLSearchParams({ api: '1', destination: target, travelmode: day.travelMode });
-    return 'https://www.google.com/maps/dir/?' + query;
+  function navigationUrl(day, target, app = mapApp || mapApps[0]) {
+    const city = data.trip.maps?.city || '';
+    if (app === 'apple') {
+      const flag = { driving: 'd', walking: 'w', transit: 'r', bicycling: 'w' }[day.travelMode] || 'd';
+      return 'https://maps.apple.com/?' + new URLSearchParams({ daddr: target, dirflg: flag });
+    }
+    // Amap and Baidu open a search with the place already filled in; tap the result, then 路线.
+    if (app === 'amap') {
+      return 'https://uri.amap.com/search?' + new URLSearchParams({ keyword: target, ...(city ? { city } : {}), view: 'map', src: 'travel-guide', callnative: '1' });
+    }
+    if (app === 'baidu') {
+      return 'https://api.map.baidu.com/place/search?' + new URLSearchParams({ query: target, region: city || '全国', output: 'html', src: 'webapp.travelguide.guide' });
+    }
+    return 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: '1', destination: target, travelmode: day.travelMode });
+  }
+
+  function navAttributes(day, target) {
+    return `href="${html(navigationUrl(day, target))}" data-nav-day="${html(day.id)}" data-nav-target="${html(target)}" target="_blank" rel="noopener"`;
+  }
+
+  function renderMapPref() {
+    const pref = byId('mapPref');
+    if (!pref) return;
+    byId('mapPrefText').textContent = mapApp ? `导航使用${mapNames[mapApp]} ·` : '第一次点「导航」时可以选择地图 ·';
+    byId('mapPrefChange').textContent = mapApp ? '更换' : '现在选';
+  }
+
+  let mapPending = null;
+  function openMapPicker(pending = null) {
+    mapPending = pending;
+    byId('mapOptions').innerHTML = mapApps.map(app => `<button type="button" data-map="${app}" class="${app === mapApp ? 'is-current' : ''}">
+      <span>${html(mapNames[app])}</span>${app === mapApp ? '<small>当前</small>' : ''}</button>`).join('');
+    modal(byId('mapPicker'), true, byId('mapOptions').querySelector('.is-current') || byId('mapOptions').querySelector('button'));
   }
 
   function navigationLink(day, label, context = '') {
     const target = navigationTarget(day, label) || navigationTarget(day, context);
     if (!target) return html(label);
-    return `<a class="navlink" href="${html(navigationUrl(day, target))}" target="_blank" rel="noopener"><span>${html(label)}</span><span class="navpin">↗</span></a>`;
+    return `<a class="navlink" ${navAttributes(day, target)}><span>${html(label)}</span><span class="navpin">↗</span></a>`;
   }
 
   function flightDateKey(label) {
@@ -516,11 +551,12 @@
       ${status ? `<span class="stay-status" data-status="${lodging.status}">${status}</span>` : ''}</div>
       <div class="stay-main"><div class="stay-details"><h3 id="stayName">${html(lodging.name)}</h3>
       ${lodging.address ? `<p>${html(lodging.address)}</p>` : ''}</div>
-      ${target ? `<a class="stay-nav" href="${html(navigationUrl(day, target))}" target="_blank" rel="noopener" aria-label="导航至 ${html(lodging.name)}"><span>导航 <b aria-hidden="true">↗</b></span></a>` : ''}</div>
+      ${target ? `<a class="stay-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(lodging.name)}"><span>导航 <b aria-hidden="true">↗</b></span></a>` : ''}</div>
       ${timing ? `<p class="stay-timing">${html(timing)}</p>` : ''}`;
   }
 
   function renderItinerary() {
+    renderMapPref();
     const day = activeDay();
     document.documentElement.style.setProperty('--day-accent', day.accent);
     strip.querySelectorAll('.dbtn').forEach((button, index) => {
@@ -1415,6 +1451,26 @@
       button.disabled = false;
       opening = false;
     }
+  });
+
+  // First 导航 tap without a chosen map asks which app to use, then opens the place in it.
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[data-nav-target]');
+    if (!link || mapApp || data.mode === 'gallery') return;
+    event.preventDefault();
+    openMapPicker({ day: days.find(day => day.id === link.dataset.navDay), target: link.dataset.navTarget });
+  });
+  byId('mapPrefChange').addEventListener('click', () => openMapPicker());
+  byId('mapPickerCancel').addEventListener('click', () => modal(byId('mapPicker'), false));
+  byId('mapOptions').addEventListener('click', event => {
+    const choice = event.target.closest('[data-map]');
+    if (!choice) return;
+    mapApp = choice.dataset.map;
+    writeStore(mapKey, mapApp);
+    modal(byId('mapPicker'), false);
+    renderItinerary();
+    if (mapPending?.day) window.open(navigationUrl(mapPending.day, mapPending.target), '_blank', 'noopener');
+    mapPending = null;
   });
 
   // "Who am I" on multi-person trips: asked once per device, in the passphrase dialog or on its own.
