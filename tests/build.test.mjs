@@ -128,6 +128,22 @@ try {
   check(/<button class="expense-modal-close" id="expenseCancelBtn" type="button" aria-label="关闭">×<\/button><h3 id="expenseModalTitle">记一笔<\/h3>/.test(local)
     && /<button class="expense-btn primary" type="submit" value="done">确认新增<\/button><button class="expense-btn" id="expenseAddMoreBtn" type="submit" value="more">再记一笔<\/button>/.test(local)
     && client.includes("event.submitter?.value === 'more'"), '记一笔右上角关闭，底部再记一笔和确认新增，回车是确认');
+  {
+    const liftSource = client.slice(client.indexOf('  function liftSheets()'), client.indexOf("  window.addEventListener('resize', liftSheets)"));
+    const viewport = { height: 410, offsetTop: 106 };
+    const style = new Map();
+    const classes = new Map();
+    const liftSheets = new Function('window', 'document', 'requestAnimationFrame', 'keepExpenseFieldVisible', liftSource + '\nreturn liftSheets;')(
+      { innerHeight: 852, visualViewport: viewport }, { documentElement: { style: { setProperty: style.set.bind(style) }, classList: { toggle: classes.set.bind(classes) } } }, () => {}, () => {});
+    liftSheets();
+    const normal = style.get('--sheet-viewport-top') === '106px' && style.get('--sheet-viewport-height') === '410px' && !classes.get('expense-sheet-compact');
+    viewport.height = 265;
+    liftSheets();
+    check(normal && classes.get('expense-sheet-compact')
+      && /#expenseModalBackdrop \.expense-form-fields\{[^}]*overflow-y:auto/.test(local)
+      && /<div class="expense-modal-head">[\s\S]*?<div class="expense-form-fields">[\s\S]*?id="expenseNewCost"[^>]*><\/label><\/div><div class="expense-modal-actions">/.test(local),
+    '记一笔以键盘上方的可见区域为准，表单独立滚动');
+  }
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {
     check(local.includes('"maps":{"region":"overseas","apps":["google","apple"],"city":""}') && /id="mapPicker"/.test(local) && /id="mapPrefChange"/.test(local), '海外行程默认提供 Google 和 Apple，页面有选择弹窗和更换入口');

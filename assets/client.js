@@ -993,21 +993,42 @@
     renderExpenses();
   }
 
-  // Keep an open bottom sheet above the on-screen keyboard (the visual viewport shrinks when it shows).
-  function liftSheets() {
-    const vv = window.visualViewport;
-    const covered = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-    document.documentElement.style.setProperty('--kb', Math.round(covered) + 'px');
+  function keepExpenseFieldVisible() {
+    const field = document.activeElement;
+    const fields = field?.closest('#expenseModalBackdrop .expense-form-fields');
+    if (!fields || fields.scrollHeight <= fields.clientHeight) return;
+    const bounds = fields.getBoundingClientRect();
+    const input = field.getBoundingClientRect();
+    if (input.top < bounds.top + 4) fields.scrollTop += input.top - bounds.top - 4;
+    else if (input.bottom > bounds.bottom - 4) fields.scrollTop += input.bottom - bounds.bottom + 4;
   }
+
+  // iOS can shrink and pan the visual viewport when an input opens the keyboard.
+  function liftSheets() {
+    const viewport = window.visualViewport;
+    const height = viewport?.height ?? window.innerHeight;
+    const top = viewport?.offsetTop ?? 0;
+    const covered = Math.max(0, window.innerHeight - height - top);
+    const style = document.documentElement.style;
+    style.setProperty('--kb', covered + 'px');
+    style.setProperty('--sheet-viewport-top', top + 'px');
+    style.setProperty('--sheet-viewport-height', height + 'px');
+    document.documentElement.classList.toggle('expense-sheet-compact', height <= 360);
+    requestAnimationFrame(keepExpenseFieldVisible);
+  }
+  window.addEventListener('resize', liftSheets);
   window.visualViewport?.addEventListener('resize', liftSheets);
   window.visualViewport?.addEventListener('scroll', liftSheets);
+  document.addEventListener('focusin', event => {
+    if (event.target.closest('#expenseModalBackdrop .expense-form-fields')) requestAnimationFrame(keepExpenseFieldVisible);
+  });
 
   function modal(element, open, focusTarget) {
     closeCategoryMenu();
     element.classList.toggle('is-hidden', !open);
     if (element.classList.contains('sheet')) liftSheets();
     if (open) enhanceCategoryPickers(element);
-    if (open) focusTarget?.focus();
+    if (open) focusTarget?.focus({ preventScroll: element.id === 'expenseModalBackdrop' });
   }
 
   function showStatus(message) {
@@ -1590,7 +1611,8 @@
         // Keep the sheet open with the same category and owner; clear what changes between entries.
         byId('expenseNewName').value = '';
         byId('expenseNewCost').value = '';
-        byId('expenseNewName').focus();
+        byId('expenseNewName').focus({ preventScroll: true });
+        requestAnimationFrame(keepExpenseFieldVisible);
         toast('已记录，接着记下一笔');
       } else {
         modal(addDialog, false);
