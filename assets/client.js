@@ -420,7 +420,7 @@
         <span class="flight-line" aria-hidden="true"></span>
         <span class="flight-plane" aria-hidden="true">${transportIcon(transport)}</span></div>${flight.duration ? `<b>${html(flight.duration)}</b>` : ''}
       </div>${flightPoint(flight.arrive, arriveLabel, 'arr')}</div></div>
-      ${badges.length ? `<div class="flight-meta">${badges.join('')}</div>` : ''}`;
+      ${badges.length ? `<div class="flight-meta"><div class="flight-notes">${badges.join('')}</div></div>` : ''}`;
   }
 
   function lodgingTiming(day) {

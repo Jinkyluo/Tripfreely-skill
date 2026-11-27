@@ -53,7 +53,8 @@ main{width:min(1160px,92vw);margin:auto;padding:36px 0 60px}
 .flight-plane{line-height:0;flex-shrink:0;padding:0 5px;background:var(--flight-card-bg, var(--paper))}
 .transport-icon{display:block;width:22px;height:22px}
 .flight-mid b{font-size:10px;color:var(--muted);font-weight:800;white-space:nowrap}
-.flight-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;border-top:1px solid var(--line);padding-top:9px}
+.flight-meta{margin-top:11px;border-top:1px solid var(--line);padding-top:9px}
+.flight-notes{display:flex;flex-wrap:wrap;gap:6px}
 .flight-meta span{font-size:11px;line-height:1.25;padding:5px 7px;border-radius:8px;background:var(--chip-bg);color:var(--chip-ink)}
 .flight-meta .priority{background:var(--priority-bg);color:var(--priority-ink);font-weight:750}
 .route{display:none}

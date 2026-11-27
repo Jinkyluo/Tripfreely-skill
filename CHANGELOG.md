@@ -4,6 +4,11 @@
 
 ## 未发版
 
+### 2026-11-27 · Claude Code（Claude Opus 5.5）· 票根提示改为纯文字
+
+- 用户要求票根里的胶囊换成纯文字。`assets/themes/plush-note.css`：去掉白色胶囊底，13px 文字，用浅蓝「·」分隔；到场提醒深蓝加粗，其它灰字。提示外面包了一层 `.flight-notes`（`assets/client.js`、`assets/layout.css`），整体左移一个间距再裁回来，窄屏换行时行首的「·」被裁掉，新行不会以分隔点开头。在 320px 和桌面宽度下看过。`references/note-theme.md` 同步。
+- 测试：三组共 46 项通过；在手机宽度下看过组件库。
+
 ### 2026-11-27 · Claude Code（Claude Opus 5.5）· 交通卡改成票根，路线改为两端圆点的直线
 
 - 用户在四种连线样式里选了 B：扁弧换成压在时间中线上的直线，左端空心圆、右端实心圆，中间是蓝色虚线和交通图标，时长在下方（`assets/client.js` 的 `.flight-line`，`assets/layout.css`）。
