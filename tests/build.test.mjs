@@ -85,7 +85,7 @@ try {
   const modes = block('transportModes');
   check(['flight', 'train', 'ship', 'bus'].every(m => new RegExp('^\\s*' + m + ': \\{ place: ', 'm').test(modes))
     && client.includes('建议 ${html(arrivalTime)} 到${transportModes[transport].place}') && !client.includes('提前到场'), '交通卡四种方式和到场建议文案');
-  check(local.includes('<div class="flight-track">') && /--flight-priority-bg:\s*var\(--tint-green\)/.test(local), '虚线弧在时间行，到场提醒浅绿');
+  check(local.includes('<span class="flight-line"') && !local.includes('flight-arc"') && /--flight-stub-bg:/.test(local) && /:root \.flight-meta\{[^}]*background:var\(--flight-stub-bg\)/.test(local), '路线为两端圆点的直线，提示放在浅蓝票根里');
   const train = { ...noPhotos, days: noPhotos.days.map((d, i) => i ? d : { ...d, flight: { ...example.days.find(x => x.flight).flight, mode: 'train' } }) };
   check((await buildTrip('train', train)).includes('"mode":"train"'), '高铁行程可以构建');
   let badMode = '';

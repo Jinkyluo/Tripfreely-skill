@@ -35,7 +35,7 @@ description: 从零规划自由行、根据已有机票酒店整理行程，或�
 ## 生成和分享
 
 - 要组织网页数据时，读 [行程资料格式](references/trip-format.md) 和其中链接的示例。
-- 网页只有一个主题：「笔记风格」(`plush-note`，暖纸、白色交通与住宿卡片、贴着时间的蓝色虚线弧、填充交通图标与浅绿到场提醒)，不用让用户选主题。要调整样式时，读 [网页主题](references/themes.md)，可用 `--gallery` 生成真实组件预览，检查统一的视觉效果。
+- 网页只有一个主题：「笔记风格」(`plush-note`，暖纸、票根式交通卡、白色住宿卡片、两端带圆点的蓝色虚线路线与填充交通图标)，不用让用户选主题。要调整样式时，读 [网页主题](references/themes.md)，可用 `--gallery` 生成真实组件预览，检查统一的视觉效果。
 - 要看成品或本地使用时，用 `scripts/build.mjs` 生成自包含 HTML。用浏览器打开即可看攻略和记账，账单保存在当前浏览器。
 - 生成或更新攻略网页时，按[旅行攻略对话流程](references/planning-workflow.md)检查顶部封面。缺少合适封面时，默认生成与目的地相关的图片，用 `--cover` 嵌入并复核手机和桌面效果。
 - 用户要分享、发布或更新线上版本时，先读下方「交付方式与运行环境」，按当前 agent 的能力列出可用方式，让用户选，再读对应流程：[Cloudflare 发布](references/publishing-cloudflare.md)、[Sites 发布](references/publishing.md)、[Claude Artifact 发布](references/publishing-claude.md)。每趟旅行一个攻略链接，同行人在同一页共享账单。现有攻略更新时沿用原来的链接和数据库，不新建。

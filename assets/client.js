@@ -417,12 +417,10 @@
 
     card.innerHTML = `<div class="flight-body"><div class="flight-leg">${flightPoint(flight.depart, departLabel)}
       <div class="flight-mid${showDates ? ' has-date' : ''}"><div class="flight-track">
-        <svg class="flight-arc" viewBox="0 0 160 28" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path d="M4 25 C26 11 46 8 64 8 M96 8 C114 8 134 11 156 25" vector-effect="non-scaling-stroke"/>
-        </svg>
+        <span class="flight-line" aria-hidden="true"></span>
         <span class="flight-plane" aria-hidden="true">${transportIcon(transport)}</span></div>${flight.duration ? `<b>${html(flight.duration)}</b>` : ''}
-      </div>${flightPoint(flight.arrive, arriveLabel, 'arr')}</div>
-      ${badges.length ? `<div class="flight-meta">${badges.join('')}</div>` : ''}</div>`;
+      </div>${flightPoint(flight.arrive, arriveLabel, 'arr')}</div></div>
+      ${badges.length ? `<div class="flight-meta">${badges.join('')}</div>` : ''}`;
   }
 
   function lodgingTiming(day) {

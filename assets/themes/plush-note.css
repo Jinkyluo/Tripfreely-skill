@@ -107,7 +107,6 @@
 :root .flight-code{font-weight:700}
 :root .flight-airport,:root .flight-mid b{color:var(--flight-muted)}
 :root .flight-mid{color:var(--flight-muted)}
-:root .flight-arc path{stroke-width:2.5;stroke-dasharray:3 5;filter:drop-shadow(0 1px 0 rgba(27,68,43,.08))}
 :root .flight-meta{margin-top:14px;padding-top:11px;border-color:var(--flight-rule)}
 :root .flight-meta span{
   border-radius:999px;padding:7px 11px;line-height:1.25;
@@ -375,7 +374,6 @@
 :root .flight-clock{font-family:var(--font-heading);font-weight:500;font-size:30px;letter-spacing:-.03em}
 :root .flight-code{font-weight:500}
 :root .flight-mid b,:root .flight-date{font-weight:500}
-:root .flight-arc path{stroke-width:1.8;stroke-dasharray:4 5;filter:none}
 :root .flight-plane{color:#164F6B}
 :root .flight-meta span{border-radius:var(--control-radius);background:var(--flight-glass-bg);color:var(--flight-muted);border:1px solid transparent;backdrop-filter:none;padding:6px 10px;font-weight:500}
 :root .flight-meta .priority{background:var(--flight-priority-bg);color:var(--priority-ink);border:1px solid rgba(32,85,37,.16);font-weight:500}
@@ -439,6 +437,19 @@
   :root .navpin{background:var(--nav-bg);color:var(--nav-ink)}
 }
 @media(max-width:350px){:root .flight-clock{font-size:23px}:root :is(.stay-card,.flight-card,.expense-day-card,.packing-group){padding:18px 16px}}
+/* Transport card as a ticket: a white body and a tinted stub with white capsules, joined by a perforation.
+   The rounded inner corners read as the ticket's notches; drop-shadows follow the two shapes. */
+:root{--flight-stub-bg:#DFEFF8;--flight-stub-ink:var(--nav-ink);--flight-perforation:rgba(22,79,107,.28)}
+:root .flight-card{padding:0;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible;
+  filter:drop-shadow(0 0 .6px rgba(46,41,38,.2)) drop-shadow(0 14px 16px rgba(46,41,38,.07))}
+:root .flight-body{padding:20px 22px;background:var(--flight-card-bg);border-radius:var(--flight-radius)}
+:root .flight-meta{position:relative;margin:0;padding:14px 18px 16px;border:0;background:var(--flight-stub-bg);border-radius:18px 18px var(--flight-radius) var(--flight-radius);gap:8px}
+:root .flight-meta::before{content:"";position:absolute;left:18px;right:18px;top:-1px;height:2px;background:repeating-linear-gradient(90deg,var(--flight-perforation) 0 5px,transparent 5px 10px)}
+:root .flight-meta span{background:var(--paper);color:var(--flight-muted);border:0;padding:7px 12px}
+:root .flight-meta .priority{background:var(--paper);color:var(--flight-stub-ink);border:0}
+:root .flight-track{height:30px;width:calc(100% - 12px)}
+@media(max-width:780px){:root .flight-track{height:27px}}
+@media(max-width:350px){:root .flight-card{padding:0}:root .flight-body{padding:18px 16px}:root .flight-meta{padding:12px 14px 14px}:root .flight-track{height:23px}}
 @media(prefers-reduced-motion:reduce){
  :root :is(.expense-btn,.stay-nav>span,.navpin){transition:none}
  :root .expense-modal-backdrop:not(.is-hidden) .expense-modal{animation:none}
