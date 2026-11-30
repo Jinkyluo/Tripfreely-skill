@@ -90,23 +90,32 @@ try {
     const worker = await readFile(join(root, 'assets/site-worker.mjs'), 'utf8');
     check(list(client) === JSON.stringify(["'住宿'", "'交通'", "'餐饮'", "'玩乐'", "'购物'", "'其他'"]) && list(worker) === list(client) , '网页和 Worker 的分类一致，有玩乐');
   }
-  // 自定义分类：只存本机、最多 2 个（共 8 个），只给本地版和 AA 的个人开销用；账单按分类时不漏掉
+  // 自定义分类：只存本机、最多 2 个（共 8 个）。一个人的账（本地或在线）所有账都能用，多人账本只给个人开销用；账单按分类时不漏掉
   {
     const src = client.slice(client.indexOf('  const customKey'), client.indexOf('  // Two currencies'));
-    const custom = (stored, mode = 'local', split = false) => new Function('readStore', 'categories', 'data', 'splitOn', src + '; return customCategories;')(
-      () => JSON.stringify(stored), ['住宿', '交通', '餐饮', '玩乐', '购物', '其他'], { mode, trip: { id: 't' } }, split)();
+    const custom = (stored, mode = 'local') => new Function('readStore', 'categories', 'data', src + '; return customCategories;')(
+      () => JSON.stringify(stored), ['住宿', '交通', '餐饮', '玩乐', '购物', '其他'], { mode, trip: { id: 't' } })();
     const named = list => JSON.stringify(list.map(item => item.name + ':' + item.icon));
     check(named(custom(['机票车票', '行前准备', '第三个'])) === JSON.stringify(['机票车票:flight', '行前准备:pin'])
       && named(custom(['餐饮', '太长的名字了', ' 空格', '签证', '签证', 3])) === JSON.stringify(['签证:passport'])
       && named(custom([{ name: '签证', icon: 'coffee' }, { name: '租车', icon: 'nope' }])) === JSON.stringify(['签证:coffee', '租车:car'])
-      && custom(['机票'], 'online', false).length === 0 && custom(['机票'], 'online', true).length === 1, '自定义分类最多 2 个、最多 4 个字、不和预设重名、带图标（没选过的按名称推荐），一本账和单人在线版不开放');
+      && custom(['机票'], 'online').length === 1, '自定义分类最多 2 个、最多 4 个字、不和预设重名、带图标（没选过的按名称推荐），所有版本都有');
     const billSrc = client.slice(client.indexOf('  function billCategories(rows) {'), client.indexOf('  // The totals at the top.'));
     const bill = new Function('categories', 'customCategories', billSrc + '; return billCategories;')(['住宿', '其他'], () => [{ name: '机票', icon: 'flight' }])([{ category: '旧分类' }, { category: '住宿' }]);
     check(JSON.stringify(bill) === JSON.stringify(['住宿', '其他', '机票', '旧分类']), '按分类看账单时，预设、自定义和已删除的分类都列出来');
     check(local.includes('<div class="expense-modal-backdrop custom-category-backdrop is-hidden" id="customCategoryDialog">') && /<input class="custom-category-input" id="customCategoryText"(?![^>]*maxlength)[^>]*>/.test(local)
-      && /\.category-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(local) && client.includes('<button class="cat-add" type="button">') && local.includes('<div class="custom-icon-grid" id="customCategoryIcons" role="radiogroup" aria-label="图标"></div>') && !client.includes('cat-letter') && local.includes('<span class="custom-category-tag" id="customCategoryTag" hidden>只能用于个人开销</span>') && client.includes("byId('customCategoryTag').hidden = !splitOn;")
+      && /\.category-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(local) && client.includes('<button class="cat-add" type="button">') && local.includes('<div class="custom-icon-grid" id="customCategoryIcons" role="radiogroup" aria-label="图标"></div>') && !client.includes('cat-letter') && local.includes('<span class="custom-category-tag" id="customCategoryTag" hidden>只能用于个人开销</span>') && client.includes("byId('customCategoryTag').hidden = !multi;")
       && (client.match(/if \(!categories\.includes\(category\) && !customAllowed\(\)\) \{/g) || []).length === 2
-      && client.includes("return Boolean(splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'me');"), '分类一行 4 个，末尾是虚线「添加」，自定义分类只能保存为个人开销');
+      && client.includes("if (!multi) return true;\n    return Boolean(me && byId('expenseAddForm').elements.expenseOwner.value === 'me');")
+      && client.includes("const icon = customIconFor(category);") && client.includes("if (!categories.includes(row.category)) payload.icon = customIconFor(row.category, row.icon);"),
+      '分类一行 4 个，末尾是虚线「添加」；一个人的账都能用自定义分类，多人账本只给个人开销用；自定义分类的账带上图标');
+    // 多人一本账和 AA 用同一套账本：都有全员/个人，个人账只存本机；一本账的第二部分是各人记账合计
+    check(client.includes("if (!multi || !me) return shared;") && client.includes("const parts = multi\n") && client.includes("if (!multi) return [{ label: '全程总金额', cents: sum(rows) }];")
+      && client.includes("return { title: '各人记账合计 · 不分摊', lines: loggerLines(shared), transfers: [] };") && client.includes("ownerField.hidden = !(multi && me);")
+      && client.includes("if (multi && !splitOn) byId('expenseShareEach').previousSibling.nodeValue = '全员账本';")
+      && client.includes("const toPersonal = Boolean(multi && me && form.elements.expenseOwner.value === 'me');")
+      && !/splitOn && me/.test(client.replace("const shared = splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'shared';", '')),
+      '多人一本账也能记个人开销（叫「全员账本 / 个人开销」），第二部分是各人记账合计；只有「每人多少」的提示仍限 AA');
   }
   check(local.includes('--card-shadow: none;') && local.includes('filter:drop-shadow(0 0 .6px rgba(46,41,38,.2))}')
     && /--modal-shadow: 0 18px 40px/.test(local) && /--receipt-shadow: 0 1px 2px/.test(local), '页面卡片没有阴影，交通票只留细轮廓，浮层和小票保留阴影');
@@ -212,7 +221,7 @@ try {
     let bad = '';
     try { await buildTrip('bad-ledger', { ...noPhotos, ledger: 'no' }); } catch (error) { bad = String(error.stderr); }
     const skill = await readFile(join(root, 'SKILL.md'), 'utf8');
-    check(/ledger 只能是 true 或 false/.test(bad) && skill.includes('## 账单模块（可选）') && skill.includes('### 账单问卷') && skill.includes('**确认账单模块**') && skill.includes('A. 只有我自己记') && skill.includes('B. 同行人一起记在一本账里，不分摊') && skill.includes('4. 选了 3B 或 3C 的话，请提供全部成员的称呼（包括你自己）') && skill.includes('`"split": false`'), 'ledger 只接受布尔值，SKILL 有独立的账单模块和问卷');
+    check(/ledger 只能是 true 或 false/.test(bad) && skill.includes('## 账单模块（可选）') && skill.includes('### 账单问卷') && skill.includes('**确认账单模块**') && skill.includes('A. 只有我自己记') && skill.includes('B. 同行人一起记一本账，每人也能记自己的个人开销，不算谁该给谁多少') && skill.includes('4. 选了 3B 或 3C 的话，请提供全部成员的称呼（包括你自己）') && skill.includes('`"split": false`'), 'ledger 只接受布尔值，SKILL 有独立的账单模块和问卷');
   }
   {
     const oneBook = await buildTrip('one-book', { ...noPhotos, members: ['Ron', 'Alice'], split: false });
@@ -220,7 +229,33 @@ try {
     try { await buildTrip('bad-split', { ...noPhotos, split: 'no' }); } catch (error) { bad = String(error.stderr); }
     check(oneBook.includes('"members":["Ron","Alice"],"split":false') && /split 只能是 true 或 false/.test(bad)
       && client.includes("const splitOn = multi && data.trip.split !== false;") && client.includes('function loggerLines(rows)')
-      && client.includes("if (!splitOn || !me) return shared;"), '多人一本账不分摊：标记账人、不算 AA、没有个人账目');
+      && client.includes("if (!multi || !me) return shared;"), '多人一本账不分摊：标记账人、不算 AA，也能记个人开销');
+    // 服务端：一个人记的站点接受自定义分类（带图标），多人站点的全员账只收预设分类
+    const workerFor = async (name, trip) => {
+      await writeFile(join(out, name + '.json'), JSON.stringify(trip));
+      execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, name + '.json'), '--cloudflare', join(out, name)], { stdio: 'pipe' });
+      return (await import(join(out, name, 'worker/index.js') + '?t=' + Date.now())).default;
+    };
+    const db = { prepare: sql => ({ bind: (...args) => ({ first: async () => sql.includes('INSERT INTO expense_days') ? { revision: 1, rows_json: '[' + args[1] + ']' } : null }) }) };
+    const env = { EXPENSE_SESSION_KEY: 'k'.repeat(40), EXPENSE_PASSPHRASE: 'test-passphrase-123', DB: db };
+    const post = async (worker, row) => {
+      const headers = { 'content-type': 'application/json', origin: 'https://trip.test' };
+      const unlocked = await worker.fetch(new Request('https://trip.test/api/unlock', { method: 'POST', headers, body: JSON.stringify({ passphrase: env.EXPENSE_PASSPHRASE }) }), env);
+      const cookie = (unlocked.headers.get('set-cookie') || '').split(';')[0];
+      const response = await worker.fetch(new Request('https://trip.test/api/expenses', { method: 'POST', headers: { ...headers, cookie },
+        body: JSON.stringify({ dayId: example.days[0].id, row: { id: 'a'.repeat(32), name: '去机场', cents: 5000, ...row } }) }), env);
+      return { status: response.status, body: await response.json() };
+    };
+    const solo = await workerFor('solo-cf', noPhotos), group = await workerFor('group-cf', { ...noPhotos, members: ['Ron', 'Alice'], split: false });
+    const kept = await post(solo, { category: '机票', icon: 'flight' });
+    check(kept.status === 201 && kept.body.day.rows[0].category === '机票' && kept.body.day.rows[0].icon === 'flight'
+      && (await post(solo, { category: '机票', icon: 'rocket' })).status === 400 && (await post(solo, { category: '太长的名字了', icon: 'flight' })).status === 400
+      && (await post(solo, { category: '餐饮', icon: 'flight' })).body.day.rows[0].icon === undefined
+      && (await post(group, { category: '机票', icon: 'flight' })).status === 400 && (await post(group, { category: '餐饮' })).status === 201,
+      '一个人记的站点收自定义分类和图标，多人站点的全员账只收预设分类');
+    const workerIcons = (await readFile(join(root, 'assets/site-worker.mjs'), 'utf8')).match(/const customIcons = new Set\((\[[^\]]+\])/)[1];
+    const clientIcons = client.match(/const customIcons = (\[[^\]]+\]);/)[1];
+    check(JSON.stringify(JSON.parse(workerIcons.replaceAll("'", '"'))) === JSON.stringify(JSON.parse(clientIcons.replaceAll("'", '"'))), '网页和服务端的自定义图标一致');
   }
   // 完整账单：标题用行程标题，页脚只写日期；明细在前（AA 时分全员账单和个人账单），结算在后、默认收起
   {
@@ -228,11 +263,11 @@ try {
       && /<div class="bill-footer">[^<]+<\/div>/.test(local) && /<div id="billContent"><\/div><div id="billSettle"><\/div>/.test(local)
       && client.includes('let settleOpen = false;') && client.includes('aria-expanded="${settleOpen}"') && client.includes("'.bill-settle-toggle'"), '账单标题用行程标题、页脚只写日期、结算排在明细后面且默认收起');
     const totalsSource = client.slice(client.indexOf('  function billTotals(rows) {'), client.indexOf('  // Part two, folded'));
-    const totals = (splitOn, me, rows) => new Function('splitOn', 'me', 'sum', totalsSource + '; return billTotals;')(splitOn, me, list => list.reduce((t, r) => t + r.cents, 0))(rows);
+    const totals = (multi, me, rows) => new Function('multi', 'me', 'sum', totalsSource + '; return billTotals;')(multi, me, list => list.reduce((t, r) => t + r.cents, 0))(rows);
     const rows = [{ cents: 11800 }, { cents: 30000, personal: true }];
     check(JSON.stringify(totals(true, 'Ron', rows)) === JSON.stringify([{ label: '全员账单', cents: 11800 }, { label: '个人账单', cents: 30000 }])
       && JSON.stringify(totals(false, '', [{ cents: 11800 }])) === JSON.stringify([{ label: '全程总金额', cents: 11800 }])
-      && client.includes("{ title: '全员账单', rows: rows.filter(row => !row.personal) }, { title: '个人账单', rows: rows.filter(row => row.personal) }"), 'AA 账单分开显示全员和个人合计，明细分两部分');
+      && client.includes("{ title: '全员账单', rows: rows.filter(row => !row.personal) }, { title: '个人账单', rows: rows.filter(row => row.personal) }"), '多人账本（AA 和一本账）分开显示全员和个人合计，明细分两部分');
     const formatSource = client.slice(client.indexOf('  function currencyFormat(code) {'), client.indexOf('  // Multi-person ledger (online versions only)'));
     const fmt = code => new Function(formatSource + '; return currencyFormat;')()(code).format(118);
     check(fmt('USD') === '$118' && fmt('CNY') === '¥118' && fmt('HKD') === 'HK$118' && fmt('JPY') === 'JP¥118' && fmt('THB') === '฿118' && fmt('EUR') === '€118', '只有美元写 $、人民币写 ¥，其他货币写全称号');

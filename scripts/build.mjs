@@ -181,6 +181,13 @@ function normalizePacking(raw = {}) {
 }
 
 // Optional multi-person ledger: 2–12 short, distinct names. Shared expenses record who logged (and paid) them.
+// The online Worker: the page, the trip's day IDs and whether one person keeps the ledger (then custom categories
+// may reach the server), followed by assets/site-worker.mjs.
+function workerSource(page, ids, runtime) {
+  return `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n`
+    + `const tripSolo = ${page.trip.members.length < 2};\n${runtime}`;
+}
+
 function normalizeMembers(value) {
   if (value == null) return [];
   const members = list(value, 'members', 12).map(name => string(name, 'members', 16));
@@ -394,7 +401,7 @@ async function main() {
         throw new Error('发布目录已有另一趟旅行，请使用新的目录');
       }
     }
-    await writeFile(resolve(directory, 'worker/index.js'), `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n${runtime}`);
+    await writeFile(resolve(directory, 'worker/index.js'), workerSource(page, ids, runtime));
     await mkdir(resolve(directory, 'migrations'), { recursive: true });
     try {
       await copyFile(resolve(root, 'assets/migrations/0000_expense_days.sql'), resolve(directory, 'migrations/0000_expense_days.sql'), 1);
@@ -444,7 +451,7 @@ async function main() {
         throw new Error('发布目录已有另一趟旅行，请使用新的目录');
       }
     }
-    await writeFile(worker, `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n${runtime}`);
+    await writeFile(worker, workerSource(page, ids, runtime));
     await mkdir(resolve(directory, 'drizzle/meta'), { recursive: true });
     for (const name of ['0000_expense_days.sql', 'meta/_journal.json']) {
       try {

@@ -1,4 +1,10 @@
 const expenseCategories = new Set(['住宿', '交通', '餐饮', '玩乐', '购物', '其他']);
+// A one-person ledger (tripSolo, written in by the build) may use the logger's own custom categories: a name of
+// 1–4 characters plus one of these icons, kept on the row. Multi-person shared rows stay on the six presets.
+const customIcons = new Set(['flight', 'train', 'ferry', 'car', 'fuel', 'passport', 'mobile', 'luggage', 'coffee', 'cash', 'card', 'dress']);
+const isCustomCategory = row => typeof tripSolo !== 'undefined' && tripSolo === true && typeof row.category === 'string'
+  && row.category.trim() === row.category && [...row.category].length >= 1 && [...row.category].length <= 4
+  && !expenseCategories.has(row.category) && customIcons.has(row.icon);
 const cookieName = 'travel_ledger';
 // One passphrase entry per device: the session lasts 90 days and slides forward whenever the ledger is used
 // (renewed at most once a day). Changing EXPENSE_PASSPHRASE or EXPENSE_SESSION_KEY still signs everyone out.
@@ -94,10 +100,11 @@ function cleanRow(row) {
   if (
     typeof row?.id !== 'string' || !/^[\da-f]{32}$/.test(row.id) ||
     typeof row.name !== 'string' || !row.name.trim() || row.name.length > 60 ||
-    !expenseCategories.has(row.category) ||
+    !(expenseCategories.has(row.category) || isCustomCategory(row)) ||
     !Number.isSafeInteger(row.cents) || row.cents < 0 || row.cents > 999999999
   ) return null;
   const clean = { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+  if (!expenseCategories.has(row.category)) clean.icon = row.icon;
   // Multi-person trips: the member who logged (and paid) a shared expense.
   if (typeof row.by === 'string' && row.by.trim() && row.by.length <= 16) clean.by = row.by.trim();
   // Paid in another currency: the original amount (in 1/100 units) and the rate used; cents stays the settled value.

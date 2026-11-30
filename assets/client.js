@@ -102,8 +102,8 @@
   // this device. A one-person or local guide keeps the plain ledger.
   let members = Array.isArray(data.trip.members) ? data.trip.members : [];
   const multi = members.length >= 2 && data.mode !== 'local';
-  // split: false keeps one shared book for a family or couple: rows still note who logged them, but there are no
-  // personal rows, no 全员/个人 choice and no AA settlement.
+  // Both multi-person ledgers work the same way: each row is 全员 (on the server, noting who logged it) or 个人
+  // (only on this device). split: false (多人一本账) only drops the AA settlement and shows what each person logged.
   const splitOn = multi && data.trip.split !== false;
   const meKey = 'travel-guide-me-v1:' + data.trip.id;
   const personalKey = 'travel-guide-personal-v1:' + data.trip.id;
@@ -111,10 +111,10 @@
   const readStore = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const writeStore = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
   let me = multi && members.includes(readStore(meKey)) ? readStore(meKey) : '';
-  // Custom categories are personal: kept on this device, so only rows that never leave it may use them — every row
-  // of the local guide and personal rows on an AA trip. Shared rows keep the six presets the server accepts.
+  // Custom categories are personal: up to two per device, kept on this device. One person's ledger (local or online)
+  // may use them on every row; a multi-person ledger only on personal rows, since 全员 rows keep the six presets.
+  // A row with a custom category carries its icon, so another device can still show it.
   const customKey = 'travel-guide-categories-v1:' + data.trip.id;
-  const customOn = data.mode === 'local' || data.mode === 'gallery' || splitOn;
   const maxCustom = 8 - categories.length;
   const validCategoryName = name => name.length > 0 && name.trim() === name && [...name].length <= 4;
   // Icons a custom category can wear, and the ones a likely name picks for you (机票 → plane, 签证 → passport).
@@ -125,7 +125,6 @@
   const suggestIcon = name => iconHints.find(([pattern]) => pattern.test(name))?.[1] || '';
   // Stored as [{ name, icon }]; an older plain name gets the icon its name suggests.
   function customCategories() {
-    if (!customOn) return [];
     try {
       const list = JSON.parse(readStore(customKey) || '[]');
       if (!Array.isArray(list)) return [];
@@ -679,7 +678,7 @@
   // Rows shown for a day: the shared ledger plus, on multi-person trips, my personal rows from this device.
   function visibleRows(day) {
     const shared = ledger[day.id]?.rows || [];
-    if (!splitOn || !me) return shared;
+    if (!multi || !me) return shared;
     const personal = (personalLedger()[day.id] || []).map(row => ({ ...row, personal: true }));
     return [...shared, ...personal];
   }
@@ -688,12 +687,13 @@
   // split, not as two different people.
   function ownerLabel(row) {
     if (!multi) return '';
+    if (row.personal) return '个人';
     if (!splitOn) return members.includes(row.by) ? `${row.by} 记` : '';
-    return row.personal ? '个人' : members.includes(row.by) ? `全员 · ${row.by} 付` : '全员 · 未指定';
+    return members.includes(row.by) ? `全员 · ${row.by} 付` : '全员 · 未指定';
   }
   function ownerChip(row) {
-    if (!splitOn) return members.includes(row.by) ? (row.by === me ? '我记' : `${row.by} 记`) : '';
     if (row.personal) return '个人';
+    if (!splitOn) return members.includes(row.by) ? (row.by === me ? '我记' : `${row.by} 记`) : '';
     if (!members.includes(row.by)) return '全员 · 未指定';
     return row.by === me ? '全员 · 我付' : `全员 · ${row.by} 付`;
   }
@@ -744,15 +744,14 @@
   // Who a row belongs to, as a bill line notes it. Under 全员账单 / 个人账单 the part already says whose it is,
   // so a shared line only names the payer and a personal line needs nothing.
   function payerNote(row) {
-    if (!multi) return '';
-    if (!splitOn) return row.owner ? ' · ' + row.owner : '';
-    if (row.personal) return '';
+    if (!multi || row.personal) return '';
+    if (!splitOn) return members.includes(row.by) ? ` · ${row.by} 记` : '';
     return ' · ' + (members.includes(row.by) ? `${row.by} 付` : '未指定');
   }
-  // Part one of the bill, the line items: on an AA trip 全员账单 then 个人账单, otherwise one list. Both parts
+  // Part one of the bill, the line items: on a multi-person trip 全员账单 then 个人账单, otherwise one list. Both parts
   // are grouped the same way, so one 按日期 / 按分类 switch sorts the whole bill.
   function billParts(rows) {
-    const parts = splitOn
+    const parts = multi
       ? [{ title: '全员账单', rows: rows.filter(row => !row.personal) }, { title: '个人账单', rows: rows.filter(row => row.personal) }]
       : [{ title: '', rows }];
     const note = row => payerNote(row) + (isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : '');
@@ -768,19 +767,21 @@
   function billCategories(rows) {
     return [...new Set([...categories, ...customCategories().map(item => item.name), ...rows.map(row => row.category)])];
   }
-  // The totals at the top. An AA trip shows the shared total and my personal total apart: added together they
-  // are nobody's real spending, and each member would see a different sum.
+  // The totals at the top. A multi-person trip shows the shared total and my personal total apart: added together
+  // they are nobody's real spending, and each member would see a different sum.
   function billTotals(rows) {
-    if (!splitOn) return [{ label: '全程总金额', cents: sum(rows) }];
+    if (!multi) return [{ label: '全程总金额', cents: sum(rows) }];
     const totals = [{ label: '全员账单', cents: sum(rows.filter(row => !row.personal)) }];
     if (me) totals.push({ label: '个人账单', cents: sum(rows.filter(row => row.personal)) });
     return totals;
   }
-  // Part two, folded until someone opens it: the AA settlement, or on one shared book how much each person logged.
+  // Part two, folded until someone opens it: the AA settlement, or on one shared book how much each person logged
+  // into 全员账单 (personal rows are nobody else's business and stay out of it).
   function billSettle(rows) {
-    if (splitOn) return rows.some(row => !row.personal) ? { title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) } : null;
-    if (multi && rows.length) return { title: '按记账人 · 不分摊', lines: loggerLines(rows), transfers: [] };
-    return null;
+    const shared = rows.filter(row => !row.personal);
+    if (!multi || !shared.length) return null;
+    if (splitOn) return { title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) };
+    return { title: '各人记账合计 · 不分摊', lines: loggerLines(shared), transfers: [] };
   }
 
   function renderBill() {
@@ -1513,6 +1514,7 @@
 
   function rowPayload(row) {
     const payload = { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+    if (!categories.includes(row.category)) payload.icon = customIconFor(row.category, row.icon);
     if (row.by && !row.personal) payload.by = row.by;
     if (isForeign(row)) Object.assign(payload, { currency: row.currency, original: row.original, rate: row.rate });
     return payload;
@@ -1647,8 +1649,8 @@
     pendingAdd = null;
     byId('expenseModalDate').textContent = activeDay().date + ' · ' + activeDay().city;
     const ownerField = byId('expenseOwnerField');
-    ownerField.hidden = !(splitOn && me);
-    if (splitOn && me) {
+    ownerField.hidden = !(multi && me);
+    if (multi && me) {
       const owner = readStore(ownerKey) === 'me' ? 'me' : 'shared';
       byId('expenseAddForm').elements.expenseOwner.value = owner;
     }
@@ -1774,9 +1776,10 @@
     const dayId = activeDay().id;
     const key = JSON.stringify({ dayId, name, category, cents, entryCurrency });
     if (pendingAdd?.key !== key) pendingAdd = { id: makeId(), key };
-    const row = { id: pendingAdd.id, name, category, ...amountFields(cents) };
+    const icon = customIconFor(category);
+    const row = { id: pendingAdd.id, name, category, ...(icon ? { icon } : {}), ...amountFields(cents) };
     if (dualCurrency) writeStore(currencyKey, entryCurrency);
-    const personal = splitOn && me && event.currentTarget.elements.expenseOwner.value === 'me';
+    const personal = multi && me && event.currentTarget.elements.expenseOwner.value === 'me';
     if (multi && me) {
       row.by = me;
       writeStore(ownerKey, personal ? 'me' : 'shared');
@@ -1891,15 +1894,15 @@
     const form = byId('expenseAddForm');
     form.reset();
     pendingAdd = null;
-    editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '', currency: isForeign(row) ? row.currency : '', rate: row.rate };
+    editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '', icon: row.icon || '', currency: isForeign(row) ? row.currency : '', rate: row.rate };
     byId('expenseItem').value = row.name === row.category ? '' : row.name;
     const ownerField = byId('expenseOwnerField');
-    ownerField.hidden = !(splitOn && me);
+    ownerField.hidden = !(multi && me);
     // Someone else's shared row can be corrected but not moved into my personal rows.
     const othersShared = !row.personal && row.by && row.by !== me;
     form.querySelectorAll('input[name="expenseOwner"]').forEach(input => { input.disabled = Boolean(othersShared); });
-    if (splitOn && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
-    renderCustomTiles(row.category);
+    if (multi && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
+    renderCustomTiles(row.category, row.icon);
     const pick = [...form.querySelectorAll('input[name="expenseNewCategory"]')].find(input => input.value === row.category);
     if (pick) pick.checked = true;
     entryCurrency = isForeign(row) ? row.currency : settleCurrency;
@@ -1936,22 +1939,30 @@
   const customInput = byId('customCategoryText');
   const plusIcon = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
   let renaming = '';
-  // On an AA trip the rule matters at the moment of naming, so it sits by the title as a red tag. A local guide has
-  // no shared rows, so it needs no tag.
-  byId('customCategoryTag').hidden = !splitOn;
-  // Whether the row in the sheet may take a custom category: the local guide, or a personal row on an AA trip.
+  // On a multi-person trip the rule matters at the moment of naming, so it sits by the title as a red tag. One
+  // person's ledger has no 全员 rows, so it needs no tag.
+  byId('customCategoryTag').hidden = !multi;
+  // 多人一本账 does not split, so its 全员 choice reads 全员账本 rather than 全员均摊.
+  if (multi && !splitOn) byId('expenseShareEach').previousSibling.nodeValue = '全员账本';
+  // Whether the row in the sheet may take a custom category: any row of one person's ledger, or a personal row.
   function customAllowed() {
-    if (data.mode === 'local' || data.mode === 'gallery') return true;
-    return Boolean(splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'me');
+    if (!multi) return true;
+    return Boolean(me && byId('expenseAddForm').elements.expenseOwner.value === 'me');
+  }
+  // The icon a custom category row carries: this device's choice, else what the row had, else what its name suggests.
+  function customIconFor(category, fallback = '') {
+    if (categories.includes(category)) return '';
+    const own = customCategories().find(item => item.name === category)?.icon;
+    return own || (customIcons.includes(fallback) ? fallback : '') || suggestIcon(category) || 'pin';
   }
   // Custom tiles follow the presets, then a dashed 添加 tile until there are eight. `keep` is a category a row being
   // edited still carries after its custom category was deleted, so the row can be saved unchanged.
-  function renderCustomTiles(keep = '') {
+  function renderCustomTiles(keep = '', keepIcon = '') {
     categoryGrid.querySelectorAll('.is-custom, .cat-add').forEach(el => el.remove());
     const list = customCategories();
-    const extra = keep && !categories.includes(keep) && !list.some(item => item.name === keep) ? [{ name: keep, icon: suggestIcon(keep) || 'pin' }] : [];
+    const extra = keep && !categories.includes(keep) && !list.some(item => item.name === keep) ? [{ name: keep, icon: customIconFor(keep, keepIcon) }] : [];
     categoryGrid.insertAdjacentHTML('beforeend', [...list, ...extra].map(item => `<label class="is-custom"><input type="radio" name="expenseNewCategory" value="${html(item.name)}"><span class="cat-tile"><span class="cat-icon" aria-hidden="true">${lineIcon(item.icon)}</span>${html(item.name)}</span></label>`).join('')
-      + (customOn && list.length < maxCustom ? `<button class="cat-add" type="button"><span class="cat-icon">${plusIcon}</span>添加</button>` : ''));
+      + (list.length < maxCustom ? `<button class="cat-add" type="button"><span class="cat-icon">${plusIcon}</span>添加</button>` : ''));
     syncCustomTiles(false);
   }
   // The icon choices in the 添加分类 card. Until the person taps one, the icon follows what the name suggests.
@@ -1995,13 +2006,19 @@
     modal(customDialog, false);
     (categoryGrid.querySelector('input:checked') || categoryGrid.querySelector('.cat-add'))?.focus({ preventScroll: true });
   }
-  // Renaming carries this device's rows along; another member's personal rows are not on this device to touch.
-  function renameCategoryRows(from, to) {
-    const move = rows => rows.map(row => row.category === from ? { ...row, category: to, ...(row.name === from ? { name: to } : {}) } : row);
+  // Renaming (or changing the icon) carries the rows that used the category along: every row of one person's
+  // ledger — on the server too, one day at a time — or this device's personal rows. Other members' rows never
+  // carry a custom category, so there is nothing of theirs to touch.
+  async function renameCategoryRows(from, to, icon) {
+    const move = rows => rows.map(row => row.category === from ? { ...row, category: to, icon, ...(row.name === from ? { name: to } : {}) } : row);
     if (data.mode === 'local') {
       writeLocal(Object.fromEntries(Object.entries(localLedger()).map(([day, value]) => [day, { ...value, rows: move(value?.rows || []) }])));
-    } else if (splitOn && me) {
-      writePersonal(Object.fromEntries(Object.entries(personalLedger()).map(([day, rows]) => [day, move(Array.isArray(rows) ? rows : [])])));
+    } else if (multi) {
+      if (me) writePersonal(Object.fromEntries(Object.entries(personalLedger()).map(([day, rows]) => [day, move(Array.isArray(rows) ? rows : [])])));
+    } else {
+      for (const dayId of Object.keys(ledger)) {
+        if (ledger[dayId]?.rows?.some(row => row.category === from)) await writeSharedDay(dayId, move);
+      }
     }
   }
   let pressTimer = 0;
@@ -2057,11 +2074,12 @@
     if (!icon) return toast('请选一个图标');
     const checked = categoryGrid.querySelector('input:checked')?.value || '';
     const next = renaming ? list.map(item => item.name === renaming ? { name, icon } : item) : [...list, { name, icon }].slice(0, maxCustom);
+    const before = list.find(item => item.name === renaming);
+    if (renaming && busy && (renaming !== name || before?.icon !== icon)) return toast('正在保存账单，请稍后再改');
     if (!writeStore(customKey, JSON.stringify(next))) return toast('这台设备无法保存自定义分类。');
-    try {
-      if (renaming && renaming !== name) renameCategoryRows(renaming, name);
-    } catch {
-      toast('分类已改名，但已记的账没能一起改');
+    if (renaming && (renaming !== name || before?.icon !== icon)) {
+      runLedgerChange(() => renameCategoryRows(renaming, name, icon))
+        .then(done => { if (done === false) toast('分类已改名，但已记的账没能一起改'); });
     }
     const select = renaming ? (checked === renaming ? name : checked) : (customAllowed() ? name : checked);
     renderCustomTiles(select);
@@ -2116,8 +2134,9 @@
     }
     const dayId = activeDay().id;
     const { id, personal: wasPersonal, by } = editing;
-    const toPersonal = Boolean(splitOn && me && form.elements.expenseOwner.value === 'me');
-    const row = { id, name, category, ...amountFields(cents), ...(by ? { by } : multi && me ? { by: me } : {}) };
+    const toPersonal = Boolean(multi && me && form.elements.expenseOwner.value === 'me');
+    const icon = customIconFor(category, editing.icon);
+    const row = { id, name, category, ...(icon ? { icon } : {}), ...amountFields(cents), ...(by ? { by } : multi && me ? { by: me } : {}) };
     const replace = rows => rows.map(item => item.id === id ? { ...row } : item);
     const done = await runLedgerChange(async () => {
       if (wasPersonal && toPersonal) writePersonalDay(dayId, replace);
@@ -2267,7 +2286,7 @@
         settleOpen = true;
         const settle = settleHtml({ title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) });
         const loggerRows = rows.filter(row => !row.personal);
-        const logger = settleHtml({ title: '按记账人 · 不分摊', lines: loggerLines(loggerRows), transfers: [] });
+        const logger = settleHtml({ title: '各人记账合计 · 不分摊', lines: loggerLines(loggerRows), transfers: [] });
         settleOpen = open;
         return { list, settle, logger };
       }
