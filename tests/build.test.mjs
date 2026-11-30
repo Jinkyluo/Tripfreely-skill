@@ -143,8 +143,8 @@ try {
       && client.includes("window.addEventListener('pointerup', end);") && client.includes("api('/api/itinerary/order', 'PUT', { dayId: ordering.dayId, revision: ordering.revision, order: ordering.ids })"),
       '在线版点一行打开行程卡片：事项在前，时间选填、显示成胶囊；导航二选一（按事项名搜索 / 无需导航）；本地版不能改；口令框从行程进入时不问你是谁；调整顺序一次保存');
     check(/\.timeline\.is-ordering\{padding-left:0\}/.test(local) && /\.timeline\.is-ordering \.event::before,\.timeline\.is-ordering \.event::after\{display:none\}/.test(local)
-      && /\.itinerary-actions\{[^}]*margin:18px 0 24px\}/.test(local) && local.includes('#itineraryBackdrop .itin-sheet.is-viewing .itin-form{display:none}'),
-      '调整顺序时每条是独立卡片，按钮和下面的卡片拉开间距；没解锁时卡片只显示详情，不显示表单（手机上也是）');
+      && /\.timeline-col\{align-self:start;min-width:0;padding:20px 18px 18px;[^}]*background:var\(--paper\)/.test(local) && /\.timeline\.is-ordering \.event\{[^}]*background:var\(--bg\)/.test(local) && local.includes('@media(max-width:780px){.travel-cards{gap:16px}.head{margin-bottom:16px}.day-photo{margin-bottom:16px}.timeline-col{margin-bottom:16px}}') && local.includes('#itineraryBackdrop .itin-sheet.is-viewing .itin-form{display:none}'),
+      '行程放在一张白色卡片里，手机上各卡片间距都是 16px，调整顺序时每条是独立的浅灰卡片；没解锁时卡片只显示详情，不显示表单（手机上也是）');
   }
   check(local.includes('--card-shadow: none;') && local.includes('filter:drop-shadow(0 0 .6px rgba(46,41,38,.2))}')
     && /--modal-shadow: 0 18px 40px/.test(local) && /--receipt-shadow: 0 1px 2px/.test(local), '页面卡片没有阴影，交通票只留细轮廓，浮层和小票保留阴影');

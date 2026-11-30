@@ -98,23 +98,26 @@ html.nav-pinned body::before{opacity:1}
 .event.is-tappable:active{background:rgba(46,41,38,.05)}
 .event.is-tappable::before,.event.is-tappable:not(:last-child)::after{left:calc(var(--rail-offset) + 10px)}
 .event.is-tappable:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
-.itinerary-actions{display:flex;align-items:center;gap:12px;margin:18px 0 24px}
+/* The day's items sit in one white card, like 住宿 and 当日提示; 新增 and 调整顺序 are at its foot. */
+.timeline-col{align-self:start;min-width:0;padding:20px 18px 18px;border:var(--card-border);border-radius:var(--card-radius);background:var(--paper);box-shadow:var(--card-shadow)}
+.timeline-col .timeline{margin-bottom:0}
+.itinerary-actions{display:flex;align-items:center;gap:12px;margin:18px 0 0}
 .itinerary-actions[hidden]{display:none}
 .itinerary-actions .itinerary-add{flex:1;margin:0}
 .itinerary-order{flex:none;min-height:46px;padding:0 4px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
 .itinerary-actions.is-ordering button{flex:1;min-height:46px}
-.itinerary-conflict{margin:-12px 0 24px;padding:10px 12px;border-radius:12px;background:#FFF4E0;color:#8A5A12;font-size:13px;line-height:1.5}
+.itinerary-conflict{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FFF4E0;color:#8A5A12;font-size:13px;line-height:1.5}
 .itinerary-conflict[hidden]{display:none}
 /* 调整顺序: rows stop opening, the 导航 pill gives way to a drag handle; only the handle drags, so the page scrolls. */
 /* 调整顺序: the rail goes away and each item becomes its own card, so a lifted card carries everything with it. */
 .timeline.is-ordering{padding-left:0}
-.timeline.is-ordering .event{cursor:default;margin:0 0 8px;padding:10px 8px 10px 14px;background:var(--paper);border:var(--card-border);border-radius:14px}
+.timeline.is-ordering .event{cursor:default;margin:0 0 8px;padding:10px 8px 10px 14px;background:var(--bg);border-radius:14px}
 .timeline.is-ordering .event:last-child{margin-bottom:0}
 .timeline.is-ordering .event::before,.timeline.is-ordering .event::after{display:none}
 .timeline.is-ordering .event-nav{display:none}
 .timeline.is-ordering .event-handle{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-8px -10px -8px 0;border:0;background:none;color:var(--muted);touch-action:none;cursor:grab}
 .timeline.is-ordering .event-handle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.timeline.is-ordering .event.is-dragging{position:relative;z-index:3;box-shadow:0 14px 32px -12px rgba(46,41,38,.4);transition:none}
+.timeline.is-ordering .event.is-dragging{position:relative;z-index:3;background:var(--paper);box-shadow:0 14px 32px -12px rgba(46,41,38,.4);transition:none}
 .timeline.is-ordering .event.is-dragging .event-handle{cursor:grabbing}
 /* The itinerary sheet: details when locked, the same rows as 记一笔 when editing. */
 .itin-sheet .itin-view,.itin-sheet .itin-lock{display:none}
@@ -165,6 +168,7 @@ main{width:92vw;padding:27px 0 46px}
 .route{padding:14px 0 19px}
 .grid{display:block}
 .timeline{--activity-height:30px;margin-bottom:16px}
+.timeline-col{margin-bottom:16px;padding:18px 16px 16px}
 .activity{font-size:17px}
 .card{padding:15px}
 .navlink{width:100%;justify-content:space-between;gap:12px}
@@ -666,3 +670,5 @@ h1,h2,h3,.mode-tab{font-family:var(--font-heading)}
 .custom-category-delete.is-confirming{background:var(--error-ink,#A64032);color:#fff}
 .custom-category-delete[hidden]{display:none}
 .custom-category-actions button:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
+/* On phones the day's cards stack in one column: 交通、住宿、风景图、行程、当日提示 are all 16px apart. */
+@media(max-width:780px){.travel-cards{gap:16px}.head{margin-bottom:16px}.day-photo{margin-bottom:16px}.timeline-col{margin-bottom:16px}}
