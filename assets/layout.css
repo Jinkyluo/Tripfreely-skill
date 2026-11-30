@@ -300,6 +300,10 @@ main{width:92vw;padding:27px 0 46px}
 .category-grid input:checked+.cat-tile{color:var(--ink)}
 .category-grid input:checked+.cat-tile .cat-icon{background:var(--dark);color:var(--on-dark)}
 .category-grid input:focus-visible+.cat-tile .cat-icon{outline:2px solid var(--field-focus);outline-offset:2px}
+/* Submitting without a category flashes the tiles: category is required and has no default. */
+.category-grid.is-missing .cat-icon{animation:cat-missing 1.2s ease}
+@keyframes cat-missing{0%,60%{background:#fbe9e4;box-shadow:0 0 0 1.5px var(--alert-ink)}100%{background:rgba(46,41,38,.06);box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.category-grid.is-missing .cat-icon{animation:none;box-shadow:0 0 0 1.5px var(--alert-ink)}}
 .add-rows{border:var(--card-border);border-radius:16px;padding:0 14px}
 .add-row{display:flex!important;align-items:center;gap:12px;min-height:48px;margin:0;padding:0;border:0;font-size:14px!important;font-weight:400!important;color:var(--ink)!important}
 /* A divider only between visible rows, so a hidden owner row leaves no stray line under 项目. */

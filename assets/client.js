@@ -1625,8 +1625,9 @@
     const lastCurrency = readStore(currencyKey);
     entryCurrency = dualCurrency ? ([localCurrency, settleCurrency].includes(lastCurrency) ? lastCurrency : localCurrency) : settleCurrency;
     renderAmount();
-    // Focus the chosen category, not a text field, so the system keyboard stays down; the keypad enters the amount.
-    modal(addDialog, true, byId('expenseAddForm').querySelector('input[name="expenseNewCategory"]:checked'));
+    // No category is picked in advance: the person chooses one. Focus the first, not a text field, so the system
+    // keyboard stays down; the keypad enters the amount.
+    modal(addDialog, true, byId('expenseAddForm').querySelector('input[name="expenseNewCategory"]'));
   });
 
   // ---- 记一笔 keypad: the amount is typed on the sheet's own keys (digits, ".", "+", delete), never the system keyboard. ----
@@ -1723,6 +1724,10 @@
     const buttons = [...event.currentTarget.querySelectorAll('[type="submit"]')];
     const more = event.submitter?.value === 'more';
     const category = event.currentTarget.elements.expenseNewCategory.value;
+    if (!category) {
+      askCategory();
+      return;
+    }
     // The item name is optional; left empty it takes the category's name.
     const name = byId('expenseItem').value.trim() || category;
     const cents = amountTotal(amountExpr);
@@ -1758,7 +1763,8 @@
       }
       pendingAdd = null;
       if (more) {
-        // Keep the sheet open with the same category and owner; clear what changes between entries.
+        // Keep the sheet open with the same owner; the next entry picks its own category.
+        event.currentTarget.querySelectorAll('input[name="expenseNewCategory"]').forEach(input => { input.checked = false; });
         byId('expenseItem').value = '';
         amountExpr = '';
         renderAmount();
@@ -1886,8 +1892,22 @@
     void deleteRow(id);
   });
 
+  // Category is required and has no default: say so and flash the tiles.
+  function askCategory() {
+    toast('请先选择分类');
+    const grid = byId('expenseNewCategory');
+    grid.classList.remove('is-missing');
+    void grid.offsetWidth;
+    grid.classList.add('is-missing');
+    setTimeout(() => grid.classList.remove('is-missing'), 1200);
+  }
+
   async function saveEdit(form) {
     const category = form.elements.expenseNewCategory.value;
+    if (!category) {
+      askCategory();
+      return;
+    }
     const name = byId('expenseItem').value.trim() || category;
     const cents = amountTotal(amountExpr);
     if (!cents) {

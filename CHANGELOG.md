@@ -4,6 +4,19 @@
 
 ## 未发版
 
+### 2026-11-30 · Claude Code（Claude Opus 5.5）· 「记一笔」分类不给默认值，必须自选
+
+- 用户指出「记一笔」默认选中「其他」，要求不给默认值，分类是必选项。
+- `assets/template.html`：去掉「其他」的 `checked`，分类单选组加 `aria-required="true"`。
+- `assets/client.js`：
+  - 打开面板时五个分类都不选中，焦点放在第一个分类上（不选中它），系统键盘照样不弹出。
+  - 新增 `askCategory()`：没选分类就点「完成」或「再记一笔」，或者编辑时保存，会提示「请先选择分类」，五个图标方块闪一下（`.category-grid.is-missing`，1.2 秒；系统开启减少动态效果时只显示描边）。
+  - 「再记一笔」后分类也清空，下一笔重新选（原来保留上一笔的分类）。归属仍然保留。
+  - 编辑已记的一笔时，选中它原来的分类，不变。
+- `assets/layout.css`：提示用的浅红底和 `--alert-ink` 描边。`references/note-theme.md` 已同步。
+- 测试：`tests/build.test.mjs` 的分类检查改为没有默认值、不选不能保存、再记一笔会清空，共 58 项；另两组共 24 项通过。浏览器 393×852 实测港币 AA 测试页：打开面板没有选中的分类；输入 HK$10 直接点完成，出现提示、图标闪红，没有保存；选交通后点「再记一笔」，记下一笔、面板还开着、分类已清空；编辑「早茶」时选中的是餐饮。测试文件和临时服务已删除。
+- 未验证：iPhone 真机。
+
 ### 2026-11-30 · Claude Code（Claude Opus 5.5）· 「记一笔」项目输入框改 id，尝试去掉 iOS 的「自动填充联系人」
 
 - 用户在 iPhone 上截图：点「项目」输入时，系统键盘上方出现「自动填充联系人」一栏。输入框已有 `autocomplete="off"`，iOS 没理会。推测是 id `expenseNewName` 里的「Name」让 Safari 当成了填姓名的框，改名为 `expenseItem`（`assets/template.html`、`assets/client.js`、`tests/build.test.mjs`），代码里加了注释说明原因。
