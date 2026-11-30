@@ -151,8 +151,9 @@ main{width:92vw;padding:27px 0 46px}
 .packing-status,.packing-edit-error{margin:0 0 10px}
 .packing-edit-error{font-size:13px;color:var(--error-ink)}
 .packing-items{list-style:none;margin:0;padding:0}
-.packing-item{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line)}
-.packing-item label{position:relative;flex:1;display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;padding:6px 0;cursor:pointer}
+/* No row dividers: the left column of check circles already separates the rows (bill rows keep theirs). */
+.packing-item{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.packing-item label{position:relative;flex:1;display:flex;align-items:center;gap:10px;min-width:0;min-height:48px;padding:6px 0;cursor:pointer}
 .packing-check{position:absolute;left:0;top:50%;transform:translateY(-50%);width:18px;height:18px;margin:0;opacity:0;cursor:pointer}
 .packing-check-mark{flex:none;display:grid;place-items:center;width:18px;height:18px;border:1px solid var(--muted);border-radius:50%;pointer-events:none}
 .packing-check:checked + .packing-check-mark{border-color:var(--dark);background:var(--dark);color:var(--on-dark)}
@@ -166,8 +167,8 @@ main{width:92vw;padding:27px 0 46px}
 .packing-delete{flex:none;display:grid;place-items:center;min-width:44px;color:var(--error-ink)}
 .packing-delete span{display:grid;place-items:center;width:24px;height:24px;border:1px solid currentColor;border-radius:50%;font-size:18px;line-height:1}
 .packing-rename{margin:4px 0}
-.packing-empty{min-height:44px;display:flex;align-items:center;border-top:1px solid var(--line)}
-.packing-add{border-top:1px solid var(--line);padding-top:12px}
+.packing-empty{min-height:48px;display:flex;align-items:center}
+.packing-add{padding-top:12px}
 .packing-add summary{display:flex;align-items:center;list-style:none;color:var(--ink)}
 .packing-add summary::-webkit-details-marker{display:none}
 .packing-add[open] summary{margin-bottom:14px}
