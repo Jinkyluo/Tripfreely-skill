@@ -68,7 +68,7 @@ if (git('branch', '--show-current') !== 'main') fail('只能在 main 分支发�
 if (git('tag', '--list', version)) fail(`标签 ${version} 已存在`);
 
 step('跑测试');
-for (const test of ['tests/build.test.mjs', 'tests/fetch-cover.test.mjs']) {
+for (const test of ['tests/build.test.mjs', 'tests/fetch-cover.test.mjs', 'tests/itinerary.test.mjs']) {
   try {
     console.log('  ' + run(process.execPath, [test]).trim().split('\n').at(-1));
   } catch (error) {

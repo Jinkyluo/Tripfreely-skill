@@ -37,7 +37,7 @@ agent 不替用户注册账号、不输入密码、不经手 API 令牌。需要
 
 以下命令都由 agent 执行。`<skill>` 换成 Skill 目录，在旅行目录里运行。
 
-1. **准备公开资料**：生成 `public-trip.json`，剔除订位编号、私人地址等不宜公开的信息。攻略链接是公开的，知道链接的人都能看攻略；账单才受口令保护。
+1. **准备公开资料**：生成 `public-trip.json`，剔除订位编号、私人地址等不宜公开的信息。攻略链接是公开的，知道链接的人都能看攻略；记账和修改行程才受口令保护。在网页上改行程、填导航地点时也一样，保存后所有打开链接的人都能看到。
 2. **构建**：
 
    ```bash
@@ -86,7 +86,11 @@ agent 不替用户注册账号、不输入密码、不经手 API 令牌。需要
 
 ## 更新
 
-- 内容更新：改 `trip.json` → 重新生成 `public-trip.json` → 用同样的 `--cloudflare publish/cloudflare` 重建 → 在该目录运行 `npx wrangler deploy`。链接、数据库和口令都不变，账单保留。
+- 内容更新：
+  1. **先拉回网页上的改动**：同行人可能在网页上改过行程，先运行 `node "<skill>/scripts/pull-itinerary.mjs" <攻略链接> trip.json`，把改过的那几天写回 `trip.json`（原文件自动备份）。脚本标了「冲突」的天，说明发布后资料和网页都改过，已改用网页版本，要和用户核对资料里那次修改是否还需要。拉回的是公开版内容，如果那几天原来有只写在 `trip.json` 里的私人信息，核对后补回去。
+  2. 改 `trip.json` → 重新生成 `public-trip.json` → 用同样的 `--cloudflare publish/cloudflare` 重建。
+  3. 在该目录运行 `npx wrangler d1 migrations apply DB --remote`（新版本可能带新表，已经建过的会跳过），再运行 `npx wrangler deploy`。
+  链接、数据库和口令都不变，账单和网页上改过的行程都保留。
 - 换口令：重新运行第 6 步的 `EXPENSE_PASSPHRASE` 那一行。已登录的同行人需要重新输入新口令，已有账单保留。
 - 账单按日期 ID 存储。删掉或改掉某天的日期 ID 后，那天已有的账单不再显示。改有费用记录的日期前先告诉创建者。
 - 换了 agent 也能更新：新 agent 只要能跑命令行、创建者的电脑上 wrangler 已登录，读这份流程，在原来的 `publish/cloudflare` 目录里运行即可。

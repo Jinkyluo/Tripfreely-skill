@@ -4,6 +4,46 @@
 
 ## 未发版
 
+### 2026-11-30 · Claude Code（Claude Opus 5.5）· 【draft 第 3 步 · 服务端】行程编辑：新表、读写接口、拉回脚本
+
+- 按 `tools/draft-plan.md` 第 3 步做，只在 `draft` 分支上。网页端还没做，**这一条还不能在页面上用**，所以没打 `draft-3` 标签。
+- **用户确认的界面决定**（已写进方案）：
+  - 时间轴照预览来：点一行看详情，「导航」单独一个按钮。
+  - 时间纯文字输入。
+  - 认不出的时间加到当天最后，不在卡片里选位置。
+  - 另做「调整顺序」：按住手柄拖动，完成时一次保存。
+- **服务端 `assets/site-worker.mjs`（Cloudflare 和 Sites 共用）：**
+  - `GET /api/itinerary`：公开，返回网页上改过的天。如果构建资料和网页都改过同一天，标上 `conflict`。
+  - `POST /api/itinerary`：新增，插在指定的那一条后面。同一个 ID 重复提交只算一条。
+  - `PUT /api/itinerary`：修改或删除。按每条的版本号 `v` 检查，冲突时返回 409 和最新内容；改时间时可以同时带新位置。
+  - `PUT /api/itinerary/order`：按当天的版本号检查，一次保存整天的顺序。
+  - 写入都需要旅行口令，和账单共用登录状态和续期。
+  - 写回时，如果别人刚好也写了，会重读重写，最多 3 次。
+  - 长度限制和构建脚本一致：时间 45 字、事项 125 字、备注 240 字、导航地点 220 字；每天最多 40 条，不允许控制字符。
+  - 第一次处理行程请求时执行一次「表不存在就建」，没跑建表脚本的旧站点也能用。
+  - 出错提示改成不只说账单。
+- **建表：**
+  - 新增 `assets/migrations/0001_itinerary_days.sql`，清单里加了第二条。
+  - `scripts/build.mjs` 新增 `copyMigrations()`：Cloudflare 目录复制所有建表脚本；Sites 目录把新条目合并进已有的 `drizzle/meta/_journal.json`。原来是已有清单就不覆盖，老站点会漏掉新表。
+- **构建：**
+  - 每天的行程连同固定 ID（`d0`、`d1`…）和指纹写进 Worker（`tripItinerary`）。
+  - `items` 每条可以多写第 4 项「导航地点」。
+  - `ledger: false` 的提示改为在线发布也要设旅行口令。
+- **拉回脚本：** 新增 `scripts/pull-itinerary.mjs <链接> trip.json`。把网页改过的天写回 `trip.json`，先备份原文件，标出冲突的天；链接必须是 https。
+- **文档：**
+  - SKILL.md：所有在线攻略都设旅行口令。
+  - `references/trip-format.md`：`ledger`、`items` 第 4 项。
+  - `references/publishing-cloudflare.md`、`references/publishing.md`（Sites，只加了拉回和建表说明）：更新前先拉回；Cloudflare 更新时先运行 `migrations apply`。
+  - `references/planning-workflow.md`；README 的目录和测试；`AGENTS.md` 第 5 条和 `tools/release.mjs` 加上新测试。
+- **测试：**
+  - 新增 `tests/itinerary.test.mjs`，22 项。用真实构建的 Worker，配 Node 自带的 `node:sqlite` 代替 D1，覆盖：
+    - 公开读取；未登录不能写。
+    - 新增的位置；重复提交；输入校验；修改和版本冲突；改时间时移动位置；调整顺序和冲突；删除；每天 40 条上限。
+    - 重建后的冲突判断：只改别的天、同一天两边都改、拉回后消失。
+    - 旧数据库自动建表；旧 Sites 目录合并清单；拉回脚本写回和备份。
+  - `build` 67 项、`fetch-cover` 10 项照常通过。
+- **未验证：** 网页端还没做；没有在真实的 Cloudflare 或 Sites 上部署过，包括真实 D1 的 `RETURNING` 和 `ON CONFLICT DO NOTHING`，以及 Sites 打包器读取合并后的清单。
+
 ### 2026-11-30 · Claude Code（Claude Opus 5.5）· 【draft 第 2 步】多人一本账和 AA 用同一套账本，所有版本都有个人自定义分类
 
 - 按 `tools/draft-plan.md` 第 2 步做，只在 `draft` 分支上，打了标签 `draft-2`。

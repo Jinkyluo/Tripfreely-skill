@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir, copyFile, readdir } from 'node:fs/promises'
 import { resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { createHash } from 'node:crypto';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { positionals, values } = parseArgs({
@@ -159,8 +160,9 @@ function normalizeDay(day, index) {
     ])),
     items: list(day.items ?? [], field + '.items', 40).map((item, itemIndex) => {
       const at = `${field}.items[${itemIndex}]`;
-      list(item, at, 3);
-      return [string(item[0], at + ' 时间', 45), string(item[1], at + ' 项目', 125), string(item[2], at + ' 备注', 240, true)];
+      list(item, at, 4);
+      return [string(item[0], at + ' 时间', 45), string(item[1], at + ' 项目', 125), string(item[2], at + ' 备注', 240, true),
+        string(item[3], at + ' 导航地点', 220, true)];
     }),
     notes: normalizeNotes(day, field),
     flight: readFlight(day.flight, field + '.flight'),
@@ -181,11 +183,41 @@ function normalizePacking(raw = {}) {
 }
 
 // Optional multi-person ledger: 2–12 short, distinct names. Shared expenses record who logged (and paid) them.
-// The online Worker: the page, the trip's day IDs and whether one person keeps the ledger (then custom categories
-// may reach the server), followed by assets/site-worker.mjs.
+// Copies every D1 migration into a publish directory, keeping files already there. With a journal (the Sites
+// packager reads drizzle/meta/_journal.json) new entries are merged in, so an older site also gets new tables.
+async function copyMigrations(target, journal = false) {
+  const source = resolve(root, 'assets/migrations');
+  await mkdir(journal ? resolve(target, 'meta') : target, { recursive: true });
+  for (const name of (await readdir(source)).filter(name => name.endsWith('.sql')).sort()) {
+    await copyFile(resolve(source, name), resolve(target, name), 1).catch(error => { if (error.code !== 'EEXIST') throw error; });
+  }
+  if (!journal) return;
+  const wanted = JSON.parse(await readFile(resolve(source, 'meta/_journal.json'), 'utf8'));
+  const path = resolve(target, 'meta/_journal.json');
+  const current = await readFile(path, 'utf8').then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+  const tags = new Set((current?.entries || []).map(entry => entry.tag));
+  const merged = current ? { ...current, entries: [...current.entries, ...wanted.entries.filter(entry => !tags.has(entry.tag))] } : wanted;
+  await writeFile(path, JSON.stringify(merged, null, 2) + '\n');
+}
+
+// The fingerprint of a day's itinerary as built: the Worker stores it when the day is first edited online, so a
+// later rebuild can tell whether the trip file and the web page both changed that day. site-worker.mjs hashes
+// the same text with crypto.subtle.
+function itineraryHash(items) {
+  return createHash('sha256').update(JSON.stringify(items.map(item => [item.time, item.title, item.note || '', item.place || '']))).digest('hex');
+}
+// Each built day as the online itinerary starts from: items get stable IDs d0, d1… by position.
+function builtItinerary(trip) {
+  return Object.fromEntries(trip.days.map(day => {
+    const items = day.items.map(([time, title, note, place], index) => ({ id: 'd' + index, v: 1, time, title, ...(note ? { note } : {}), ...(place ? { place } : {}) }));
+    return [day.id, { hash: itineraryHash(items), items }];
+  }));
+}
+// The online Worker: the page, the trip's day IDs, whether one person keeps the ledger (then custom categories
+// may reach the server) and the built itinerary, followed by assets/site-worker.mjs.
 function workerSource(page, ids, runtime) {
   return `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n`
-    + `const tripSolo = ${page.trip.members.length < 2};\n${runtime}`;
+    + `const tripSolo = ${page.trip.members.length < 2};\nconst tripItinerary = ${JSON.stringify(builtItinerary(page.trip))};\n${runtime}`;
 }
 
 function normalizeMembers(value) {
@@ -369,7 +401,7 @@ async function main() {
     day.photo = { src: await imageData(resolve(dirname(resolve(positionals[0])), path), 350 * 1024), alt, caption };
   }));
   if (!trip.ledger && (values.site || values.cloudflare)) {
-    console.warn('提示：这趟攻略没有账单（ledger: false），在线发布只用来分享链接，不需要设置旅行口令和数据库。');
+    console.warn('提示：这趟攻略没有账单（ledger: false），在线发布照样要设置旅行口令和数据库，同行人用口令在网页上修改行程。');
   }
   const page = { template, client, layout, theme, trip, cover, icon };
   if (values.gallery) {
@@ -402,12 +434,7 @@ async function main() {
       }
     }
     await writeFile(resolve(directory, 'worker/index.js'), workerSource(page, ids, runtime));
-    await mkdir(resolve(directory, 'migrations'), { recursive: true });
-    try {
-      await copyFile(resolve(root, 'assets/migrations/0000_expense_days.sql'), resolve(directory, 'migrations/0000_expense_days.sql'), 1);
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-    }
+    await copyMigrations(resolve(directory, 'migrations'));
     const configPath = resolve(directory, 'wrangler.json');
     const existing = await readFile(configPath, 'utf8').then(JSON.parse).catch(error => {
       if (error.code === 'ENOENT') return {};
@@ -452,14 +479,7 @@ async function main() {
       }
     }
     await writeFile(worker, workerSource(page, ids, runtime));
-    await mkdir(resolve(directory, 'drizzle/meta'), { recursive: true });
-    for (const name of ['0000_expense_days.sql', 'meta/_journal.json']) {
-      try {
-        await copyFile(resolve(root, 'assets/migrations', name), resolve(directory, 'drizzle', name), 1);
-      } catch (error) {
-        if (error.code !== 'EEXIST') throw error;
-      }
-    }
+    await copyMigrations(resolve(directory, 'drizzle'), true);
     await mkdir(configDirectory, { recursive: true });
     await copyFile(resolve(root, 'assets/build-site.mjs'), resolve(directory, 'build.mjs'));
     await writeFile(resolve(directory, 'package.json'), '{"private":true,"type":"module","scripts":{"build":"node build.mjs"}}\n', { flag: 'wx' }).catch(error => {

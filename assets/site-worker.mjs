@@ -172,6 +172,142 @@ async function saveExpenses(db, body) {
   return failure(409, '这一天的账单已经被更新，请重新打开账单后再编辑。');
 }
 
+// —— Itinerary editing ——
+// Each day starts as built (tripItinerary, written in by the build). The first edit stores the whole day in
+// itinerary_days with the built fingerprint; later rebuilds compare fingerprints to spot a day changed both in the
+// trip file and on the web. Reading is public like the page; writing needs the trip passphrase session.
+const itinerarySchema = `CREATE TABLE IF NOT EXISTS itinerary_days (
+  day_key TEXT PRIMARY KEY NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  base_hash TEXT NOT NULL,
+  items_json TEXT NOT NULL CHECK (json_valid(items_json) AND json_type(items_json) = 'array')
+)`;
+const maxItemsPerDay = 40;
+let itineraryReady;
+// The migration creates the table; this covers a site whose migrations were not applied after an upgrade.
+function ensureItinerary(db) {
+  itineraryReady ??= db.prepare(itinerarySchema).run().catch(error => { itineraryReady = undefined; throw error; });
+  return itineraryReady;
+}
+
+async function itineraryHash(items) {
+  const text = JSON.stringify(items.map(item => [item.time, item.title, item.note || '', item.place || '']));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function plainText(value, max, required) {
+  if (value === undefined || value === null) value = '';
+  if (typeof value !== 'string' || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  const text = value.trim();
+  if (required && !text) return null;
+  return text.length <= max ? text : null;
+}
+
+function cleanItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const time = plainText(item.time, 45, true), title = plainText(item.title, 125, true);
+  const note = plainText(item.note, 240, false), place = plainText(item.place, 220, false);
+  if (time === null || title === null || note === null || place === null) return null;
+  return { time, title, ...(note ? { note } : {}), ...(place ? { place } : {}) };
+}
+
+async function readItinerary(db, dayId) {
+  const row = await db.prepare('SELECT revision, base_hash, items_json FROM itinerary_days WHERE day_key = ?').bind(dayId).first();
+  if (row) return { revision: row.revision, base: row.base_hash, items: JSON.parse(row.items_json), stored: true };
+  return { revision: 0, base: tripItinerary[dayId].hash, items: tripItinerary[dayId].items, stored: false };
+}
+
+function writeItinerary(db, dayId, day, items) {
+  const text = JSON.stringify(items);
+  return day.stored
+    ? db.prepare('UPDATE itinerary_days SET revision = revision + 1, items_json = ? WHERE day_key = ? AND revision = ? RETURNING revision, items_json')
+      .bind(text, dayId, day.revision).first()
+    : db.prepare('INSERT INTO itinerary_days (day_key, revision, base_hash, items_json) VALUES (?, 1, ?, ?) ON CONFLICT(day_key) DO NOTHING RETURNING revision, items_json')
+      .bind(dayId, day.base, text).first();
+}
+
+function itineraryConflict(message, day) {
+  return json({ error: message, day: { revision: day.revision, items: day.items } }, 409);
+}
+
+// Read the day, apply the change, write it back only if nobody wrote in between; otherwise read again (3 tries).
+// `change` returns { items, status } to write, { unchanged: true } when the request was already applied, or a Response.
+async function changeItinerary(db, dayId, change) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const day = await readItinerary(db, dayId);
+    const result = change(day);
+    if (result instanceof Response) return result;
+    if (result.unchanged) return json({ day: { revision: day.revision, items: day.items } });
+    const saved = await writeItinerary(db, dayId, day, result.items);
+    if (saved) return json({ day: { revision: saved.revision, items: JSON.parse(saved.items_json) } }, result.status || 200);
+  }
+  return failure(409, '这一天刚被别人改过，请稍后再试。');
+}
+
+// Where an item goes: after `after` (an item ID), first when `after` is null, last when that item is gone.
+function placeItem(items, item, after) {
+  const index = after === null ? 0 : items.findIndex(other => other.id === after) + 1 || items.length;
+  return [...items.slice(0, index), item, ...items.slice(index)];
+}
+
+async function loadItinerary(db) {
+  const { results } = await db.prepare('SELECT day_key, revision, base_hash, items_json FROM itinerary_days').all();
+  const days = {};
+  for (const row of results) {
+    if (!tripDayIds.has(row.day_key)) continue;
+    const items = JSON.parse(row.items_json);
+    const built = tripItinerary[row.day_key].hash;
+    const conflict = row.base_hash !== built && await itineraryHash(items) !== built;
+    days[row.day_key] = { revision: row.revision, items, ...(conflict ? { conflict: true } : {}) };
+  }
+  return json({ days });
+}
+
+async function handleItinerary(request, env, url, method) {
+  const body = await readJson(request);
+  if (!tripDayIds.has(body?.dayId)) return failure(400, '行程日期不存在。');
+  if (url.pathname === '/api/itinerary/order') {
+    if (method !== 'PUT' || !Number.isSafeInteger(body.revision) || !Array.isArray(body.order)) return failure(400, '顺序无效，请刷新后再试。');
+    return changeItinerary(env.DB, body.dayId, day => {
+      const byId = new Map(day.items.map(item => [item.id, item]));
+      if (day.revision !== body.revision || body.order.length !== byId.size || new Set(body.order).size !== byId.size
+          || body.order.some(id => !byId.has(id))) return itineraryConflict('这一天刚被别人改过，已刷新，请重新调整顺序。', day);
+      return { items: body.order.map(id => byId.get(id)) };
+    });
+  }
+  if (method === 'POST') {
+    const id = body.item?.id, item = cleanItem(body.item);
+    if (typeof id !== 'string' || !/^[\da-f]{32}$/.test(id)) return failure(400, '行程无效，请重试。');
+    if (!item) return failure(400, '请填写时间和事项，内容不要太长。');
+    if (body.after !== null && typeof body.after !== 'string') return failure(400, '行程位置无效，请重试。');
+    return changeItinerary(env.DB, body.dayId, day => {
+      const existing = day.items.find(other => other.id === id);
+      if (existing) {
+        const { id: _, v, ...saved } = existing;
+        return JSON.stringify(saved) === JSON.stringify(item) ? { unchanged: true } : itineraryConflict('这条行程已经被改过，请查看最新内容。', day);
+      }
+      if (day.items.length >= maxItemsPerDay) return failure(409, '这一天的行程已经满了。');
+      return { items: placeItem(day.items, { id, v: 1, ...item }, body.after), status: 201 };
+    });
+  }
+  if (method !== 'PUT') return failure(405, '请求方式不受支持。');
+  if (typeof body.id !== 'string' || !Number.isSafeInteger(body.v)) return failure(400, '行程无效，请重试。');
+  const item = body.delete === true ? null : cleanItem(body.item);
+  if (body.delete !== true && !item) return failure(400, '请填写时间和事项，内容不要太长。');
+  if ('after' in body && body.after !== null && typeof body.after !== 'string') return failure(400, '行程位置无效，请重试。');
+  return changeItinerary(env.DB, body.dayId, day => {
+    const current = day.items.find(other => other.id === body.id);
+    if (!current) return body.delete === true ? { unchanged: true } : itineraryConflict('这条行程已经被删除。', day);
+    if (current.v !== body.v) return itineraryConflict('这条行程刚被别人改过，已显示最新内容。', day);
+    const rest = day.items.filter(other => other.id !== body.id);
+    if (body.delete === true) return { items: rest };
+    const next = { id: body.id, v: current.v + 1, ...item };
+    if ('after' in body) return { items: placeItem(rest, next, body.after) };
+    return { items: day.items.map(other => other.id === body.id ? next : other) };
+  });
+}
+
 async function unlock(request, env) {
   const input = (await readJson(request))?.passphrase;
   if (typeof input !== 'string' || input.length > 200 || !input.length) return failure(400, '请输入旅行口令。');
@@ -187,7 +323,7 @@ async function unlock(request, env) {
 async function handleApi(request, env, url) {
   if (typeof env.EXPENSE_SESSION_KEY !== 'string' || env.EXPENSE_SESSION_KEY.length < 32 ||
       typeof env.EXPENSE_PASSPHRASE !== 'string' || env.EXPENSE_PASSPHRASE.length < 12 || !env.DB) {
-    return failure(503, '共享账单暂未启用。');
+    return failure(503, '旅行口令还没有设置，暂时不能记账和修改行程。');
   }
 
   const { method } = request;
@@ -201,10 +337,15 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/unlock') {
     return method === 'POST' ? unlock(request, env) : failure(405, '请求方式不受支持。');
   }
-  if (url.pathname !== '/api/expenses') return failure(404, '页面不存在。');
+  const itinerary = url.pathname === '/api/itinerary' || url.pathname === '/api/itinerary/order';
+  if (!itinerary && url.pathname !== '/api/expenses') return failure(404, '页面不存在。');
+  if (itinerary) {
+    await ensureItinerary(env.DB);
+    if (method === 'GET' && url.pathname === '/api/itinerary') return loadItinerary(env.DB);
+  }
   const expiry = await isAuthorized(request, env);
   if (!expiry) return failure(401, '请输入本次旅行的口令。');
-  const response = await handleLedger(request, env, method);
+  const response = itinerary ? await handleItinerary(request, env, url, method) : await handleLedger(request, env, method);
   const now = Math.floor(Date.now() / 1000);
   if (response.ok && expiry - now < sessionSeconds - renewAfterSeconds) {
     response.headers.append('Set-Cookie', await issueCookie(request, env, 'expense:' + (now + sessionSeconds)));
@@ -227,8 +368,8 @@ export default {
       try {
         return await handleApi(request, env, url);
       } catch (error) {
-        console.error('Travel expense request failed', error.name);
-        return failure(500, '账单暂时无法读写，请重试。');
+        console.error('Travel guide request failed', error.name);
+        return failure(500, '暂时无法保存，请重试。');
       }
     }
     if (url.pathname !== '/' || !['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 });

@@ -25,11 +25,13 @@ references/                 SKILL.md 按需读取的详细流程
   publishing.md               发布到 ChatGPT Sites
   publishing-cloudflare.md    发布到创建者自己的 Cloudflare（通用）
 scripts/build.mjs           构建脚本：trip.json → 网页 / 发布目录
+scripts/pull-itinerary.mjs  把在线网页上改过的行程拉回 trip.json（重新发布前运行）
+scripts/fetch-cover.mjs     从维基百科取封面图
 assets/
   template.html layout.css themes/plush-note.css fonts/   网页模板、样式、主题、字体
   client.js                 网页前端逻辑（行程、清单、记账）
   site-worker.mjs           在线版后端：Cloudflare Worker + D1，Sites 版和 Cloudflare 版共用
-  migrations/               D1 账单表结构
+  migrations/               D1 表结构：账单（0000）、网页上改过的行程（0001）
   gallery.*                 组件预览页
 tests/                      测试（见下文）
 tools/release.mjs           发版脚本（只给开发用，不进用户版）
@@ -58,6 +60,10 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 
    ```bash
    node tests/fetch-cover.test.mjs
+   ```
+
+   ```bash
+   node tests/itinerary.test.mjs
    ```
 
 3. 改了网页或账单逻辑，就生成一份本地版，用浏览器打开看一遍：
