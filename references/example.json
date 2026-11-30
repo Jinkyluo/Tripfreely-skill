@@ -14,7 +14,7 @@
       "lodging": "LAX 机场附近住宿",
       "accent": "#6b807b",
       "items": [
-        ["", "抵达 LAX", "入境、领取行李"],
+        ["晚间", "抵达 LAX", "入境、领取行李"],
         ["抵达后", "前往机场附近住宿", "乘酒店接驳车或出租车"]
       ],
       "route": ["LAX", "机场附近住宿"],
@@ -39,14 +39,14 @@
       "lodging": "洛杉矶市区住宿",
       "accent": "#ae7864",
       "items": [
-        ["", "取车并前往市区", "预留取车和车辆检查时间"],
+        ["上午", "取车并前往市区", "预留取车和车辆检查时间"],
         ["17:30 前到", "Griffith Observatory", "安排日落前抵达"]
       ],
       "navigation": {"Griffith Observatory": "Griffith Observatory, Los Angeles"},
       "notes": [
         ["取车", "核对证件、保险和还车地点，预留验车时间。", "car"],
         ["停车", "热门时段观景点车位较紧张，尽量早到。", "parking"],
-        ["", "看日落可带一件薄外套。", "coat"]
+        ["傍晚", "看日落可带一件薄外套。", "coat"]
       ]
     },
     {
@@ -55,7 +55,7 @@
       "photo": {"path": "../assets/photos/malibu.jpg", "alt": "晴天 Malibu 海岸与码头风景", "caption": "Malibu Pier · AI 风景示意"},
       "lodging": "海岸沿线住宿",
       "accent": "#698a95",
-      "items": [["", "自由活动"], ["14:00", "Malibu 海边", "午饭后出发"]],
+      "items": [["上午", "自由活动"], ["14:00", "Malibu 海边", "午饭后出发"]],
       "navigation": {"Malibu 海边": "Malibu Pier, California"},
       "notes": [
         ["海边", "下午留出散步和休息的时间，带件防风外套。", "sea"]
@@ -73,7 +73,7 @@
         "checkOut": {"date": "2027-09-28", "time": "11:00 前"}
       },
       "accent": "#ad885f",
-      "items": [["", "Solvang 小镇"], ["", "Morro Bay 皮划艇", "预留约 3 小时"]],
+      "items": [["上午", "Solvang 小镇"], ["下午", "Morro Bay 皮划艇", "预留约 3 小时"]],
       "navigation": {"Solvang": "Solvang, California", "Morro Bay": "Morro Bay State Park Marina"},
       "notes": [
         ["皮划艇", "根据风况选时段，手机和随身物品放进防水袋。", "kayak"],
@@ -85,7 +85,7 @@
       "city": "Big Sur → Monterey",
       "lodging": "Monterey 附近住宿",
       "accent": "#6b807b",
-      "items": [["11:00 前", "从 456 Embarcadero Inn & Suites 退房"], ["", "Big Sur", "核对道路开放情况"], ["", "Monterey Bay Aquarium"]],
+      "items": [["11:00 前", "从 456 Embarcadero Inn & Suites 退房"], ["上午", "Big Sur", "核对道路开放情况"], ["下午", "Monterey Bay Aquarium"]],
       "navigation": {"Big Sur": "Big Sur, California", "Monterey Bay Aquarium": "Monterey Bay Aquarium, California"},
       "notes": [
         ["路况", "出发前核对道路开放情况和备选路线。", "road"],
@@ -97,7 +97,7 @@
       "city": "Sunnyvale · 硅谷",
       "lodging": "Sunnyvale 附近住宿",
       "accent": "#71855d",
-      "items": [["", "Apple Park Visitor Center"], ["", "自由活动"]],
+      "items": [["上午", "Apple Park Visitor Center"], ["下午", "自由活动"]],
       "navigation": {"Apple Park Visitor Center": "Apple Park Visitor Center, Cupertino"},
       "notes": [
         ["次日转场", "睡前核对航班、机场还车点和到航站楼的方式。", "flight"]
@@ -108,7 +108,7 @@
       "city": "San Jose → Las Vegas",
       "lodging": "Las Vegas Strip 附近住宿",
       "accent": "#aa7864",
-      "items": [["", "机场还车", "交通、还车检查和航站楼步行分别预留时间"], ["", "抵达 Las Vegas"]],
+      "items": [["早上", "机场还车", "交通、还车检查和航站楼步行分别预留时间"], ["下午", "抵达 Las Vegas"]],
       "navigation": {"机场还车": "San Jose Airport Rental Car Center"},
       "notes": [
         ["机场还车", "核对租车确认单上的还车点，给验车和去航站楼留出时间。", "car"]
@@ -129,7 +129,7 @@
       "city": "Las Vegas → New York",
       "lodging": "夜间航班",
       "accent": "#8c6cae",
-      "items": [["", "Sphere", "场次以官方预约为准"], ["", "前往 LAS", "确认行李寄存提取时间"]],
+      "items": [["上午", "Sphere", "场次以官方预约为准"], ["晚间", "前往 LAS", "确认行李寄存提取时间"]],
       "navigation": {"Sphere": "Sphere, Las Vegas", "LAS": "Harry Reid International Airport"},
       "notes": [
         ["行李寄存", "退房时问清寄存和取件时间，去机场前取回。", "luggage"],
@@ -151,7 +151,7 @@
       "lodging": "曼哈顿下城附近住宿",
       "accent": "#56798c",
       "travelMode": "transit",
-      "items": [["", "抵达 JFK", "先前往住处寄存行李"], ["", "下城散步"]],
+      "items": [["上午", "抵达 JFK", "先前往住处寄存行李"], ["下午", "下城散步"]],
       "navigation": {"JFK": "John F Kennedy International Airport", "下城散步": "Battery Park, New York"},
       "notes": [
         ["住宿", "先确认能否寄存行李以及最早入住时间。", "hotel"],
@@ -164,7 +164,7 @@
       "lodging": "曼哈顿下城附近住宿",
       "accent": "#8a725c",
       "travelMode": "walking",
-      "items": [["", "自由女神渡轮"], ["", "DUMBO"]],
+      "items": [["上午", "自由女神渡轮"], ["傍晚", "DUMBO"]],
       "navigation": {"自由女神渡轮": "Castle Clinton National Monument", "DUMBO": "Dumbo, Brooklyn"},
       "notes": [
         ["渡轮", "提前查班次和登船时间。", "ferry"],
@@ -177,7 +177,7 @@
       "lodging": "曼哈顿下城附近住宿",
       "accent": "#9c6a77",
       "travelMode": "transit",
-      "items": [["", "MoMA"], ["", "Empire State Building"]],
+      "items": [["上午", "MoMA"], ["下午", "Empire State Building"]],
       "navigation": {"MoMA": "Museum of Modern Art, New York", "Empire State Building": "Empire State Building, New York"},
       "notes": [
         ["预约", "查博物馆和观景台的开门时间，两段预约之间留出车程。", "ticket"]
@@ -189,7 +189,7 @@
       "lodging": "曼哈顿下城附近住宿",
       "accent": "#638266",
       "travelMode": "walking",
-      "items": [["", "The Met"], ["", "Central Park"]],
+      "items": [["上午", "The Met"], ["下午", "Central Park"]],
       "navigation": {"The Met": "The Metropolitan Museum of Art", "Central Park": "Central Park, New York"},
       "notes": [
         ["公园路线", "根据体力和天气调整步行距离，雨天优先安排室内。", "nature"]
@@ -200,7 +200,7 @@
       "city": "New York → 返程",
       "lodging": "返程 / 无住宿",
       "accent": "#555b65",
-      "items": [["", "前往 JFK"], ["", "出发返程"]],
+      "items": [["早上", "前往 JFK"], ["上午", "出发返程"]],
       "navigation": {"JFK": "John F Kennedy International Airport"},
       "notes": [
         ["前往机场", "按实际起飞时间倒推酒店出发时间，出门前检查证件和随身行李。", "flight"]

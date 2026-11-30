@@ -92,21 +92,21 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   tile(itinerary,'住宿卡片与状态','stay-card',lodgingNodes);
   select(d=>d.items.length>1&&Object.keys(d.navigation).length);const heading=copy('.head > div:first-child');heading.classList.add('head');tile(itinerary,'日期、路线与时间轴','head / timeline',[heading,copy('#timeline')]);
   {
-    // 在线版：点一行看详情、单独的导航按钮、新增和排序；行程卡片的三种状态（演示，不保存）
-    const online=copy('#timeline');online.querySelectorAll('.event').forEach(row=>row.classList.add('is-tappable'));
+    // 在线版：浏览时只有「编辑行程」；编辑时点一行修改，下方新增、排序、完成；排序时按时段分组（演示，不保存）
+    const browse=copy('#timeline');const entry=copy('#itineraryEditEntry');entry.hidden=false;
+    tile(itinerary,'在线版浏览状态：卡片底部只有「编辑行程」','itinerary-edit-entry',[browse,entry]);
+    const online=copy('#timeline');online.classList.add('is-editing');online.querySelectorAll('.event').forEach(row=>row.classList.add('is-tappable'));
     const actions=copy('#itineraryActions');actions.hidden=false;
-    tile(itinerary,'在线版时间轴：点一行看详情，下方新增和排序','event.is-tappable / itinerary-actions',[online,actions]);
+    tile(itinerary,'编辑状态：点一行修改，下方新增、排序、完成','event.is-tappable / itinerary-actions',[online,actions]);
     const sorting=copy('#timeline');sorting.classList.add('is-ordering');
     sorting.querySelectorAll('.activity').forEach(a=>{const h=el('button','event-handle');h.type='button';h.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';a.append(h)});
     const bar=copy('#itineraryOrderBar');bar.hidden=false;
-    tile(itinerary,'排序：按住右侧手柄拖动，完成时一次保存','timeline.is-ordering / event-handle',[sorting,bar]);
-    const first=q('#timeline .event');const time=first?.querySelector('.time')?.textContent||'上午',title=first?.querySelector('.event-title')?.textContent||'行程';
-    const view=copy('.itin-sheet');view.classList.add('is-viewing');view.querySelector('.itin-view').innerHTML=`<div class="v-time">${time}</div><div class="v-title">${title}</div><div class="v-note">没输口令时只能看</div>`;
-    view.querySelector('.expense-modal-head p').textContent=q('#dateTitle').textContent;
+    tile(itinerary,'排序：按住右侧手柄拖动，可以拖进别的时段；写了具体时间的会回到按时间该在的位置','timeline.is-ordering / event-handle',[sorting,bar]);
+    const title=q('#timeline .event-title')?.textContent||'行程';
     const edit=copy('.itin-sheet');edit.classList.add('is-editing');
-    const inputs=edit.querySelectorAll('.add-row input');inputs[0].value='10:30';inputs[1].value='咖啡';
-    const hint=edit.querySelector('.itin-hint');hint.hidden=false;hint.querySelector('span').textContent=`将排在「${time} ${title}」之后，是当天最后一条`;
-    tile(itinerary,'行程卡片：未解锁只看 / 解锁后编辑（时间纯文字输入）','itin-sheet',[view,edit],'wide');
+    const inputs=edit.querySelectorAll('.add-row input');inputs[0].value='咖啡';inputs[1].value='10:30';
+    const hint=edit.querySelector('.itin-hint');hint.hidden=false;hint.querySelector('span').textContent=`上午 · 将排在「${title}」之后，是当天最后一条`;
+    tile(itinerary,'行程卡片：事项、时间（选填）、备注、导航二选一','itin-sheet',[edit],'wide');
   }
   if(found(d=>d.photo)){select(d=>d.photo);tile(itinerary,'可选风景照片','day-photo',[copy('#dayPhoto')]);}
   select(d=>d.notes.length>1);if(q('#dayNotesList').children.length)tile(itinerary,'当日提示 / 线性图标','day-notes',[copy('#dayNotes')]);

@@ -183,6 +183,7 @@ const itinerarySchema = `CREATE TABLE IF NOT EXISTS itinerary_days (
   items_json TEXT NOT NULL CHECK (json_valid(items_json) AND json_type(items_json) = 'array')
 )`;
 const maxItemsPerDay = 40;
+const dayParts = ['凌晨', '上午', '下午', '晚间'];
 let itineraryReady;
 // The migration creates the table; this covers a site whose migrations were not applied after an upgrade.
 function ensureItinerary(db) {
@@ -213,17 +214,19 @@ function cleanItem(item) {
   return { time, title, ...(note ? { note } : {}), ...(place || place === false ? { place } : {}) };
 }
 
+// A stored day newer than the revision the trip file last pulled in is the web's version; otherwise the built day is
+// current (the trip file already took in that version and may have changed it since), and keeps counting revisions.
 async function readItinerary(db, dayId) {
   const row = await db.prepare('SELECT revision, base_hash, items_json FROM itinerary_days WHERE day_key = ?').bind(dayId).first();
-  if (row) return { revision: row.revision, base: row.base_hash, items: JSON.parse(row.items_json), stored: true };
-  return { revision: 0, base: tripItinerary[dayId].hash, items: tripItinerary[dayId].items, stored: false };
+  if (row && row.revision > (tripItinerary[dayId].pulled || 0)) return { revision: row.revision, base: row.base_hash, items: JSON.parse(row.items_json), stored: true };
+  return { revision: row?.revision ?? 0, base: tripItinerary[dayId].hash, items: tripItinerary[dayId].items, stored: Boolean(row) };
 }
 
 function writeItinerary(db, dayId, day, items) {
   const text = JSON.stringify(items);
   return day.stored
-    ? db.prepare('UPDATE itinerary_days SET revision = revision + 1, items_json = ? WHERE day_key = ? AND revision = ? RETURNING revision, items_json')
-      .bind(text, dayId, day.revision).first()
+    ? db.prepare('UPDATE itinerary_days SET revision = revision + 1, base_hash = ?, items_json = ? WHERE day_key = ? AND revision = ? RETURNING revision, items_json')
+      .bind(day.base, text, dayId, day.revision).first()
     : db.prepare('INSERT INTO itinerary_days (day_key, revision, base_hash, items_json) VALUES (?, 1, ?, ?) ON CONFLICT(day_key) DO NOTHING RETURNING revision, items_json')
       .bind(dayId, day.base, text).first();
 }
@@ -257,9 +260,13 @@ async function loadItinerary(db) {
   const days = {};
   for (const row of results) {
     if (!tripDayIds.has(row.day_key)) continue;
+    const builtDay = tripItinerary[row.day_key];
+    if (row.revision <= (builtDay.pulled || 0)) {
+      days[row.day_key] = { revision: row.revision, items: builtDay.items };
+      continue;
+    }
     const items = JSON.parse(row.items_json);
-    const built = tripItinerary[row.day_key].hash;
-    const conflict = row.base_hash !== built && await itineraryHash(items) !== built;
+    const conflict = row.base_hash !== builtDay.hash && await itineraryHash(items) !== builtDay.hash;
     days[row.day_key] = { revision: row.revision, items, ...(conflict ? { conflict: true } : {}) };
   }
   return json({ days });
@@ -269,12 +276,18 @@ async function handleItinerary(request, env, url, method) {
   const body = await readJson(request);
   if (!tripDayIds.has(body?.dayId)) return failure(400, '行程日期不存在。');
   if (url.pathname === '/api/itinerary/order') {
-    if (method !== 'PUT' || !Number.isSafeInteger(body.revision) || !Array.isArray(body.order)) return failure(400, '顺序无效，请刷新后再试。');
+    // `times`: rows moved into another part of the day take that part as their time (only 凌晨/上午/下午/晚间).
+    const times = body.times ?? {};
+    if (method !== 'PUT' || !Number.isSafeInteger(body.revision) || !Array.isArray(body.order)
+        || !times || typeof times !== 'object' || Array.isArray(times) || Object.values(times).some(word => !dayParts.includes(word))) return failure(400, '顺序无效，请刷新后再试。');
     return changeItinerary(env.DB, body.dayId, day => {
       const byId = new Map(day.items.map(item => [item.id, item]));
       if (day.revision !== body.revision || body.order.length !== byId.size || new Set(body.order).size !== byId.size
-          || body.order.some(id => !byId.has(id))) return itineraryConflict('这一天刚被别人改过，已刷新，请重新排序。', day);
-      return { items: body.order.map(id => byId.get(id)) };
+          || body.order.some(id => !byId.has(id)) || Object.keys(times).some(id => !byId.has(id))) return itineraryConflict('这一天刚被别人改过，已刷新，请重新排序。', day);
+      return { items: body.order.map(id => {
+        const item = byId.get(id);
+        return Object.hasOwn(times, id) && times[id] !== item.time ? { ...item, v: item.v + 1, time: times[id] } : item;
+      }) };
     });
   }
   if (method === 'POST') {

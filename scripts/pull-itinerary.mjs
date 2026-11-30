@@ -1,7 +1,7 @@
 // 把在线攻略网页上改过的行程拉回 trip.json。修改行程资料并重新发布前先运行，网页上的改动才不会被盖住。
 // 用法：node pull-itinerary.mjs <攻略链接> <trip.json>
-// 读取 <攻略链接>/api/itinerary（公开，不用口令），把网页上改过的那几天写回 trip.json 的 items，
-// 原文件先备份成 trip.json.bak-<时间>。每一天打印一行结果；标了「冲突」的天，表示发布后资料和网页都改过，
+// 读取 <攻略链接>/api/itinerary（公开，不用口令），把网页上改过的那几天写回 trip.json 的 items，并在 itineraryPulled
+// 记下拉回的是网页上的第几版（在线构建会检查它，没拉回最新的就不让发布）。原文件先备份成 trip.json.bak-<时间>。每一天打印一行结果；标了「冲突」的天，表示发布后资料和网页都改过，
 // 已改用网页版本，要和用户核对资料里那次修改是否还需要。
 import { readFile, writeFile, copyFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -9,12 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 export class PullError extends Error {}
 
-// Same as the build: a time that only names a part of the day (上午, 下午) is not shown and counts as empty.
-const dayPartOnly = /^(凌晨|清晨|早上|早晨|上午|中午|下午|午后|傍晚|晚上|晚间|夜间|深夜)$/;
 // [时间, 项目, 备注, 导航地点]; 导航地点 false means no 导航 button.
 const asItem = item => {
-  const time = (item.time || '').trim();
-  const row = [dayPartOnly.test(time) ? '' : time, item.title, item.note || '', item.place === false ? false : item.place || ''];
+  const row = [(item.time || '').trim(), item.title, item.note || '', item.place === false ? false : item.place || ''];
   while (row.length > 2 && row[row.length - 1] === '') row.pop();
   return row;
 };
@@ -38,9 +35,16 @@ export async function pullItinerary({ url, tripPath, fetch: fetchImpl = globalTh
   const trip = JSON.parse(await readFile(path, 'utf8'));
   const report = [];
   let changed = false;
+  // itineraryPulled records which web revision of each day the file now holds; the build checks it before an online
+  // publish, and the Worker lets a rebuilt day replace a web version that is not newer.
+  const pulled = { ...(trip.itineraryPulled || {}) };
   for (const day of trip.days || []) {
     const web = days[day.id];
     if (!web) continue;
+    if (pulled[day.id] !== web.revision) {
+      pulled[day.id] = web.revision;
+      changed = true;
+    }
     const items = web.items.map(asItem);
     if (same(day.items, items)) {
       report.push({ day: day.id, status: 'same' });
@@ -52,6 +56,12 @@ export async function pullItinerary({ url, tripPath, fetch: fetchImpl = globalTh
   }
   const unknown = Object.keys(days).filter(id => !(trip.days || []).some(day => day.id === id));
   let backup = '';
+  trip.itineraryPulled = pulled;
+  // The link too, so later online builds know where to check.
+  if (!trip.url) {
+    trip.url = base.origin + '/';
+    changed = true;
+  }
   if (changed) {
     const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-');
     backup = `${path}.bak-${stamp}`;

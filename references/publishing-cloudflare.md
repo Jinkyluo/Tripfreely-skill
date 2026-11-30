@@ -87,8 +87,8 @@ agent 不替用户注册账号、不输入密码、不经手 API 令牌。需要
 ## 更新
 
 - 内容更新：
-  1. **先拉回网页上的改动**：同行人可能在网页上改过行程，先运行 `node "<skill>/scripts/pull-itinerary.mjs" <攻略链接> trip.json`，把改过的那几天写回 `trip.json`（原文件自动备份）。脚本标了「冲突」的天，说明发布后资料和网页都改过，已改用网页版本，要和用户核对资料里那次修改是否还需要。拉回的是公开版内容，如果那几天原来有只写在 `trip.json` 里的私人信息，核对后补回去。
-  2. 改 `trip.json` → 重新生成 `public-trip.json` → 用同样的 `--cloudflare publish/cloudflare` 重建。
+  1. **先拉回网页上的改动**（每次都要，构建会检查）：运行 `node "<skill>/scripts/pull-itinerary.mjs" <攻略链接> trip.json`，把同行人在网页上改过的那几天写回 `trip.json`（原文件自动备份），并记下 `url` 和 `itineraryPulled`。告诉用户网页上改了什么。脚本标了「冲突」的天，说明发布后资料和网页都改过，已改用网页版本，要和用户核对资料里那次修改是否还需要。拉回的是公开版内容，如果那几天原来有只写在 `trip.json` 里的私人信息，核对后补回去。网页上新加的行程，帮它补上导航关键词和备注。
+  2. 改 `trip.json` → 重新生成 `public-trip.json`（保留 `url` 和 `itineraryPulled`）→ 用同样的 `--cloudflare publish/cloudflare` 重建。构建会先读网页上的行程：拉回之后网页上又有人改过，就停下并提示重新拉回。
   3. 在该目录运行 `npx wrangler d1 migrations apply DB --remote`（新版本可能带新表，已经建过的会跳过），再运行 `npx wrangler deploy`。
   链接、数据库和口令都不变，账单和网页上改过的行程都保留。
 - 换口令：重新运行第 6 步的 `EXPENSE_PASSPHRASE` 那一行。已登录的同行人需要重新输入新口令，已有账单保留。

@@ -18,6 +18,6 @@
 
 ## 更新与更换口令
 
-- 内容更新前，先运行 `node "<skill>/scripts/pull-itinerary.mjs" <攻略链接> trip.json`，把同行人在网页上改过的行程写回 `trip.json`（原文件自动备份；标了「冲突」的天要和用户核对）。再重新生成原发布目录里的 Worker，保存和部署到同一个 Site，沿用原 `DB` 和运行时秘密。构建会把新的建表脚本合并进 `drizzle`，由 Sites 打包器一并带上。
+- 内容更新前，先运行 `node "<skill>/scripts/pull-itinerary.mjs" <攻略链接> trip.json`，把同行人在网页上改过的行程写回 `trip.json`（原文件自动备份；标了「冲突」的天要和用户核对），并记下 `url` 和 `itineraryPulled`，生成公开资料时保留这两项。构建会按 `url` 先读网页上的行程，拉回之后网页上又有人改过就停下，要重新拉回。首次发布后把攻略链接写进资料的 `url`。再重新生成原发布目录里的 Worker，保存和部署到同一个 Site，沿用原 `DB` 和运行时秘密。构建会把新的建表脚本合并进 `drizzle`，由 Sites 打包器一并带上。
 - 更换旅行口令时用 Sites 秘密设置更新 `EXPENSE_PASSPHRASE`。根据 Sites 返回的生效说明部署。旧会话失效，已有账单保留。
 - 发布失败时保留本地 HTML、Site 标识和已保存版本，报告失败环节。恢复时继续使用现有 Site，按实际状态重试。

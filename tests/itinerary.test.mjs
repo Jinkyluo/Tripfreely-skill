@@ -1,7 +1,9 @@
 // 行程编辑的服务端测试：用真实构建出来的 Worker，配 Node 自带的 SQLite 代替 D1。运行：node tests/itinerary.test.mjs
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mkdtemp, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,7 +39,7 @@ let builds = 0;
 async function worker(data) {
   const name = 'cf' + builds++;
   await writeFile(join(out, name + '.json'), JSON.stringify(data));
-  execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, name + '.json'), '--cloudflare', join(out, name)], { stdio: 'pipe' });
+  await promisify(execFile)(process.execPath, [join(root, 'scripts/build.mjs'), join(out, name + '.json'), '--cloudflare', join(out, name)]);
   return (await import(join(out, name, 'worker/index.js'))).default;
 }
 
@@ -74,7 +76,7 @@ try {
 
   const bare = await call('/api/itinerary', 'POST', { dayId: day2, item: { id: hex(8), time: '', title: '随便逛逛', place: false }, after: null }, cookie);
   const bareItem = bare.body.day.items[0];
-  check(bare.status === 201 && bareItem.time === '' && bareItem.place === false && bare.body.day.items.find(item => item.id === 'd0').time === '', '时间可以不填，导航可以设成无需导航；资料里单写「上午」的时间不再保留');
+  check(bare.status === 201 && bareItem.time === '' && bareItem.place === false && bare.body.day.items.find(item => item.id === 'd0').time === '上午', '时间可以不填，导航可以设成无需导航；资料里的时段词照样保留');
   check((await call('/api/itinerary', 'PUT', { dayId: day2, id: hex(8), v: 1, delete: true }, cookie)).body.day.items.length === 3, '删掉试验的那一条');
 
   const edited = await call('/api/itinerary', 'PUT', { dayId: day2, id: 'd1', v: 1, item: { time: '下午', title: 'Griffith Observatory', note: '停车场 17 点后难找位', place: 'Griffith Observatory LA' } }, cookie);
@@ -88,8 +90,11 @@ try {
   const revision = moved.body.day.revision;
   check((await call('/api/itinerary/order', 'PUT', { dayId: day2, revision: revision - 1, order: ['d0', hex(1), 'd1'] }, cookie)).status === 409
     && (await call('/api/itinerary/order', 'PUT', { dayId: day2, revision, order: ['d0', 'd1'] }, cookie)).status === 409, '排序时版本或条目对不上就冲突');
-  const ordered = await call('/api/itinerary/order', 'PUT', { dayId: day2, revision, order: ['d0', hex(1), 'd1'] }, cookie);
-  check(ordered.status === 200 && JSON.stringify(titles(ordered)) === JSON.stringify(['取车并前往市区', '咖啡', 'Griffith Observatory']), '排序一次保存整天');
+  check((await call('/api/itinerary/order', 'PUT', { dayId: day2, revision, order: ['d0', hex(1), 'd1'], times: { d0: '中午' } }, cookie)).status === 400
+    && (await call('/api/itinerary/order', 'PUT', { dayId: day2, revision, order: ['d0', hex(1), 'd1'], times: { nobody: '下午' } }, cookie)).status === 409, '排序时只能把时间改成凌晨、上午、下午、晚间，条目要存在');
+  const ordered = await call('/api/itinerary/order', 'PUT', { dayId: day2, revision, order: ['d0', hex(1), 'd1'], times: { d0: '下午' } }, cookie);
+  const pickup = ordered.body.day.items[0];
+  check(ordered.status === 200 && JSON.stringify(titles(ordered)) === JSON.stringify(['取车并前往市区', '咖啡', 'Griffith Observatory']) && pickup.time === '下午' && pickup.v === 2, '排序一次保存整天，拖进别的时段的条目改成那个时段');
 
   const removed = await call('/api/itinerary', 'PUT', { dayId: day2, id: hex(1), v: 1, delete: true }, cookie);
   const removedAgain = await call('/api/itinerary', 'PUT', { dayId: day2, id: hex(1), v: 1, delete: true }, cookie);
@@ -114,7 +119,7 @@ try {
   site = await worker({ ...trip, days: trip.days.map(day => day.id === day2 ? { ...day, items: webItems } : day.id === quietDay ? { ...day, items: [['上午', '酒店休息', '', false]] } : day) });
   check(!(await call('/api/itinerary')).body.days[day2].conflict, '把网页内容拉回资料后重建，冲突消失（网页和构建的指纹算法一致）');
   const quiet = (await call('/api/itinerary/order', 'PUT', { dayId: quietDay, revision: 0, order: ['d0'] }, cookie)).body.day.items[0];
-  check(quiet.time === '' && quiet.place === false && !(await call('/api/itinerary')).body.days[quietDay].conflict, '资料里导航地点写 false 表示无需导航，构建和服务端指纹一致');
+  check(quiet.time === '上午' && quiet.place === false && !(await call('/api/itinerary')).body.days[quietDay].conflict, '资料里导航地点写 false 表示无需导航，构建和服务端指纹一致');
 
   // 拉回脚本：网页改过的天写回 trip.json，原文件备份；没改过的天不动
   {
@@ -126,13 +131,61 @@ try {
     const pulled = JSON.parse(await readFile(tripPath, 'utf8'));
     const pulledDay = pulled.days.find(day => day.id === day2);
     check(result.changed && result.backup.endsWith('.bak-20270920-080000') && JSON.parse(await readFile(result.backup, 'utf8')).days[1].items.length === 2
-      && JSON.stringify(pulledDay.items) === JSON.stringify([['', '取车并前往市区', '预留取车和车辆检查时间'], ['08:00', 'Griffith Observatory']])
-      && JSON.stringify(pulled.days[5].items) === JSON.stringify([['', '酒店休息', '', false]])
+      && JSON.stringify(pulledDay.items) === JSON.stringify([['下午', '取车并前往市区', '预留取车和车辆检查时间'], ['08:00', 'Griffith Observatory']])
+      && JSON.stringify(pulled.days[5].items) === JSON.stringify([['上午', '酒店休息', '', false]])
+      && pulled.url === 'https://trip.test/' && pulled.itineraryPulled[day2] === (await call('/api/itinerary')).body.days[day2].revision
       && result.report.find(line => line.day === day2).status === 'updated' && pulled.days[0].items.length === trip.days[0].items.length, '拉回脚本把网页改过的天写回资料，并先备份');
     const again = await pullItinerary({ url: 'https://trip.test/', tripPath, fetch: viaSite });
     let refused = '';
     try { await pullItinerary({ url: 'http://example.com/', tripPath, fetch: viaSite }); } catch (error) { refused = error.message; }
     check(!again.changed && again.report.every(line => line.status === 'same') && /https/.test(refused), '再拉一次没有改动；链接必须是 https');
+
+    // 先拉回才能发布：在线构建时读网页上的行程，有没拉回的新版本就停下
+    const server = createServer(async (request, response) => {
+      const answer = await site.fetch(new Request('http://127.0.0.1' + request.url, { method: request.method, headers: request.headers }), env);
+      response.writeHead(answer.status, Object.fromEntries(answer.headers));
+      response.end(Buffer.from(await answer.arrayBuffer()));
+    });
+    await new Promise(done => server.listen(0, '127.0.0.1', done));
+    const live = `http://127.0.0.1:${server.address().port}/`;
+    try {
+      // 构建要访问本进程里的服务，所以用异步的 execFile，不能用会卡住事件循环的 execFileSync
+      const buildAt = async (file, dir) => {
+        try {
+          await promisify(execFile)(process.execPath, [join(root, 'scripts/build.mjs'), file, '--cloudflare', dir]);
+          return '';
+        } catch (error) { return String(error.stderr); }
+      };
+      const gate = async data => {
+        await writeFile(join(out, 'gate.json'), JSON.stringify(data));
+        return buildAt(join(out, 'gate.json'), join(out, 'gate'));
+      };
+      check(await gate({ ...pulled, url: live }) === '', '资料里拉回的是网页上最新的版本，可以构建');
+      const latest = (await call('/api/itinerary')).body.days[day2];
+      const griffithNow = latest.items.find(item => item.id === 'd1');
+      await call('/api/itinerary', 'PUT', { dayId: day2, id: 'd1', v: griffithNow.v, item: { ...griffithNow, note: '网页上又改了' } }, cookie);
+      const blocked = await gate({ ...pulled, url: live });
+      await mkdir(join(out, 'gate-cf'), { recursive: true });
+      await writeFile(join(out, 'gate-cf/published.json'), JSON.stringify({ url: live }));
+      await writeFile(join(out, 'gate-plain.json'), JSON.stringify(trip));
+      const viaPublished = await buildAt(join(out, 'gate-plain.json'), join(out, 'gate-cf'));
+      check(blocked.includes(day2) && blocked.includes('资料里还没拉回') && blocked.includes('pull-itinerary.mjs') && viaPublished.includes('资料里还没拉回'),
+        '网页上有新修改没拉回时停止构建，提示先运行拉回脚本（链接来自资料的 url 或 published.json）');
+      const repulled = await pullItinerary({ url: live, tripPath });
+      const fresh = JSON.parse(await readFile(tripPath, 'utf8'));
+      check(repulled.changed && fresh.days[1].items[1][2] === '网页上又改了' && await gate({ ...fresh, url: live }) === '', '拉回后可以构建');
+
+      // 拉回之后资料又改了这一天：重新发布时用资料的版本（不算冲突），之后网页上照样能改
+      const edited = { ...fresh, url: live, days: fresh.days.map(day => day.id === day2 ? { ...day, items: [...day.items, ['晚上', '资料里拉回后新加']] } : day) };
+      site = await worker(edited);
+      const rebuilt = (await call('/api/itinerary')).body.days[day2];
+      check(rebuilt.items.at(-1).title === '资料里拉回后新加' && !rebuilt.conflict && rebuilt.revision === fresh.itineraryPulled[day2], '拉回后资料改过的天，重新发布用资料的版本，不算冲突');
+      const afterRebuild = await call('/api/itinerary', 'PUT', { dayId: day2, id: 'd0', v: 1, item: { time: '上午', title: '取车', note: '' } }, cookie);
+      check(afterRebuild.status === 200 && afterRebuild.body.day.revision === rebuilt.revision + 1 && afterRebuild.body.day.items.length === 3
+        && (await call('/api/itinerary')).body.days[day2].items[0].title === '取车', '重新发布后网页上照样能改，从资料的版本接着改');
+    } finally {
+      server.close();
+    }
   }
   // 旧站点升级：数据库里还没有行程表，第一次请求时自动建（每个 Worker 实例只对应一个数据库，所以换一份新构建）
   const oldDB = database(false);

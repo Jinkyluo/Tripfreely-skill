@@ -119,29 +119,38 @@ try {
   }
   // 行程编辑（网页端）：排序规则、在线版才能改、口令框两用
   {
-    const sortSrc = client.slice(client.indexOf('  function timeKey(text)'), client.indexOf('  const gripIcon'));
-    const { timeKey, autoPlace, placeHint } = new Function(sortSrc + '; return { timeKey, autoPlace, placeHint };')();
+    const sortSrc = client.slice(client.indexOf('  const partNames'), client.indexOf('  const gripIcon'));
+    const { timeKey, timePart, dayPartsOf, autoPlace, placeHint } = new Function(sortSrc + '; return { timeKey, timePart, dayPartsOf, autoPlace, placeHint };')();
     const day = (...rows) => rows.map(([time, title], index) => ({ id: 'd' + index, time, title }));
     const after = (items, time) => autoPlace(items, time)?.after;
-    const d26 = day(['', '自由活动'], ['14:00', 'Malibu 海边']);
-    const d28 = day(['11:00 前', '退房'], ['', 'Big Sur'], ['', 'Monterey Bay Aquarium']);
-    check(!client.includes('dayParts') && timeKey('15:30') === 930 && timeKey('14:00–16:00') === 840 && timeKey('11:00 前') === 660 && timeKey('下午') === null && timeKey('午饭后') === null && timeKey('25:00') === null && timeKey('') === null
-      && after(d26, '15:30') === 'd1' && after(d26, '14:00') === 'd1' && after(d26, '08:00') === 'd0'
-      && autoPlace(day(['', '取车'], ['', 'Griffith']), '10:30') === undefined && autoPlace(d26, '午饭后') === undefined && autoPlace(d26, '') === undefined
-      && after(d28, '10:00') === null && after(d28, '12:00') === 'd0'
-      && placeHint(autoPlace(d26, '15:30')) === '将排在「Malibu 海边」之后，是当天最后一条' && placeHint(autoPlace(day(['09:00', '早餐']), '08:00')) === '将排在当天第一条，在「早餐」之前',
-      '行程排序只看具体时间：排在时间不晚于它的最后一条后面，都比它晚就排在最早那条前面；没写具体时间或当天没有写时间的，加到最后');
-    check(local.includes('<div class="itinerary-actions" id="itineraryActions" hidden><button class="expense-add itinerary-add" id="itineraryAdd" type="button">＋ 新增行程</button><button class="itinerary-order" id="itineraryOrder" type="button">排序</button></div>')
+    check(timeKey('15:30') === 930 && timeKey('14:00–16:00') === 840 && timeKey('11:00 前') === 660 && timeKey('下午') === null && timeKey('25:00') === null
+      && [['05:30', 0], ['06:00', 1], ['11:59', 1], ['12:00', 2], ['17:59', 2], ['18:00', 3], ['凌晨', 0], ['早上', 1], ['中午', 2], ['傍晚', 3], ['深夜', 3], ['抵达后', null], ['', null]].every(([time, part]) => timePart(time) === part)
+      && JSON.stringify(dayPartsOf(day(['', 'x'], ['上午', 'a'], ['', 'b'], ['下午', 'c'], ['抵达后', 'd'], ['19:00', 'e']))) === JSON.stringify([null, 1, 1, 2, 2, 3]),
+      '时段：0–6 点凌晨、6–12 点上午、12–18 点下午、18 点以后晚间；只写时段词的归到那一段；其它的跟着上一条');
+    const d25 = day(['上午', '取车'], ['17:30 前到', 'Griffith']);
+    const d28 = day(['11:00 前', '退房'], ['上午', 'Big Sur'], ['下午', 'Aquarium']);
+    check(after(d25, '10:30') === 'd0' && after(d25, '13:00') === 'd0' && after(d25, '19:00') === 'd1' && after(d25, '下午') === 'd1' && after(d25, '05:00') === null
+      && autoPlace(d25, '抵达后') === undefined && autoPlace(d25, '') === undefined
+      && after(d28, '10:00') === null && after(d28, '11:30') === 'd0' && after(d28, '14:00') === 'd2'
+      && autoPlace(day(['', 'a'], ['', 'b']), '10:30') === undefined && after(day(['', 'a'], ['14:00', 'b']), '15:30') === 'd1' && after(day(['', 'a'], ['14:00', 'b']), '08:00') === 'd0'
+      && placeHint(autoPlace(d25, '13:00')) === '下午 · 将排在「取车」之后、「Griffith」之前',
+      '新增或改时间时放进对应时段：时段里按时间排，只写时段词的放在那一段最后，空的时段接在前面的时段后面；没写时间的加到最后');
+    check(local.includes('<div class="itinerary-actions" id="itineraryActions" hidden><button class="expense-add itinerary-add" id="itineraryAdd" type="button">＋ 新增行程</button><button class="itinerary-order" id="itineraryOrder" type="button">排序</button><button class="itinerary-done" id="itineraryEditDone" type="button">完成</button></div>')
       && /<span class="add-row-label">事项<\/span><input id="itinWhat"[\s\S]*?<span class="add-row-label">时间<\/span><input id="itinWhen" type="text" autocomplete="off"[^>]*placeholder="选填，例如 17:00 到达"/.test(local)
       && !/id="itinWhen"[^>]*type="time"/.test(local) && !local.includes('id="itinSpot"') && local.includes('<p class="itin-foot">保存后，所有打开链接的人都能看到</p>')
       && local.includes('<input type="radio" name="itinNav" value="search" checked><span>按事项名搜索</span>') && local.includes('<input type="radio" name="itinNav" value="none"><span>无需导航</span>')
       && client.includes("item.place = itinNav() === 'none' ? false : navSearchTarget();") && client.includes("if (item.place === false) return '';")
-      && client.includes('<div class="activity"><span class="event-title">') && !client.includes('<div class="time">') && client.includes('<span class="time-chip">')
-      && client.includes("const itineraryEditable = data.mode === 'online';") && client.includes("const tappable = itineraryEditable && !sorting;") && client.includes("byId('itineraryActions').hidden = !itineraryEditable || sorting;")
+      && client.includes('<div class="activity"><span class="event-title">') && !client.includes('<div class="time">') && client.includes("const timeChip = item => item.time && !partOnly(item.time) ? `<span class=\"time-chip\">")
+      && client.includes('const head = part => `<div class="part-head" data-part="${part}">${partNames[part]}</div>`;')
+      && local.includes('<div class="itinerary-edit-entry" id="itineraryEditEntry" hidden><button class="itinerary-order" id="itineraryEdit" type="button">编辑行程</button></div>')
+      && local.includes('<button class="itinerary-done" id="itineraryEditDone" type="button">完成</button>') && !local.includes('itineraryUnlock') && !local.includes('itin-view')
+      && client.includes("const tappable = itineraryEditable && itineraryEditing && !sorting;")
+      && client.includes("const itineraryEditable = data.mode === 'online';") && client.includes("byId('itineraryActions').hidden = !tappable;") && client.includes("byId('itineraryEditEntry').hidden = !itineraryEditable || itineraryEditing;")
       && client.includes("body = { dayId, item: { id: itinEditing.id, ...item }, after: place ? place.after : others.at(-1)?.id ?? null };")
       && client.includes("if (purpose === 'itinerary') byId('expenseLockWho').hidden = true;") && client.includes("const chosen = multi && forLedger ?")
-      && client.includes("window.addEventListener('pointerup', end);") && client.includes("api('/api/itinerary/order', 'PUT', { dayId: ordering.dayId, revision: ordering.revision, order: ordering.ids })"),
-      '在线版点一行打开行程卡片：事项在前，时间选填、显示成胶囊；导航二选一（按事项名搜索 / 无需导航）；本地版不能改；口令框从行程进入时不问你是谁；排序一次保存');
+      && client.includes("window.addEventListener('pointerup', end);") && client.includes("order: ordering.ids, ...(Object.keys(times).length ? { times } : {}) };")
+      && client.includes("toast(`这一条是 ${item.time}，已放回原位`, { label: '改时间', run: () => retime(item.id) });"),
+      '在线版平时是浏览状态，只有「编辑行程」；编辑状态点一行修改，有新增、排序、完成；时段小标题，时段词不显示成胶囊；导航二选一；本地版不能改；排序一次保存，写了时间的拖错会放回原位并可改时间');
     const nameSrc = client.slice(client.indexOf('  function placeName'), client.indexOf('\n  }\n', client.indexOf('  function placeName')) + 4);
     const placeName = new Function(nameSrc + '; return placeName;')();
     const names = { 'A 餐厅吃午饭': 'A 餐厅', '麦当劳吃午饭': '麦当劳', '去外滩看夜景': '外滩', "Lunch at Joe's Diner": "Joe's Diner", 'Solvang 小镇': 'Solvang 小镇',
@@ -150,8 +159,8 @@ try {
       '按事项名搜索时只搜地名：去掉前面的「去、参观」和后面的「吃午饭、看夜景」，剩不下地名就用整个事项名；卡片里不显示搜索词');
     check(local.includes(':root .navpin::after{content:"导航 ↗";font-size:12px}') && local.includes('<span>导航 <b aria-hidden="true">↗</b></span>'), '所有导航按钮都是「导航 ↗」');
     check(/\.timeline\.is-ordering\{padding-left:0\}/.test(local) && /\.timeline\.is-ordering \.event::before,\.timeline\.is-ordering \.event::after\{display:none\}/.test(local)
-      && /\.timeline-col\{align-self:start;min-width:0;padding:20px 18px 18px;[^}]*background:var\(--paper\)/.test(local) && /\.timeline\.is-ordering \.event\{[^}]*background:var\(--bg\)/.test(local) && local.includes('@media(max-width:780px){.travel-cards{gap:16px}.head{margin-bottom:16px}.day-photo{margin-bottom:16px}.timeline-col{margin-bottom:16px}}') && local.includes('#itineraryBackdrop .itin-sheet.is-viewing .itin-form{display:none}'),
-      '行程放在一张白色卡片里，手机上各卡片间距都是 16px，排序时每条是独立的浅灰卡片；没解锁时卡片只显示详情，不显示表单（手机上也是）');
+      && /\.timeline-col\{align-self:start;min-width:0;padding:20px 18px 18px;[^}]*background:var\(--paper\)/.test(local) && /\.timeline\.is-ordering \.event\{[^}]*background:var\(--bg\)/.test(local) && local.includes('@media(max-width:780px){.travel-cards{gap:16px}.head{margin-bottom:16px}.day-photo{margin-bottom:16px}.timeline-col{margin-bottom:16px}}') && local.includes('.event:has(+ .part-head)::after{display:none}') && local.includes('.timeline.is-ordering .part-head{margin:14px 0 8px 2px}'),
+      '行程放在一张白色卡片里，手机上各卡片间距都是 16px，排序时每条是独立的浅灰卡片；时段小标题把时间轴分开，竖线不穿过小标题');
   }
   check(local.includes('--card-shadow: none;') && local.includes('filter:drop-shadow(0 0 .6px rgba(46,41,38,.2))}')
     && /--modal-shadow: 0 18px 40px/.test(local) && /--receipt-shadow: 0 1px 2px/.test(local), '页面卡片没有阴影，交通票只留细轮廓，浮层和小票保留阴影');

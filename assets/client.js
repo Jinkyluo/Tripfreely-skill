@@ -633,6 +633,8 @@
   const itineraryKey = 'travel-guide-itinerary-v1:' + data.trip.id;
   const unlockedKey = 'travel-guide-unlocked-v1:' + data.trip.id;
   let webItinerary = itineraryEditable ? cachedItinerary() : {};
+  // 浏览 / 编辑: the page reads as a finished guide until someone taps 编辑行程 and enters the trip passphrase.
+  let itineraryEditing = false;
   // While 排序 is open: the day, its item IDs in the new order and the revision they were read at.
   let ordering = null;
   function cachedItinerary() {
@@ -673,29 +675,58 @@
     } catch { /* private mode: ask again next time */ }
   }
 
-  // The day's order is the list itself. Only a new or re-timed item with a clock time (15:30, 14:00–16:00, 11:00 前,
-  // counted by its first time) is placed for the person: after the last item with a time that is not later, or just
-  // before the first timed item when all of them are later. Without a clock time, or when no other item has one,
-  // it goes last, to be moved by hand. Only this item moves; hand-made order elsewhere stays.
+  // The day's order is the list itself, shown in parts of the day: 凌晨 (00–06), 上午 (06–12), 下午 (12–18), 晚间 (18–24).
+  // A clock time (15:30, 14:00–16:00, 11:00 前, counted by its first time) belongs by the hour and shows as a chip; a
+  // time that only names a part (上午, 傍晚) puts the item in that part and shows no chip; anything else (抵达后, empty)
+  // stays in the part of the item before it.
+  const partNames = ['凌晨', '上午', '下午', '晚间'];
+  const partWords = { 凌晨: 0, 清晨: 1, 早上: 1, 早晨: 1, 上午: 1, 中午: 2, 下午: 2, 午后: 2, 傍晚: 3, 晚上: 3, 晚间: 3, 夜间: 3, 深夜: 3 };
+  const partOnly = text => Object.hasOwn(partWords, (text || '').trim());
   function timeKey(text) {
     const clock = /(\d{1,2})[:：](\d{2})/.exec(text || '');
     return clock && Number(clock[1]) < 24 && Number(clock[2]) < 60 ? Number(clock[1]) * 60 + Number(clock[2]) : null;
   }
+  function timePart(text) {
+    const key = timeKey(text);
+    if (key !== null) return key < 360 ? 0 : key < 720 ? 1 : key < 1080 ? 2 : 3;
+    return partOnly(text) ? partWords[text.trim()] : null;
+  }
+  function dayPartsOf(items) {
+    let current = null;
+    return items.map(item => (current = timePart(item.time) ?? current));
+  }
+  // Where a new or re-timed item goes. With a clock time: in its part, after the last item there whose time is not
+  // later, or before the first one that is later. With only a part: last in that part. A part with nothing in it yet
+  // starts after the parts before it. In a day without parts only clock times place an item. Otherwise (no time, or
+  // 午饭后) the item goes last, to be moved with 排序. Only this item moves; hand-made order elsewhere stays.
   function autoPlace(items, time) {
-    const key = timeKey(time);
-    if (key === null) return undefined;
-    const timed = items.map((item, at) => [timeKey(item.time), at]).filter(([other]) => other !== null);
-    if (!timed.length) return undefined;
-    const before = timed.filter(([other]) => other <= key).at(-1);
-    const index = before ? before[1] : timed[0][1] - 1;
-    return { after: index >= 0 ? items[index].id : null, prev: items[index], next: items[index + 1] };
+    const part = timePart(time), key = timeKey(time);
+    if (part === null) return undefined;
+    const parts = dayPartsOf(items), keys = items.map(item => timeKey(item.time));
+    const where = test => parts.map((other, at) => [other, at]).filter(([other]) => test(other)).map(([, at]) => at);
+    const timedBefore = indexes => {
+      const timed = indexes.filter(at => keys[at] !== null);
+      const before = timed.filter(at => keys[at] <= key).at(-1);
+      return before !== undefined ? before : timed.length ? timed[0] - 1 : undefined;
+    };
+    let index;
+    if (parts.every(other => other === null)) {
+      if (key === null) return undefined;
+      index = timedBefore(items.map((_, at) => at));
+      if (index === undefined) return undefined;
+    } else {
+      const inPart = where(other => other === part);
+      if (!inPart.length) index = where(other => (other ?? -1) < part).at(-1) ?? -1;
+      else index = (key === null ? undefined : timedBefore(inPart)) ?? inPart.at(-1);
+    }
+    return { after: index >= 0 ? items[index].id : null, prev: items[index], next: items[index + 1], part };
   }
   // Where 导航 searches for an item: its own place, else the day's keywords; false means no 导航 button.
   function itemTarget(day, item) {
     if (item.place === false) return '';
     return item.place || navigationTarget(day, item.title) || '';
   }
-  const timeChip = item => item.time ? `<span class="time-chip">${html(item.time)}</span>` : '';
+  const timeChip = item => item.time && !partOnly(item.time) ? `<span class="time-chip">${html(item.time)}</span>` : '';
   // The place in an item name, for the map search: 「A 餐厅吃午饭」→ A 餐厅,「去外滩看夜景」→ 外滩,「Lunch at Joe's」→ Joe's.
   // Drops a leading 去 / 前往 / 参观…, a trailing meal or activity and anything in brackets; keeps the whole name when
   // nothing is left, so a name that is already a place (Solvang 小镇) is searched as it is.
@@ -709,10 +740,11 @@
   }
   function placeHint(place) {
     const name = item => `「${item.title}」`;
+    const part = place.part === null || place.part === undefined ? '' : partNames[place.part] + ' · ';
     if (!place.prev && !place.next) return '';
-    if (!place.prev) return `将排在当天第一条，在${name(place.next)}之前`;
-    if (!place.next) return `将排在${name(place.prev)}之后，是当天最后一条`;
-    return `将排在${name(place.prev)}之后、${name(place.next)}之前`;
+    if (!place.prev) return `${part}将排在当天第一条，在${name(place.next)}之前`;
+    if (!place.next) return `${part}将排在${name(place.prev)}之后，是当天最后一条`;
+    return `${part}将排在${name(place.prev)}之后、${name(place.next)}之前`;
   }
   const gripIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
 
@@ -721,21 +753,34 @@
     if (ordering && ordering.dayId !== day.id) ordering = null;
     const sorting = Boolean(ordering);
     const list = sorting ? ordering.ids.map(id => items.find(item => item.id === id)).filter(Boolean) : items;
-    const tappable = itineraryEditable && !sorting;
+    const tappable = itineraryEditable && itineraryEditing && !sorting;
     const timeline = byId('timeline');
     timeline.classList.toggle('is-ordering', sorting);
-    timeline.innerHTML = list.map(item => {
+    timeline.classList.toggle('is-editing', tappable);
+    const row = item => {
       const target = itemTarget(day, item);
       const nav = target ? `<a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a>` : '';
       const handle = sorting ? `<button class="event-handle" type="button" aria-label="移动 ${html(item.title)}：按住拖动，或用上下方向键">${gripIcon}</button>` : '';
-      return `<div class="event${tappable ? ' is-tappable' : ''}" data-item="${html(item.id)}"${tappable ? ` role="button" tabindex="0" aria-label="查看 ${html(item.title)}"` : ''}>
+      return `<div class="event${tappable ? ' is-tappable' : ''}" data-item="${html(item.id)}"${tappable ? ` role="button" tabindex="0" aria-label="修改 ${html(item.title)}"` : ''}>
       <div class="activity"><span class="event-title">${html(item.title)}</span>${nav}${handle}</div>
-      ${item.time || item.note ? `<div class="note">${timeChip(item)}${html(item.note || '')}</div>` : ''}</div>`;
-    }).join('');
-    byId('itineraryActions').hidden = !itineraryEditable || sorting;
+      ${timeChip(item) || item.note ? `<div class="note">${timeChip(item)}${html(item.note || '')}</div>` : ''}</div>`;
+    };
+    const head = part => `<div class="part-head" data-part="${part}">${partNames[part]}</div>`;
+    const parts = dayPartsOf(list);
+    if (sorting && parts.some(part => part !== null)) {
+      // While sorting, every part a row can move into has its heading (凌晨 only when used), with its rows under it.
+      const shown = [0, 1, 2, 3].filter(part => part > 0 || parts.includes(0));
+      timeline.innerHTML = list.filter((_, at) => parts[at] === null).map(row).join('')
+        + shown.map(part => head(part) + list.filter((_, at) => parts[at] === part).map(row).join('')).join('');
+      ordering.ids = [...timeline.querySelectorAll('.event')].map(element => element.dataset.item);
+    } else {
+      timeline.innerHTML = list.map((item, at) => (parts[at] !== null && parts[at] !== parts[at - 1] ? head(parts[at]) : '') + row(item)).join('');
+    }
+    byId('itineraryEditEntry').hidden = !itineraryEditable || itineraryEditing;
+    byId('itineraryActions').hidden = !tappable;
     byId('itineraryOrder').hidden = items.length < 2;
     byId('itineraryOrderBar').hidden = !sorting;
-    byId('itineraryConflict').hidden = !(itineraryEditable && webItinerary[day.id]?.conflict && isUnlocked());
+    byId('itineraryConflict').hidden = !(itineraryEditable && itineraryEditing && webItinerary[day.id]?.conflict);
   }
 
   function renderItinerary() {
@@ -1732,38 +1777,30 @@
   }
   // `item` is an existing item, or null for 新增行程. The ID of a new item is fixed when the card opens, so a retry
   // after a failed save cannot add it twice.
-  function openItinerary(item) {
+  // Only in 编辑 (the passphrase is already in). `focus` is the field to start in, e.g. 时间 after 改时间.
+  function openItinerary(item, focus = null) {
     const day = activeDay();
     itinEditing = { dayId: day.id, id: item?.id || makeId(), v: item?.v || 0, original: item, isNew: !item };
-    showItineraryCard();
+    showItineraryCard(focus);
   }
-  function showItineraryCard() {
+  function showItineraryCard(focus = null) {
     const day = itineraryDay();
     const item = itinEditing.original;
-    const viewing = Boolean(item) && !isUnlocked();
-    itinSheet.classList.toggle('is-viewing', viewing);
-    itinSheet.classList.toggle('is-editing', Boolean(item) && !viewing);
-    byId('itineraryTitle').textContent = item ? '行程详情' : '新增行程';
+    itinSheet.classList.toggle('is-editing', Boolean(item));
+    byId('itineraryTitle').textContent = '新增行程';
     byId('itineraryDate').textContent = day.date + ' · ' + day.city;
     itinDelete.classList.remove('is-confirming');
     byId('itineraryDeleteText').textContent = '';
-    if (viewing) {
-      const target = itemTarget(day, item);
-      byId('itineraryView').innerHTML = `<div class="v-title">${html(item.title)}</div>
-        ${item.time || item.note ? `<div class="v-note">${timeChip(item)}${html(item.note || '')}</div>` : ''}
-        ${target ? `<div class="v-place"><div><small>导航时搜索</small>${html(target)}</div><a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a></div>` : ''}`;
-    } else {
-      itinFields.title.value = item?.title || '';
-      itinFields.time.value = item?.time || '';
-      itinFields.note.value = item?.note || '';
-      // New items search their name; an existing one keeps what its 导航 button does now.
-      const nav = !item || itemTarget(day, item) ? 'search' : 'none';
-      itinSheet.querySelector(`input[name="itinNav"][value="${nav}"]`).checked = true;
-      updateItineraryHint();
-    }
+    itinFields.title.value = item?.title || '';
+    itinFields.time.value = item?.time || '';
+    itinFields.note.value = item?.note || '';
+    // New items search their name; an existing one keeps what its 导航 button does now.
+    const nav = !item || itemTarget(day, item) ? 'search' : 'none';
+    itinSheet.querySelector(`input[name="itinNav"][value="${nav}"]`).checked = true;
+    updateItineraryHint();
     const firstShow = !itinerarySheetOpen();
-    modal(itinBackdrop, true, viewing ? byId('itineraryUnlock') : item ? null : itinFields.title);
-    if (firstShow && item && !viewing) itinSheet.querySelector('.expense-modal-back')?.focus({ preventScroll: true });
+    modal(itinBackdrop, true, focus || (item ? null : itinFields.title));
+    if (firstShow && item && !focus) itinSheet.querySelector('.expense-modal-back')?.focus({ preventScroll: true });
   }
   function closeItinerary() {
     if (itinBusy) return;
@@ -1880,7 +1917,17 @@
   });
   byId('itineraryClose').addEventListener('click', closeItinerary);
   byId('itineraryBack').addEventListener('click', closeItinerary);
-  byId('itineraryUnlock').addEventListener('click', () => openLock('itinerary', () => { if (itinEditing) showItineraryCard(); }));
+  // 编辑行程 asks for the passphrase once on this device, then the timeline turns editable until 完成.
+  function setItineraryEditing(on) {
+    itineraryEditing = on;
+    if (!on) ordering = null;
+    renderItinerary();
+  }
+  byId('itineraryEdit').addEventListener('click', () => {
+    if (isUnlocked()) setItineraryEditing(true);
+    else openLock('itinerary', () => setItineraryEditing(true));
+  });
+  byId('itineraryEditDone').addEventListener('click', () => setItineraryEditing(false));
   byId('itineraryAdd').addEventListener('click', () => {
     if (ordering) return;
     if (isUnlocked()) openItinerary(null);
@@ -1917,19 +1964,47 @@
     else openLock('itinerary', startOrdering);
   });
   byId('itineraryOrderCancel').addEventListener('click', stopOrdering);
-  byId('itineraryOrderDone').addEventListener('click', async () => {
-    if (!ordering || itinBusy) return;
+  // A row without a clock time takes the part it was moved under, saved as that word (上午, 下午…).
+  function orderTimes(day) {
+    const items = dayItems(day), times = {};
+    const first = timelineEl.querySelector('.part-head');
+    let part = null, current = null;
+    for (const element of timelineEl.children) {
+      if (element.classList.contains('part-head')) {
+        part = Number(element.dataset.part);
+        continue;
+      }
+      const item = items.find(other => other.id === element.dataset.item);
+      if (!item) continue;
+      const text = (item.time || '').trim(), own = timePart(text);
+      if (part === null) {
+        // Above the first heading: a row that names a part joins the first one; rows without one stay as they are.
+        if (first && own !== null && timeKey(text) === null && own !== Number(first.dataset.part)) times[item.id] = partNames[first.dataset.part];
+        continue;
+      }
+      if (timeKey(text) !== null || (text && own === null)) {
+        current = own ?? current;
+        continue;
+      }
+      if (own !== part && !(own === null && current === part)) times[item.id] = partNames[part];
+      current = part;
+    }
+    return times;
+  }
+  // Saves the order (and parts) in 排序: 'same' when nothing moved, true when saved, false when it failed.
+  async function saveOrder() {
     const day = days.find(item => item.id === ordering.dayId);
-    if (JSON.stringify(ordering.ids) === JSON.stringify(dayItems(day).map(item => item.id))) return stopOrdering();
+    const times = orderTimes(day);
+    const moved = JSON.stringify(ordering.ids) !== JSON.stringify(dayItems(day).map(item => item.id));
+    if (!moved && !Object.keys(times).length) return 'same';
     itinBusy = true;
     byId('itineraryOrderDone').disabled = true;
     try {
-      const result = await api('/api/itinerary/order', 'PUT', { dayId: ordering.dayId, revision: ordering.revision, order: ordering.ids });
+      const body = { dayId: ordering.dayId, revision: ordering.revision, order: ordering.ids, ...(Object.keys(times).length ? { times } : {}) };
+      const result = await api('/api/itinerary/order', 'PUT', body);
       setUnlocked(true);
       storeItineraryDay(ordering.dayId, result.day);
-      itinBusy = false;
-      stopOrdering();
-      toast('顺序已保存');
+      return true;
     } catch (error) {
       if (error.status === 401) {
         setUnlocked(false);
@@ -1942,11 +2017,80 @@
       } else {
         toast(error.status ? error.message : '网络不通，顺序没有保存。联网后再点完成。');
       }
+      return false;
     } finally {
       itinBusy = false;
       byId('itineraryOrderDone').disabled = false;
     }
+  }
+  byId('itineraryOrderDone').addEventListener('click', async () => {
+    if (!ordering || itinBusy) return;
+    const saved = await saveOrder();
+    if (!saved) return;
+    stopOrdering();
+    if (saved === true) toast('顺序已保存');
   });
+  // 改时间 from a row sent back: keep the other moves, then open the row with 时间 ready; saving re-places it.
+  async function retime(id) {
+    if (!ordering || itinBusy) return;
+    const dayId = ordering.dayId;
+    if (!await saveOrder()) return;
+    stopOrdering();
+    const item = dayItems(days.find(day => day.id === dayId)).find(other => other.id === id);
+    if (item) openItinerary(item, itinFields.time);
+  }
+  // A row with a clock time stays where its time puts it. Dropped in another part or past an earlier or later timed
+  // row, it goes back there, and the toast offers 改时间.
+  function rowItem(element) {
+    return ordering && dayItems(days.find(day => day.id === ordering.dayId)).find(item => item.id === element?.dataset.item);
+  }
+  function rowPart(element) {
+    for (let at = element.previousElementSibling; at; at = at.previousElementSibling) {
+      if (at.classList.contains('part-head')) return Number(at.dataset.part);
+    }
+    return null;
+  }
+  function timedNeighbour(element, step) {
+    for (let at = element[step]; at; at = at[step]) {
+      const key = at.classList.contains('event') ? timeKey(rowItem(at)?.time) : null;
+      if (key !== null) return key;
+    }
+    return null;
+  }
+  function fitsTime(row, key, part) {
+    const headed = Boolean(timelineEl.querySelector('.part-head'));
+    const before = timedNeighbour(row, 'previousElementSibling'), after = timedNeighbour(row, 'nextElementSibling');
+    return (!headed || rowPart(row) === part) && (before === null || before <= key) && (after === null || after >= key);
+  }
+  // `home` is the row before it when the move started (null: it was first).
+  function checkDrop(row, home) {
+    const item = rowItem(row), key = timeKey(item?.time);
+    if (key === null) return;
+    const part = timePart(item.time), headed = Boolean(timelineEl.querySelector('.part-head'));
+    if (fitsTime(row, key, part)) return;
+    // Back where it was when that fits; otherwise among the rows of its part, after the last timed one not later,
+    // else before the first later one, else last in the part.
+    if (home === null) timelineEl.prepend(row);
+    else if (home?.isConnected) home.after(row);
+    if (home !== undefined && fitsTime(row, key, part)) {
+      syncOrder();
+      toast(`这一条是 ${item.time}，已放回原位`, { label: '改时间', run: () => retime(item.id) });
+      return;
+    }
+    const others = [...timelineEl.children].filter(element => element !== row);
+    let current = null;
+    const inPart = others.filter(element => {
+      if (element.classList.contains('part-head')) current = Number(element.dataset.part);
+      return !headed || current === part;
+    });
+    const timed = inPart.filter(element => element.classList.contains('event') && timeKey(rowItem(element)?.time) !== null);
+    const earlier = timed.filter(element => timeKey(rowItem(element).time) <= key).at(-1);
+    const spot = earlier || (timed.length ? others[others.indexOf(timed[0]) - 1] : inPart.at(-1));
+    if (spot) spot.after(row);
+    else timelineEl.prepend(row);
+    syncOrder();
+    toast(`这一条是 ${item.time}，已按时间放回`, { label: '改时间', run: () => retime(item.id) });
+  }
   function syncOrder() {
     if (ordering) ordering.ids = [...timelineEl.querySelectorAll('.event')].map(row => row.dataset.item);
   }
@@ -1957,6 +2101,7 @@
     const row = handle.closest('.event');
     try { handle.setPointerCapture(event.pointerId); } catch { /* window listeners below still follow the pointer */ }
     let origin = event.clientY;
+    const home = row.previousElementSibling;
     row.classList.add('is-dragging');
     // Listen on the window: the release may land outside the handle. The order is recorded at every swap.
     const move = moved => {
@@ -1982,6 +2127,7 @@
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
       syncOrder();
+      checkDrop(row, home);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
@@ -1992,9 +2138,11 @@
     if (!handle || !ordering || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     event.preventDefault();
     const row = handle.closest('.event');
+    const home = row.previousElementSibling;
     if (event.key === 'ArrowUp') row.previousElementSibling?.before(row);
     else row.nextElementSibling?.after(row);
     syncOrder();
+    checkDrop(row, home);
     handle.focus();
   });
   document.addEventListener('keydown', event => {
