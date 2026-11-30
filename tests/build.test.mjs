@@ -189,8 +189,23 @@ try {
     let bad = '';
     try { await buildTrip('bad-split', { ...noPhotos, split: 'no' }); } catch (error) { bad = String(error.stderr); }
     check(oneBook.includes('"members":["Ron","Alice"],"split":false') && /split 只能是 true 或 false/.test(bad)
-      && client.includes("const splitOn = multi && data.trip.split !== false;") && client.includes('function loggerHtml(rows)')
+      && client.includes("const splitOn = multi && data.trip.split !== false;") && client.includes('function loggerLines(rows)')
       && client.includes("if (!splitOn || !me) return shared;"), '多人一本账不分摊：标记账人、不算 AA、没有个人账目');
+  }
+  // 完整账单：标题用行程标题，页脚只写日期；明细在前（AA 时分全员账单和个人账单），结算在后、默认收起
+  {
+    check(local.includes(`<div class="bill-top"><h2>${example.title}</h2><p>完整账单</p></div><div class="bill-totals" id="billTotals"></div>`)
+      && /<div class="bill-footer">[^<]+<\/div>/.test(local) && /<div id="billContent"><\/div><div id="billSettle"><\/div>/.test(local)
+      && client.includes('let settleOpen = false;') && client.includes('aria-expanded="${settleOpen}"') && client.includes("'.bill-settle-toggle'"), '账单标题用行程标题、页脚只写日期、结算排在明细后面且默认收起');
+    const totalsSource = client.slice(client.indexOf('  function billTotals(rows) {'), client.indexOf('  // Part two, folded'));
+    const totals = (splitOn, me, rows) => new Function('splitOn', 'me', 'sum', totalsSource + '; return billTotals;')(splitOn, me, list => list.reduce((t, r) => t + r.cents, 0))(rows);
+    const rows = [{ cents: 11800 }, { cents: 30000, personal: true }];
+    check(JSON.stringify(totals(true, 'Ron', rows)) === JSON.stringify([{ label: '全员账单', cents: 11800 }, { label: '个人账单', cents: 30000 }])
+      && JSON.stringify(totals(false, '', [{ cents: 11800 }])) === JSON.stringify([{ label: '全程总金额', cents: 11800 }])
+      && client.includes("{ title: '全员账单', rows: rows.filter(row => !row.personal) }, { title: '个人账单', rows: rows.filter(row => row.personal) }"), 'AA 账单分开显示全员和个人合计，明细分两部分');
+    const formatSource = client.slice(client.indexOf('  function currencyFormat(code) {'), client.indexOf('  // Multi-person ledger (online versions only)'));
+    const fmt = code => new Function(formatSource + '; return currencyFormat;')()(code).format(118);
+    check(fmt('USD') === '$118' && fmt('CNY') === '¥118' && fmt('HKD') === 'HK$118' && fmt('JPY') === 'JP¥118' && fmt('THB') === '฿118' && fmt('EUR') === '€118', '只有美元写 $、人民币写 ¥，其他货币写全称号');
   }
   // 导航地图：按地区提供可选地图，首次点导航时选择，底部可更换
   {

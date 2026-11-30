@@ -89,9 +89,15 @@
   const status = byId('ledgerStatus');
   const addButton = byId('expenseAddBtn');
   const localKey = 'travel-guide-ledger-v1:' + data.trip.id;
-  const moneyFormat = new Intl.NumberFormat('zh-CN', {
-    style: 'currency', currency: data.trip.currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 2,
-  });
+  const moneyFormat = currencyFormat(data.trip.currency);
+  // A bare $ means US dollars and a bare ¥ means yuan; other dollars and yen spell out which (HK$, JP¥, SGD).
+  function currencyFormat(code) {
+    const options = { style: 'currency', currency: code, minimumFractionDigits: 0, maximumFractionDigits: 2 };
+    const narrow = new Intl.NumberFormat('zh-CN', { ...options, currencyDisplay: 'narrowSymbol' });
+    const sign = narrow.formatToParts(0).find(part => part.type === 'currency')?.value;
+    const ambiguous = (sign === '$' && code !== 'USD') || (sign === '¥' && code !== 'CNY');
+    return ambiguous ? new Intl.NumberFormat('zh-CN', { ...options, currencyDisplay: 'symbol' }) : narrow;
+  }
   // Multi-person ledger (online versions only): shared rows carry who logged and paid them, personal rows stay on
   // this device. A one-person or local guide keeps the plain ledger.
   let members = Array.isArray(data.trip.members) ? data.trip.members : [];
@@ -115,7 +121,7 @@
   const currencyFormats = new Map();
   function moneyIn(code, cents) {
     if (!currencyFormats.has(code)) {
-      currencyFormats.set(code, new Intl.NumberFormat('zh-CN', { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 2 }));
+      currencyFormats.set(code, currencyFormat(code));
     }
     return currencyFormats.get(code).format(cents / 100);
   }
@@ -132,6 +138,7 @@
   let ledger = {};
   let mode = 'trip';
   let billMode = 'day';
+  let settleOpen = false;
   // The row being edited in the 记一笔 sheet (null when adding), and the row swiped open to show its delete button.
   let editing = null;
   let swipedId = '';
@@ -700,30 +707,65 @@
     byId('expenseTripTotal').textContent = money(sum(groupedRows()));
   }
 
-  function billSection(title, subtitle, rows, describe) {
-    if (!rows.length) return '';
-    const lines = rows.map(row => `<div class="bill-line"><div class="bill-line-main">
-      <div class="bill-line-name">${html(row.name)}</div><div class="bill-line-meta">${html(describe(row))}</div></div>
+  function billSection(group) {
+    const lines = group.rows.map(row => `<div class="bill-line"><div class="bill-line-main">
+      <div class="bill-line-name">${html(row.name)}</div><div class="bill-line-meta">${html(group.meta(row))}</div></div>
       <div class="bill-line-cost">${html(money(row.cents))}</div></div>`).join('');
-    return `<section class="bill-section"><div class="bill-section-title"><span>${html(title)}${subtitle ? ' · ' + html(subtitle) : ''}</span>
-      <strong>${html(money(sum(rows)))}</strong></div>${lines}</section>`;
+    return `<section class="bill-section"><div class="bill-section-title"><span>${html(group.title)}${group.subtitle ? ' · ' + html(group.subtitle) : ''}</span>
+      <strong>${html(money(sum(group.rows)))}</strong></div>${lines}</section>`;
+  }
+
+  // Who a row belongs to, as a bill line notes it. Under 全员账单 / 个人账单 the part already says whose it is,
+  // so a shared line only names the payer and a personal line needs nothing.
+  function payerNote(row) {
+    if (!multi) return '';
+    if (!splitOn) return row.owner ? ' · ' + row.owner : '';
+    if (row.personal) return '';
+    return ' · ' + (members.includes(row.by) ? `${row.by} 付` : '未指定');
+  }
+  // Part one of the bill, the line items: on an AA trip 全员账单 then 个人账单, otherwise one list. Both parts
+  // are grouped the same way, so one 按日期 / 按分类 switch sorts the whole bill.
+  function billParts(rows) {
+    const parts = splitOn
+      ? [{ title: '全员账单', rows: rows.filter(row => !row.personal) }, { title: '个人账单', rows: rows.filter(row => row.personal) }]
+      : [{ title: '', rows }];
+    const note = row => payerNote(row) + (isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : '');
+    return parts.filter(part => part.rows.length).map(part => ({ ...part, groups: (billMode === 'day'
+      ? days.map(day => ({ title: day.date, subtitle: day.city, rows: part.rows.filter(row => row.day.id === day.id),
+          meta: row => `${row.day.label} · ${row.category}${note(row)}` }))
+      : categories.map(category => ({ title: category, subtitle: '', rows: part.rows.filter(row => row.category === category),
+          meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}${note(row)}` })))
+      .filter(group => group.rows.length) }));
+  }
+  // The totals at the top. An AA trip shows the shared total and my personal total apart: added together they
+  // are nobody's real spending, and each member would see a different sum.
+  function billTotals(rows) {
+    if (!splitOn) return [{ label: '全程总金额', cents: sum(rows) }];
+    const totals = [{ label: '全员账单', cents: sum(rows.filter(row => !row.personal)) }];
+    if (me) totals.push({ label: '个人账单', cents: sum(rows.filter(row => row.personal)) });
+    return totals;
+  }
+  // Part two, folded until someone opens it: the AA settlement, or on one shared book how much each person logged.
+  function billSettle(rows) {
+    if (splitOn) return rows.some(row => !row.personal) ? { title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) } : null;
+    if (multi && rows.length) return { title: '按记账人 · 不分摊', lines: loggerLines(rows), transfers: [] };
+    return null;
   }
 
   function renderBill() {
     const rows = groupedRows();
-    byId('billTripTotal').textContent = money(sum(rows));
+    const totals = billTotals(rows);
+    const totalsEl = byId('billTotals');
+    totalsEl.classList.toggle('is-split', totals.length > 1);
+    totalsEl.innerHTML = totals.map(total => `<div class="bill-total-line"><span>${html(total.label)}</span><strong>${html(money(total.cents))}</strong></div>`).join('');
     byId('billByDayBtn').classList.toggle('active', billMode === 'day');
     byId('billByCategoryBtn').classList.toggle('active', billMode === 'category');
-    const owner = row => (row.owner ? ' · ' + row.owner : '') + (isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : '');
     byId('billRate').hidden = !dualCurrency;
     byId('billRate').textContent = rateNote();
-    const content = billMode === 'day'
-      ? days.map(day => billSection(day.date, day.city, rows.filter(row => row.day.id === day.id),
-          row => `${row.day.label} · ${row.category}${owner(row)}`))
-      : categories.map(category => billSection(category, '', rows.filter(row => row.category === category),
-          row => `${row.day.date} · ${row.day.label} · ${row.day.city}${owner(row)}`));
-    byId('billSettle').innerHTML = splitOn ? settlementHtml(rows) : multi ? loggerHtml(rows) : '';
-    byId('billContent').innerHTML = content.join('') || '<div class="bill-empty">当前还没有费用记录</div>';
+    byId('billContent').innerHTML = billParts(rows).map(part => `<div class="bill-part">${part.title
+      ? `<div class="bill-part-title"><span>${html(part.title)}</span><strong>${html(money(sum(part.rows)))}</strong></div>` : ''}
+      ${part.groups.map(billSection).join('')}</div>`).join('') || '<div class="bill-empty">当前还没有费用记录</div>';
+    byId('billSettle').innerHTML = settleHtml(billSettle(rows));
   }
 
   function settlementLines(rows) {
@@ -735,31 +777,39 @@
       tone: p.net > 0 ? 'is-plus' : p.net < 0 ? 'is-minus' : '',
     }));
     const transfers = result.transfers.map(t => ({ name: `${t.from} → ${t.to}`, meta: '', cost: money(t.cents), tone: '' }));
-    const mine = me ? result.people.find(p => p.name === me) : null;
+    const self = me ? result.people.find(p => p.name === me) : null;
     const personal = sum(rows.filter(row => row.personal));
-    return { result, lines, transfers, mine, personal };
+    const mine = self ? { name: `应摊 ${money(self.share)} + 个人 ${money(personal)}`, meta: '', cost: money(self.share + personal), tone: '' } : null;
+    return { result, lines, transfers, mine };
   }
 
   // One shared book without splitting: just how much each person logged.
-  function loggerHtml(rows) {
-    const line = (name, cents) => `<div class="bill-line"><div class="bill-line-main"><div class="bill-line-name">${html(name)}</div></div>
-      <div class="bill-line-cost">${html(money(cents))}</div></div>`;
-    const people = members.map(name => line(name + (name === me ? '（我）' : ''), sum(rows.filter(row => row.by === name))));
+  function loggerLines(rows) {
+    const lines = members.map(name => ({ name: name + (name === me ? '（我）' : ''), meta: '', cost: money(sum(rows.filter(row => row.by === name))), tone: '' }));
     const unknown = sum(rows.filter(row => !members.includes(row.by)));
-    return `<section class="bill-settle"><div class="bill-section-title"><span>按记账人 · 不分摊</span><strong>${html(money(sum(rows)))}</strong></div>
-      ${people.join('')}${unknown ? line('未指定', unknown) : ''}</section>`;
+    return unknown ? [...lines, { name: '未指定', meta: '', cost: money(unknown), tone: '' }] : lines;
   }
 
-  function settlementHtml(rows) {
-    const { result, lines, transfers, mine, personal } = settlementLines(rows);
+  function settleHtml(settle) {
+    if (!settle) return '';
     const line = item => `<div class="bill-line"><div class="bill-line-main"><div class="bill-line-name">${html(item.name)}</div>
       ${item.meta ? `<div class="bill-line-meta">${html(item.meta)}</div>` : ''}</div><div class="bill-line-cost ${item.tone}">${html(item.cost)}</div></div>`;
-    return `<section class="bill-settle"><div class="bill-section-title"><span>全员结算 · ${members.length} 人均摊</span>
-      <strong>${html(money(result.total))}</strong></div>${lines.map(line).join('')}
-      ${transfers.length ? `<div class="bill-section-title" style="margin-top:12px"><span>转账建议</span></div>${transfers.map(line).join('')}` : ''}
-      ${result.unassigned ? `<p class="bill-settle-note">有 ${result.unassigned} 笔全员账目没有记账人，结算还不准确，可在编辑里补记或重新记一笔。</p>` : ''}
-      ${mine ? `<div class="bill-section-title" style="margin-top:12px"><span>我的花费 · 应摊 ${html(money(mine.share))} + 个人 ${html(money(personal))}</span>
-      <strong>${html(money(mine.share + personal))}</strong></div>` : ''}</section>`;
+    const subtitle = text => `<div class="bill-section-title bill-settle-sub"><span>${html(text)}</span></div>`;
+    const body = settle.lines.map(line).join('')
+      + (settle.transfers.length ? subtitle('转账建议') + settle.transfers.map(line).join('') : '')
+      + (settle.result?.unassigned ? `<p class="bill-settle-note">有 ${settle.result.unassigned} 笔全员账目没有记账人，结算还不准确，可在编辑里补记或重新记一笔。</p>` : '')
+      + (settle.mine ? subtitle('我的花费') + line(settle.mine) : '');
+    return `<section class="bill-settle${settleOpen ? ' is-open' : ''}"><button class="bill-settle-toggle" type="button" aria-expanded="${settleOpen}">
+      <span>${html(settle.title)}</span><span class="bill-settle-more">${settleOpen ? '收起' : '展开'}</span></button>
+      <div class="bill-settle-body"${settleOpen ? '' : ' hidden'}>${body}</div></section>`;
+  }
+  // Kept across re-renders (the online bill refreshes every few seconds) so an open settlement stays open.
+  function toggleSettle(section) {
+    settleOpen = !section.classList.contains('is-open');
+    section.classList.toggle('is-open', settleOpen);
+    section.querySelector('.bill-settle-toggle').setAttribute('aria-expanded', String(settleOpen));
+    section.querySelector('.bill-settle-more').textContent = settleOpen ? '收起' : '展开';
+    section.querySelector('.bill-settle-body').hidden = !settleOpen;
   }
 
   function showBill(open, scroll = true) {
@@ -800,25 +850,30 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
+  // The long image follows the page: totals, part one by the current sort, then part two in full even if folded.
   function billGroups() {
     const rows = groupedRows();
-    const groups = billMode === 'day'
-      ? days.map(day => ({ title: day.date + (day.city ? ' · ' + day.city : ''), rows: rows.filter(row => row.day.id === day.id),
-          meta: row => `${row.day.label} · ${row.category}${row.owner ? ' · ' + row.owner : ''}${isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : ''}` }))
-      : categories.map(category => ({ title: category, rows: rows.filter(row => row.category === category),
-          meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}${row.owner ? ' · ' + row.owner : ''}${isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : ''}` }));
-    const listed = groups.filter(group => group.rows.length);
-    if (splitOn && rows.some(row => !row.personal)) {
-      const { result, lines, transfers } = settlementLines(rows);
-      const asRows = items => items.map(item => ({ name: item.name, metaText: item.meta, costText: item.cost }));
-      listed.push({ title: `全员结算 · ${members.length} 人均摊`, total: result.total, rows: asRows([...lines, ...transfers]), meta: row => row.metaText });
+    const blocks = [];
+    for (const part of billParts(rows)) {
+      if (part.title) blocks.push({ part: part.title, cents: sum(part.rows) });
+      for (const group of part.groups) {
+        blocks.push({ title: group.title + (group.subtitle ? ' · ' + group.subtitle : ''), totalText: money(sum(group.rows)), rows: group.rows, meta: group.meta });
+      }
     }
-    return { rows, groups: listed };
+    const settle = billSettle(rows);
+    if (settle) {
+      const asRows = items => items.map(item => ({ name: item.name, metaText: item.meta, costText: item.cost }));
+      const meta = row => row.metaText;
+      blocks.push({ title: settle.title, totalText: money(settle.result ? settle.result.total : sum(rows)), rows: asRows(settle.lines), meta });
+      if (settle.transfers.length) blocks.push({ title: '转账建议', totalText: '', rows: asRows(settle.transfers), meta });
+      if (settle.mine) blocks.push({ title: `我的花费 · ${settle.mine.name}`, totalText: settle.mine.cost, rows: [], meta });
+    }
+    return { totals: billTotals(rows), blocks };
   }
 
   async function billPng() {
     await document.fonts?.ready;
-    const { rows, groups } = billGroups();
+    const { totals, blocks } = billGroups();
     const css = getComputedStyle(document.documentElement);
     const color = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
     const ink = color('--ink', '#2e2926'), muted = color('--muted', '#8a8580');
@@ -849,14 +904,25 @@
     for (const part of wrap(badge, inner)) { text(part, W / 2, 22, { weight: 500, family: heading, align: 'center' }); y += 30; }
     text('完整账单', W / 2, 12, { color: muted, align: 'center' }); y += 30;
     dash(); y += 20;
-    text('全程总金额', pad + 12, 12, { color: muted, weight: 600, y: y + 24 });
-    text(money(sum(rows)), W - pad - 12, 30, { weight: 600, align: 'right', y: y + 26 });
-    y += 40; dash(); y += 4;
-    if (!groups.length) { y += 22; text('当前还没有费用记录', W / 2, 13, { color: muted, align: 'center' }); y += 30; }
-    for (const group of groups) {
+    const big = totals.length > 1 ? 24 : 30;
+    for (const total of totals) {
+      text(total.label, pad + 12, 12, { color: muted, weight: 600, y: y + big - 6 });
+      text(money(total.cents), W - pad - 12, big, { weight: 600, align: 'right', y: y + big - 4 });
+      y += big + 10;
+    }
+    dash(); y += 4;
+    if (!blocks.length) { y += 22; text('当前还没有费用记录', W / 2, 13, { color: muted, align: 'center' }); y += 30; }
+    for (const group of blocks) {
+      if (group.part) {
+        y += 20;
+        text(group.part, pad + 12, 15, { weight: 800 });
+        text(money(group.cents), W - pad - 12, 15, { weight: 800, align: 'right' });
+        y += 18;
+        continue;
+      }
       y += 16;
       text(group.title, pad + 12, 13, { weight: 700 });
-      text(money(group.total ?? sum(group.rows)), W - pad - 12, 13, { weight: 700, align: 'right' });
+      if (group.totalText) text(group.totalText, W - pad - 12, 13, { weight: 700, align: 'right' });
       y += 30;
       for (const row of group.rows) {
         font(13);
@@ -1940,6 +2006,10 @@
   byId('billPreviewClose').addEventListener('click', () => byId('billPreview').classList.add('is-hidden'));
   byId('billByDayBtn').addEventListener('click', () => { billMode = 'day'; renderBill(); });
   byId('billByCategoryBtn').addEventListener('click', () => { billMode = 'category'; renderBill(); });
+  document.addEventListener('click', event => {
+    const toggle = event.target.closest('.bill-settle-toggle');
+    if (toggle) toggleSettle(toggle.closest('.bill-settle'));
+  });
   window.addEventListener('online', refresh);
   window.addEventListener('focus', refresh);
   if (data.mode === 'online' || data.mode === 'claude') setInterval(refresh, 12000);
@@ -1973,7 +2043,13 @@
         const list = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
           <span class="expense-category">${html(row.category)}</span><span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(ownerChip(row))}</span></div>
           <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
-        return { list, settle: settlementHtml(rows) };
+        const open = settleOpen;
+        settleOpen = true;
+        const settle = settleHtml({ title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) });
+        const loggerRows = rows.filter(row => !row.personal);
+        const logger = settleHtml({ title: '按记账人 · 不分摊', lines: loggerLines(loggerRows), transfers: [] });
+        settleOpen = open;
+        return { list, settle, logger };
       }
     });
   } else {

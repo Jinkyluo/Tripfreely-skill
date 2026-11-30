@@ -247,6 +247,15 @@ main{width:92vw;padding:27px 0 46px}
 .bill-total-line{display:flex;justify-content:space-between;align-items:end;gap:18px;padding:17px 0;border-bottom:1px dashed var(--receipt-line)}
 .bill-total-line span{font-size:12px;color:var(--muted);font-weight:700}
 .bill-total-line strong{font-size:34px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.bill-totals{border-bottom:1px dashed var(--receipt-line)}
+.bill-totals .bill-total-line{border-bottom:0}
+/* An AA trip shows the shared and personal totals apart, a size down so two lines still read as one block. */
+.bill-totals.is-split{padding:9px 0}
+.bill-totals.is-split .bill-total-line{padding:7px 0;align-items:center}
+.bill-totals.is-split .bill-total-line strong{font-size:24px}
+.bill-part-title{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0 2px;border-top:1px dashed var(--receipt-line);font-size:15px;font-weight:800}
+.bill-part-title strong{font-variant-numeric:tabular-nums}
+.bill-part-title+.bill-section{border-top:0;padding-top:10px}
 .bill-sort{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 0}
 .bill-sort button{height:38px;border:var(--control-border);border-radius:999px;background:var(--field-bg);color:var(--muted);font-weight:700;cursor:pointer}
 .bill-sort button.active{background:var(--dark);border-color:var(--dark);color:var(--on-dark)}
@@ -260,6 +269,7 @@ main{width:92vw;padding:27px 0 46px}
 .bill-line-cost{font-variant-numeric:tabular-nums;white-space:nowrap}
 .bill-empty{padding:30px 0;text-align:center;color:var(--muted);font-size:13px;border-top:1px dashed var(--receipt-line)}
 .bill-footer{text-align:center;border-top:1px dashed var(--receipt-line);padding-top:14px;color:var(--muted);font-size:11px;line-height:1.6}
+.bill-footer:empty{display:none}
 .expense-modal-backdrop{position:fixed;inset:0;background:var(--modal-veil);display:grid;place-items:center;padding:20px;z-index:99}
 .expense-modal-backdrop.is-hidden,.expense-view.is-hidden,.packing-view.is-hidden,.shell.is-hidden,.bill-view.is-hidden,.bill-preview.is-hidden{display:none!important}
 .expense-modal{width:min(420px,100%);background:var(--paper);border:var(--card-border);border-radius:var(--large-card-radius);padding:20px;box-shadow:var(--modal-shadow)}
@@ -378,7 +388,15 @@ main{width:92vw;padding:27px 0 46px}
 .expense-me[hidden]{display:none}
 .expense-owner{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;font-size:12px;background:var(--tint-blue, var(--chip-bg));color:var(--nav-ink, var(--chip-ink));white-space:nowrap}
 .expense-owner.is-personal{background:var(--tint-green, var(--chip-bg));color:#205525}
-.bill-settle{border-top:1px dashed var(--receipt-line);padding:14px 0}
+.bill-settle{border-top:1px dashed var(--receipt-line);padding:8px 0}
+/* Part two folds behind one button; it is opened at the end of the trip to settle up. */
+.bill-settle-toggle{display:flex;width:100%;min-height:46px;justify-content:space-between;align-items:center;gap:12px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:800;text-align:left;cursor:pointer}
+.bill-settle-more{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:var(--control-border);border-radius:999px;background:var(--field-bg);color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap}
+.bill-settle-more::after{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.bill-settle.is-open .bill-settle-more::after{transform:translateY(1px) rotate(-135deg)}
+.bill-settle-toggle:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px;border-radius:8px}
+.bill-settle-body{padding-bottom:6px}
+.bill-settle-sub{margin:12px 0 0}
 .bill-settle .bill-line-cost.is-plus{color:#205525}
 .bill-settle .bill-line-cost.is-minus{color:var(--alert-ink)}
 .bill-settle-note{margin:6px 0 0;font-size:11px;color:var(--alert-ink)}
