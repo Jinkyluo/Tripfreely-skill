@@ -117,13 +117,23 @@
   const customOn = data.mode === 'local' || data.mode === 'gallery' || splitOn;
   const maxCustom = 8 - categories.length;
   const validCategoryName = name => name.length > 0 && name.trim() === name && [...name].length <= 4;
+  // Icons a custom category can wear, and the ones a likely name picks for you (机票 → plane, 签证 → passport).
+  const customIcons = ['flight', 'train', 'ferry', 'car', 'fuel', 'passport', 'mobile', 'luggage', 'coffee', 'cash', 'card', 'dress'];
+  const iconHints = [[/机|航|飞/, 'flight'], [/火车|高铁|动车|车票|铁路/, 'train'], [/船|渡轮|游轮/, 'ferry'], [/租车|自驾|包车/, 'car'],
+    [/油|充电/, 'fuel'], [/签|证|护照/, 'passport'], [/卡|网|流量|话费|电话/, 'mobile'], [/行李|托运|寄存/, 'luggage'],
+    [/咖啡|奶茶|饮|茶/, 'coffee'], [/小费|现金/, 'cash'], [/手续|汇|刷卡|银行/, 'card'], [/衣|服|鞋/, 'dress']];
+  const suggestIcon = name => iconHints.find(([pattern]) => pattern.test(name))?.[1] || '';
+  // Stored as [{ name, icon }]; an older plain name gets the icon its name suggests.
   function customCategories() {
     if (!customOn) return [];
     try {
       const list = JSON.parse(readStore(customKey) || '[]');
-      return Array.isArray(list)
-        ? [...new Set(list.filter(name => typeof name === 'string' && validCategoryName(name) && !categories.includes(name)))].slice(0, maxCustom)
-        : [];
+      if (!Array.isArray(list)) return [];
+      const seen = new Set();
+      return list.map(item => typeof item === 'string' ? { name: item } : item)
+        .filter(item => typeof item?.name === 'string' && validCategoryName(item.name) && !categories.includes(item.name) && !seen.has(item.name) && seen.add(item.name))
+        .map(item => ({ name: item.name, icon: customIcons.includes(item.icon) ? item.icon : suggestIcon(item.name) || 'pin' }))
+        .slice(0, maxCustom);
     } catch {
       return [];
     }
@@ -756,7 +766,7 @@
   // Presets first, then this device's custom categories, then any other name a row still carries (a deleted custom
   // category), so sorting by category never drops a row.
   function billCategories(rows) {
-    return [...new Set([...categories, ...customCategories(), ...rows.map(row => row.category)])];
+    return [...new Set([...categories, ...customCategories().map(item => item.name), ...rows.map(row => row.category)])];
   }
   // The totals at the top. An AA trip shows the shared total and my personal total apart: added together they
   // are nobody's real spending, and each member would see a different sum.
@@ -1936,12 +1946,18 @@
   // edited still carries after its custom category was deleted, so the row can be saved unchanged.
   function renderCustomTiles(keep = '') {
     categoryGrid.querySelectorAll('.is-custom, .cat-add').forEach(el => el.remove());
-    const names = customCategories();
-    const extra = keep && !categories.includes(keep) && !names.includes(keep) ? [keep] : [];
-    categoryGrid.insertAdjacentHTML('beforeend', [...names, ...extra].map(name => `<label class="is-custom"><input type="radio" name="expenseNewCategory" value="${html(name)}"><span class="cat-tile"><span class="cat-icon cat-letter" aria-hidden="true">${html([...name][0])}</span>${html(name)}</span></label>`).join('')
-      + (customOn && names.length < maxCustom ? `<button class="cat-add" type="button"><span class="cat-icon">${plusIcon}</span>添加</button>` : ''));
+    const list = customCategories();
+    const extra = keep && !categories.includes(keep) && !list.some(item => item.name === keep) ? [{ name: keep, icon: suggestIcon(keep) || 'pin' }] : [];
+    categoryGrid.insertAdjacentHTML('beforeend', [...list, ...extra].map(item => `<label class="is-custom"><input type="radio" name="expenseNewCategory" value="${html(item.name)}"><span class="cat-tile"><span class="cat-icon" aria-hidden="true">${lineIcon(item.icon)}</span>${html(item.name)}</span></label>`).join('')
+      + (customOn && list.length < maxCustom ? `<button class="cat-add" type="button"><span class="cat-icon">${plusIcon}</span>添加</button>` : ''));
     syncCustomTiles(false);
   }
+  // The icon choices in the 添加分类 card. Until the person taps one, the icon follows what the name suggests.
+  const iconGrid = byId('customCategoryIcons');
+  let iconChosen = false;
+  iconGrid.innerHTML = customIcons.map(icon => `<label><input type="radio" name="customCategoryIcon" value="${icon}"><span class="cat-icon">${lineIcon(icon)}</span></label>`).join('');
+  const setIcon = icon => iconGrid.querySelectorAll('input').forEach(input => { input.checked = input.value === icon; });
+  iconGrid.addEventListener('change', () => { iconChosen = true; });
   // A shared row cannot take a custom category: fade those tiles and drop one that was picked.
   function syncCustomTiles(explain = true) {
     const allowed = customAllowed();
@@ -1964,6 +1980,9 @@
     renaming = name;
     byId('customCategoryTitle').textContent = name ? '修改分类' : '添加分类';
     customInput.value = name;
+    const current = customCategories().find(item => item.name === name);
+    iconChosen = Boolean(current);
+    setIcon(current ? current.icon : '');
     const remove = byId('customCategoryDelete');
     remove.hidden = !name;
     remove.classList.remove('is-confirming');
@@ -2024,15 +2043,18 @@
     if (event.target.closest('.is-custom')?.querySelector('input').disabled) toast('自定义分类只能记个人开销');
   }, true);
   byId('customCategoryCancel').addEventListener('click', closeCustomDialog);
+  customInput.addEventListener('input', () => { if (!iconChosen) setIcon(suggestIcon(customInput.value)); });
   byId('customCategoryForm').addEventListener('submit', event => {
     event.preventDefault();
     const name = customInput.value.trim();
+    const icon = iconGrid.querySelector('input:checked')?.value || '';
     const list = customCategories();
     if (!name) return toast('请输入分类名称');
     if ([...name].length > 4) return toast('分类名称最多 4 个字');
-    if (categories.includes(name) || (name !== renaming && list.includes(name))) return toast('已经有这个分类了');
+    if (categories.includes(name) || (name !== renaming && list.some(item => item.name === name))) return toast('已经有这个分类了');
+    if (!icon) return toast('请选一个图标');
     const checked = categoryGrid.querySelector('input:checked')?.value || '';
-    const next = renaming ? list.map(item => item === renaming ? name : item) : [...list, name].slice(0, maxCustom);
+    const next = renaming ? list.map(item => item.name === renaming ? { name, icon } : item) : [...list, { name, icon }].slice(0, maxCustom);
     if (!writeStore(customKey, JSON.stringify(next))) return toast('这台设备无法保存自定义分类。');
     try {
       if (renaming && renaming !== name) renameCategoryRows(renaming, name);
@@ -2054,7 +2076,7 @@
       return;
     }
     const checked = categoryGrid.querySelector('input:checked')?.value || '';
-    writeStore(customKey, JSON.stringify(customCategories().filter(item => item !== renaming)));
+    writeStore(customKey, JSON.stringify(customCategories().filter(item => item.name !== renaming)));
     // A row being edited keeps its category; a new row loses the deleted pick.
     const keep = editing && checked === renaming ? renaming : '';
     renderCustomTiles(keep);

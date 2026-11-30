@@ -93,14 +93,16 @@ try {
     const src = client.slice(client.indexOf('  const customKey'), client.indexOf('  // Two currencies'));
     const custom = (stored, mode = 'local', split = false) => new Function('readStore', 'categories', 'data', 'splitOn', src + '; return customCategories;')(
       () => JSON.stringify(stored), ['住宿', '交通', '餐饮', '玩乐', '购物', '其他'], { mode, trip: { id: 't' } }, split)();
-    check(JSON.stringify(custom(['机票车票', '行前准备', '第三个'])) === JSON.stringify(['机票车票', '行前准备'])
-      && JSON.stringify(custom(['餐饮', '太长的名字了', ' 空格', '签证', '签证', 3])) === JSON.stringify(['签证'])
-      && custom(['机票'], 'online', false).length === 0 && custom(['机票'], 'online', true).length === 1, '自定义分类最多 2 个、最多 4 个字、不和预设重名，一本账和单人在线版不开放');
+    const named = list => JSON.stringify(list.map(item => item.name + ':' + item.icon));
+    check(named(custom(['机票车票', '行前准备', '第三个'])) === JSON.stringify(['机票车票:flight', '行前准备:pin'])
+      && named(custom(['餐饮', '太长的名字了', ' 空格', '签证', '签证', 3])) === JSON.stringify(['签证:passport'])
+      && named(custom([{ name: '签证', icon: 'coffee' }, { name: '租车', icon: 'nope' }])) === JSON.stringify(['签证:coffee', '租车:car'])
+      && custom(['机票'], 'online', false).length === 0 && custom(['机票'], 'online', true).length === 1, '自定义分类最多 2 个、最多 4 个字、不和预设重名、带图标（没选过的按名称推荐），一本账和单人在线版不开放');
     const billSrc = client.slice(client.indexOf('  function billCategories(rows) {'), client.indexOf('  // The totals at the top.'));
-    const bill = new Function('categories', 'customCategories', billSrc + '; return billCategories;')(['住宿', '其他'], () => ['机票'])([{ category: '旧分类' }, { category: '住宿' }]);
+    const bill = new Function('categories', 'customCategories', billSrc + '; return billCategories;')(['住宿', '其他'], () => [{ name: '机票', icon: 'flight' }])([{ category: '旧分类' }, { category: '住宿' }]);
     check(JSON.stringify(bill) === JSON.stringify(['住宿', '其他', '机票', '旧分类']), '按分类看账单时，预设、自定义和已删除的分类都列出来');
     check(local.includes('<div class="expense-modal-backdrop custom-category-backdrop is-hidden" id="customCategoryDialog">') && /<input class="custom-category-input" id="customCategoryText"(?![^>]*maxlength)[^>]*>/.test(local)
-      && /\.category-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(local) && client.includes('<button class="cat-add" type="button">')
+      && /\.category-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(local) && client.includes('<button class="cat-add" type="button">') && local.includes('<div class="custom-icon-grid" id="customCategoryIcons" role="radiogroup" aria-label="图标"></div>') && !client.includes('cat-letter')
       && (client.match(/if \(!categories\.includes\(category\) && !customAllowed\(\)\) \{/g) || []).length === 2
       && client.includes("return Boolean(splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'me');"), '分类一行 4 个，末尾是虚线「添加」，自定义分类只能保存为个人开销');
   }
