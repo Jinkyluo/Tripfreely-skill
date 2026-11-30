@@ -626,6 +626,105 @@
       ${timing ? `<p class="stay-timing">${html(timing)}</p>` : ''}`;
   }
 
+  // —— Itinerary editing (online only: the local file has no server) ——
+  // Each day starts as built. Days changed on the web come from /api/itinerary, which anyone can read, and are kept
+  // on this device too, so the page still shows them offline. Writing needs the trip passphrase.
+  const itineraryEditable = data.mode === 'online';
+  const itineraryKey = 'travel-guide-itinerary-v1:' + data.trip.id;
+  const unlockedKey = 'travel-guide-unlocked-v1:' + data.trip.id;
+  let webItinerary = itineraryEditable ? cachedItinerary() : {};
+  // While 调整顺序 is open: the day, its item IDs in the new order and the revision they were read at.
+  let ordering = null;
+  function cachedItinerary() {
+    try {
+      const saved = JSON.parse(readStore(itineraryKey) || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  }
+  function builtItems(day) {
+    return day.items.map(([time, title, note, place], index) => ({ id: 'd' + index, v: 1, time, title, ...(note ? { note } : {}), ...(place ? { place } : {}) }));
+  }
+  function dayItems(day) {
+    return Array.isArray(webItinerary[day.id]?.items) ? webItinerary[day.id].items : builtItems(day);
+  }
+  function storeItineraryDay(dayId, day) {
+    const conflict = webItinerary[dayId]?.conflict;
+    webItinerary = { ...webItinerary, [dayId]: { revision: day.revision, items: day.items, ...(conflict ? { conflict } : {}) } };
+    writeStore(itineraryKey, JSON.stringify(webItinerary));
+  }
+  async function refreshItinerary() {
+    if (!itineraryEditable || itinerarySheetOpen() || ordering) return;
+    try {
+      const result = await api('/api/itinerary');
+      if (itinerarySheetOpen() || ordering) return;
+      webItinerary = result.days && typeof result.days === 'object' ? result.days : {};
+      writeStore(itineraryKey, JSON.stringify(webItinerary));
+      renderItinerary();
+    } catch { /* offline or not set up: keep what this device has */ }
+  }
+  // Whether this device has entered the passphrase (the session cookie itself is HttpOnly). A 401 clears it.
+  const isUnlocked = () => readStore(unlockedKey) === '1';
+  function setUnlocked(value) {
+    try {
+      if (value) localStorage.setItem(unlockedKey, '1');
+      else localStorage.removeItem(unlockedKey);
+    } catch { /* private mode: ask again next time */ }
+  }
+
+  // Sorting a new or re-timed item: a clock time (15:30, 14:00–16:00, 11:00 前) counts by its first time, a part of
+  // the day by when it starts. Anything else (午饭后, 抵达后) cannot be placed and goes last, to be moved by hand.
+  const dayParts = [['凌晨', 180], ['清晨', 360], ['早上', 360], ['早晨', 360], ['上午', 540], ['中午', 720], ['下午', 780], ['午后', 780],
+    ['傍晚', 1020], ['晚上', 1140], ['晚间', 1140], ['夜间', 1140], ['深夜', 1320]];
+  function timeKey(text) {
+    const clock = /(\d{1,2})[:：](\d{2})/.exec(text);
+    if (clock && Number(clock[1]) < 24 && Number(clock[2]) < 60) return Number(clock[1]) * 60 + Number(clock[2]);
+    const value = text.trim();
+    return dayParts.find(([word]) => value.startsWith(word))?.[1] ?? null;
+  }
+  // After the last item that is not later, or first. Only this item moves; hand-made order elsewhere stays.
+  function autoPlace(items, time) {
+    const key = timeKey(time);
+    if (key === null) return undefined;
+    let index = -1;
+    items.forEach((item, at) => {
+      const other = timeKey(item.time);
+      if (other !== null && other <= key) index = at;
+    });
+    return { after: index >= 0 ? items[index].id : null, prev: items[index], next: items[index + 1] };
+  }
+  function placeHint(place) {
+    const name = item => `「${item.time} ${item.title}」`;
+    if (!place.prev && !place.next) return '';
+    if (!place.prev) return `将排在当天第一条，在${name(place.next)}之前`;
+    if (!place.next) return `将排在${name(place.prev)}之后，是当天最后一条`;
+    return `将排在${name(place.prev)}之后、${name(place.next)}之前`;
+  }
+  const gripIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
+
+  function renderTimeline(day) {
+    const items = dayItems(day);
+    if (ordering && ordering.dayId !== day.id) ordering = null;
+    const sorting = Boolean(ordering);
+    const list = sorting ? ordering.ids.map(id => items.find(item => item.id === id)).filter(Boolean) : items;
+    const tappable = itineraryEditable && !sorting;
+    const timeline = byId('timeline');
+    timeline.classList.toggle('is-ordering', sorting);
+    timeline.innerHTML = list.map(item => {
+      const target = item.place || navigationTarget(day, item.title);
+      const nav = target ? `<a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a>` : '';
+      const handle = sorting ? `<button class="event-handle" type="button" aria-label="移动 ${html(item.title)}：按住拖动，或用上下方向键">${gripIcon}</button>` : '';
+      return `<div class="event${tappable ? ' is-tappable' : ''}" data-item="${html(item.id)}"${tappable ? ` role="button" tabindex="0" aria-label="查看 ${html(item.title)}"` : ''}>
+      <div class="time">${html(item.time)}</div><div class="activity"><span class="event-title">${html(item.title)}</span>${nav}${handle}</div>
+      ${item.note ? `<div class="note">${html(item.note)}</div>` : ''}</div>`;
+    }).join('');
+    byId('itineraryActions').hidden = !itineraryEditable || sorting;
+    byId('itineraryOrder').hidden = items.length < 2;
+    byId('itineraryOrderBar').hidden = !sorting;
+    byId('itineraryConflict').hidden = !(itineraryEditable && webItinerary[day.id]?.conflict && isUnlocked());
+  }
+
   function renderItinerary() {
     renderMapPref();
     const day = activeDay();
@@ -644,13 +743,11 @@
     photo.hidden = !day.photo;
     photo.innerHTML = day.photo ? `<img src="${html(day.photo.src)}" alt="${html(day.photo.alt)}" decoding="async">${day.photo.caption ? `<figcaption>${html(day.photo.caption)}</figcaption>` : ''}` : '';
 
-    const stops = day.route.length ? day.route : day.items.map(item => item[1])
+    const stops = day.route.length ? day.route : dayItems(day).map(item => item.title)
       .map(label => label.replace(/^→\s*/, '').replace(/（.*?）/g, '').trim())
       .filter(label => label && !/酒店|午饭|午餐|晚餐|休息|自由活动|入住|退房/.test(label)).slice(0, 7);
     byId('route').innerHTML = stops.map(stop => `<span class="stop">${html(stop)}</span>`).join('<span class="arrow">→</span>');
-    byId('timeline').innerHTML = day.items.map(([time, label, note]) => `<div class="event">
-      <div class="time">${html(time)}</div><div class="activity">${navigationLink(day, label)}</div>
-      ${note ? `<div class="note">${html(note)}</div>` : ''}</div>`).join('');
+    renderTimeline(day);
     const notesCard = byId('dayNotes');
     notesCard.hidden = day.notes.length === 0;
     notesCard.parentElement.classList.toggle('no-notes', notesCard.hidden);
@@ -1133,7 +1230,7 @@
 
   function keepExpenseFieldVisible() {
     const field = document.activeElement;
-    const fields = field?.closest('#expenseModalBackdrop .expense-form-fields');
+    const fields = field?.closest(':is(#expenseModalBackdrop,#itineraryBackdrop) .expense-form-fields');
     if (!fields || fields.scrollHeight <= fields.clientHeight) return;
     const bounds = fields.getBoundingClientRect();
     const input = field.getBoundingClientRect();
@@ -1158,7 +1255,7 @@
   window.visualViewport?.addEventListener('resize', liftSheets);
   window.visualViewport?.addEventListener('scroll', liftSheets);
   document.addEventListener('focusin', event => {
-    if (event.target.closest('#expenseModalBackdrop .expense-form-fields')) requestAnimationFrame(keepExpenseFieldVisible);
+    if (event.target.closest(':is(#expenseModalBackdrop,#itineraryBackdrop) .expense-form-fields')) requestAnimationFrame(keepExpenseFieldVisible);
   });
 
   function modal(element, open, focusTarget) {
@@ -1221,8 +1318,9 @@
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(result.error || '账单暂时无法连接');
+      const error = new Error(result.error || '暂时无法连接，请稍后再试');
       error.status = response.status;
+      if (result.day) error.day = result.day;
       throw error;
     }
     return result;
@@ -1243,8 +1341,8 @@
       if (error.status === 401) {
         ledger = {};
         setMode('trip');
-        prepareLockWho();
-        modal(lockDialog, true, passphrase);
+        setUnlocked(false);
+        openLock('expenses');
       } else {
         showStatus('暂时无法读取共享账单，联网后会重试。');
       }
@@ -1267,9 +1365,8 @@
       else setMode('expenses');
     } catch (error) {
       if (error.status === 401) {
-        byId('expenseLockError').textContent = '';
-        prepareLockWho();
-        modal(lockDialog, true, passphrase);
+        setUnlocked(false);
+        openLock('expenses');
       } else {
         toast(error.message);
       }
@@ -1547,18 +1644,34 @@
   byId('expenseLockCancel').addEventListener('click', () => {
     if (opening) return;
     passphrase.value = '';
+    lockThen = null;
     modal(lockDialog, false);
   });
+  // One passphrase dialog for both jobs. From 旅行费用 it also asks 你是谁 on a multi-person trip and opens the
+  // ledger; from the itinerary it only unlocks, then goes back to what the person was doing (`then`).
+  let lockPurpose = 'expenses';
+  let lockThen = null;
+  function openLock(purpose, then = null) {
+    lockPurpose = purpose;
+    lockThen = then;
+    byId('expenseLockError').textContent = '';
+    if (purpose === 'itinerary') byId('expenseLockWho').hidden = true;
+    else prepareLockWho();
+    byId('expenseLockText').textContent = ledgerOn ? '输入旅行口令后可以记账和修改行程。' : '输入旅行口令后可以修改行程。';
+    byId('expenseLockSubmit').textContent = purpose === 'itinerary' ? '解锁' : '打开账单';
+    modal(lockDialog, true, passphrase);
+  }
   byId('expenseLockForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (opening) return;
     const button = event.currentTarget.querySelector('[type="submit"]');
+    const forLedger = lockPurpose === 'expenses';
     button.disabled = true;
     opening = true;
     const errorEl = byId('expenseLockError');
     errorEl.textContent = '';
-    const chosen = multi ? event.currentTarget.querySelector('#expenseLockWho input:checked')?.value : '';
-    if (multi && !chosen) {
+    const chosen = multi && forLedger ? event.currentTarget.querySelector('#expenseLockWho input:checked')?.value : '';
+    if (multi && forLedger && !chosen) {
       errorEl.textContent = '请选择你是谁';
       button.disabled = false;
       opening = false;
@@ -1566,11 +1679,21 @@
     }
     try {
       await api('/api/unlock', 'POST', { passphrase: passphrase.value });
-      ledger = (await api('/api/expenses')).ledger;
-      if (multi) setMe(chosen);
+      setUnlocked(true);
+      if (forLedger) {
+        ledger = (await api('/api/expenses')).ledger;
+        if (multi) setMe(chosen);
+      }
       modal(lockDialog, false);
-      showStatus('');
-      setMode('expenses');
+      if (forLedger) {
+        showStatus('');
+        setMode('expenses');
+      } else {
+        const then = lockThen;
+        lockThen = null;
+        renderItinerary();
+        then?.();
+      }
     } catch (error) {
       errorEl.textContent = error.message;
     } finally {
@@ -1578,6 +1701,282 @@
       button.disabled = false;
       opening = false;
     }
+  });
+
+  // —— The itinerary sheet: details when locked, editing when unlocked, the same card for a new item ——
+  const itinBackdrop = byId('itineraryBackdrop');
+  const itinSheet = itinBackdrop.querySelector('.itin-sheet');
+  const itinFields = { time: byId('itinWhen'), title: byId('itinWhat'), note: byId('itinMemo'), place: byId('itinSpot') };
+  const itinDelete = byId('itineraryDelete');
+  let itinEditing = null;
+  let itinBusy = false;
+  function itinerarySheetOpen() {
+    return !itinBackdrop.classList.contains('is-hidden');
+  }
+  function itineraryDay() {
+    return days.find(day => day.id === itinEditing?.dayId) || activeDay();
+  }
+  // `item` is an existing item, or null for 新增行程. The ID of a new item is fixed when the card opens, so a retry
+  // after a failed save cannot add it twice.
+  function openItinerary(item) {
+    const day = activeDay();
+    itinEditing = { dayId: day.id, id: item?.id || makeId(), v: item?.v || 0, original: item, isNew: !item };
+    showItineraryCard();
+  }
+  function showItineraryCard() {
+    const day = itineraryDay();
+    const item = itinEditing.original;
+    const viewing = Boolean(item) && !isUnlocked();
+    itinSheet.classList.toggle('is-viewing', viewing);
+    itinSheet.classList.toggle('is-editing', Boolean(item) && !viewing);
+    byId('itineraryTitle').textContent = item ? '行程详情' : '新增行程';
+    byId('itineraryDate').textContent = day.date + ' · ' + day.city;
+    itinDelete.classList.remove('is-confirming');
+    byId('itineraryDeleteText').textContent = '';
+    if (viewing) {
+      const target = item.place || navigationTarget(day, item.title);
+      byId('itineraryView').innerHTML = `<div class="v-time">${html(item.time)}</div><div class="v-title">${html(item.title)}</div>
+        ${item.note ? `<div class="v-note">${html(item.note)}</div>` : ''}
+        ${target ? `<div class="v-place"><div><small>导航地点</small>${html(target)}</div><a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a></div>` : ''}`;
+    } else {
+      itinFields.time.value = item?.time || '';
+      itinFields.title.value = item?.title || '';
+      itinFields.note.value = item?.note || '';
+      itinFields.place.value = item?.place || '';
+      // An empty 导航 shows where 导航 searches now, from the day's keywords.
+      const guess = item ? navigationTarget(day, item.title) : '';
+      itinFields.place.placeholder = guess || '选填，地图里搜索的地点';
+      updateItineraryHint();
+    }
+    const firstShow = !itinerarySheetOpen();
+    modal(itinBackdrop, true, viewing ? byId('itineraryUnlock') : item ? null : itinFields.time);
+    if (firstShow && item && !viewing) itinSheet.querySelector('.expense-modal-back')?.focus({ preventScroll: true });
+  }
+  function closeItinerary() {
+    if (itinBusy) return;
+    modal(itinBackdrop, false);
+    itinEditing = null;
+  }
+  function updateItineraryHint() {
+    const hint = byId('itineraryHint');
+    const time = itinFields.time.value.trim();
+    const original = itinEditing.original;
+    let text = '';
+    if (time && (itinEditing.isNew || time !== original.time)) {
+      const place = autoPlace(dayItems(itineraryDay()).filter(item => item.id !== itinEditing.id), time);
+      if (place) text = placeHint(place);
+      else text = itinEditing.isNew ? '认不出这个时间，会加到当天最后，保存后可以用「调整顺序」移动' : '认不出这个时间，这一条的位置不变';
+    }
+    hint.hidden = !text;
+    hint.querySelector('span').textContent = text;
+  }
+  // A failed save keeps the card and what was typed. 401: ask for the passphrase on top, then the person saves
+  // again. 409: the day changed elsewhere; show it and save again on purpose to overwrite.
+  async function sendItinerary(method, path, body, done) {
+    if (itinBusy) return;
+    itinBusy = true;
+    byId('itinerarySave').disabled = true;
+    itinDelete.disabled = true;
+    try {
+      const result = await api(path, method, body);
+      setUnlocked(true);
+      storeItineraryDay(body.dayId, result.day);
+      itinBusy = false;
+      done(result);
+    } catch (error) {
+      if (error.status === 401) {
+        setUnlocked(false);
+        openLock('itinerary');
+      } else if (error.status === 409 && error.day) {
+        storeItineraryDay(body.dayId, error.day);
+        renderItinerary();
+        const latest = error.day.items.find(item => item.id === itinEditing?.id);
+        if (latest && itinEditing) {
+          itinEditing.v = latest.v;
+          itinEditing.original = latest;
+        }
+        toast(error.message + (latest ? '你填的内容还在，确认后再保存一次。' : ''));
+      } else {
+        toast(error.status ? error.message : '网络不通，没有保存。你填的内容还在，联网后再点保存。');
+      }
+    } finally {
+      itinBusy = false;
+      byId('itinerarySave').disabled = false;
+      itinDelete.disabled = false;
+    }
+  }
+  byId('itineraryForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!itinEditing || itinBusy) return;
+    const item = Object.fromEntries(Object.entries(itinFields).map(([key, input]) => [key, input.value.trim()]));
+    const missing = !item.time ? 'time' : !item.title ? 'title' : '';
+    if (missing) {
+      toast(missing === 'time' ? '请填写时间' : '请填写事项');
+      itinFields[missing].focus();
+      return;
+    }
+    const dayId = itinEditing.dayId;
+    const others = dayItems(itineraryDay()).filter(other => other.id !== itinEditing.id);
+    const place = autoPlace(others, item.time);
+    let body;
+    if (itinEditing.isNew) {
+      body = { dayId, item: { id: itinEditing.id, ...item }, after: place ? place.after : others.at(-1)?.id ?? null };
+    } else {
+      body = { dayId, id: itinEditing.id, v: itinEditing.v, item };
+      if (place && item.time !== itinEditing.original.time) body.after = place.after;
+    }
+    const placedLast = itinEditing.isNew && !place && others.length;
+    sendItinerary(itinEditing.isNew ? 'POST' : 'PUT', '/api/itinerary', body, () => {
+      closeItinerary();
+      renderItinerary();
+      toast(placedLast ? '已加到当天最后，可以用「调整顺序」移动' : '已保存');
+    });
+  });
+  itinFields.time.addEventListener('input', updateItineraryHint);
+  for (const input of Object.values(itinFields)) {
+    input.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault();
+      const order = Object.values(itinFields);
+      const next = order[order.indexOf(input) + 1];
+      if (next) next.focus();
+      else byId('itineraryForm').requestSubmit();
+    });
+  }
+  itinDelete.addEventListener('click', () => {
+    if (!itinEditing || itinEditing.isNew || itinBusy) return;
+    if (!itinDelete.classList.contains('is-confirming')) {
+      itinDelete.classList.add('is-confirming');
+      byId('itineraryDeleteText').textContent = '确认删除';
+      return;
+    }
+    sendItinerary('PUT', '/api/itinerary', { dayId: itinEditing.dayId, id: itinEditing.id, v: itinEditing.v, delete: true }, () => {
+      closeItinerary();
+      renderItinerary();
+      toast('已删除');
+    });
+  });
+  byId('itineraryClose').addEventListener('click', closeItinerary);
+  byId('itineraryBack').addEventListener('click', closeItinerary);
+  byId('itineraryUnlock').addEventListener('click', () => openLock('itinerary', () => { if (itinEditing) showItineraryCard(); }));
+  byId('itineraryAdd').addEventListener('click', () => {
+    if (ordering) return;
+    if (isUnlocked()) openItinerary(null);
+    else openLock('itinerary', () => openItinerary(null));
+  });
+  const timelineEl = byId('timeline');
+  timelineEl.addEventListener('click', event => {
+    const row = event.target.closest('.event.is-tappable');
+    if (!row || event.target.closest('a, button')) return;
+    const item = dayItems(activeDay()).find(other => other.id === row.dataset.item);
+    if (item) openItinerary(item);
+  });
+  timelineEl.addEventListener('keydown', event => {
+    const row = event.target.closest?.('.event.is-tappable');
+    if (row && event.target === row && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      row.click();
+    }
+  });
+
+  // —— 调整顺序: drag a row by its handle (or move it with the arrow keys), then save the whole day at once ——
+  function startOrdering() {
+    const day = activeDay();
+    ordering = { dayId: day.id, ids: dayItems(day).map(item => item.id), revision: webItinerary[day.id]?.revision ?? 0 };
+    renderItinerary();
+    timelineEl.querySelector('.event-handle')?.focus({ preventScroll: true });
+  }
+  function stopOrdering() {
+    ordering = null;
+    renderItinerary();
+  }
+  byId('itineraryOrder').addEventListener('click', () => {
+    if (isUnlocked()) startOrdering();
+    else openLock('itinerary', startOrdering);
+  });
+  byId('itineraryOrderCancel').addEventListener('click', stopOrdering);
+  byId('itineraryOrderDone').addEventListener('click', async () => {
+    if (!ordering || itinBusy) return;
+    const day = days.find(item => item.id === ordering.dayId);
+    if (JSON.stringify(ordering.ids) === JSON.stringify(dayItems(day).map(item => item.id))) return stopOrdering();
+    itinBusy = true;
+    byId('itineraryOrderDone').disabled = true;
+    try {
+      const result = await api('/api/itinerary/order', 'PUT', { dayId: ordering.dayId, revision: ordering.revision, order: ordering.ids });
+      setUnlocked(true);
+      storeItineraryDay(ordering.dayId, result.day);
+      itinBusy = false;
+      stopOrdering();
+      toast('顺序已保存');
+    } catch (error) {
+      if (error.status === 401) {
+        setUnlocked(false);
+        openLock('itinerary');
+      } else if (error.status === 409 && error.day) {
+        storeItineraryDay(ordering.dayId, error.day);
+        itinBusy = false;
+        stopOrdering();
+        toast(error.message);
+      } else {
+        toast(error.status ? error.message : '网络不通，顺序没有保存。联网后再点完成。');
+      }
+    } finally {
+      itinBusy = false;
+      byId('itineraryOrderDone').disabled = false;
+    }
+  });
+  function syncOrder() {
+    if (ordering) ordering.ids = [...timelineEl.querySelectorAll('.event')].map(row => row.dataset.item);
+  }
+  timelineEl.addEventListener('pointerdown', event => {
+    const handle = event.target.closest('.event-handle');
+    if (!handle || !ordering) return;
+    event.preventDefault();
+    const row = handle.closest('.event');
+    try { handle.setPointerCapture(event.pointerId); } catch { /* window listeners below still follow the pointer */ }
+    let origin = event.clientY;
+    row.classList.add('is-dragging');
+    // Listen on the window: the release may land outside the handle. The order is recorded at every swap.
+    const move = moved => {
+      if (moved.pointerId !== event.pointerId) return;
+      const prev = row.previousElementSibling, next = row.nextElementSibling;
+      const offset = moved.clientY - origin;
+      if (next && offset > next.offsetHeight / 2) {
+        next.after(row);
+        origin += next.offsetHeight;
+        syncOrder();
+      } else if (prev && offset < -prev.offsetHeight / 2) {
+        prev.before(row);
+        origin -= prev.offsetHeight;
+        syncOrder();
+      }
+      row.style.transform = `translateY(${moved.clientY - origin}px)`;
+    };
+    const end = ended => {
+      if (ended.pointerId !== event.pointerId) return;
+      row.classList.remove('is-dragging');
+      row.style.transform = '';
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      syncOrder();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  });
+  timelineEl.addEventListener('keydown', event => {
+    const handle = event.target.closest?.('.event-handle');
+    if (!handle || !ordering || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    const row = handle.closest('.event');
+    if (event.key === 'ArrowUp') row.previousElementSibling?.before(row);
+    else row.nextElementSibling?.after(row);
+    syncOrder();
+    handle.focus();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && itinerarySheetOpen() && lockDialog.classList.contains('is-hidden')) closeItinerary();
   });
 
   // First 导航 tap without a chosen map asks which app to use, then opens the place in it.
@@ -2250,9 +2649,12 @@
     if (toggle) toggleSettle(toggle.closest('.bill-settle'));
   });
   window.addEventListener('online', refresh);
+  window.addEventListener('online', refreshItinerary);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshItinerary(); });
   window.addEventListener('focus', refresh);
   if (data.mode === 'online') setInterval(refresh, 12000);
   renderItinerary();
+  refreshItinerary();
   if (data.mode === 'gallery') {
     window.renderTravelGallery({
       days, updateModeTabs, billPng, renderFlight,

@@ -91,6 +91,23 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   }
   tile(itinerary,'住宿卡片与状态','stay-card',lodgingNodes);
   select(d=>d.items.length>1&&Object.keys(d.navigation).length);const heading=copy('.head > div:first-child');heading.classList.add('head');tile(itinerary,'日期、路线与时间轴','head / timeline',[heading,copy('#timeline')]);
+  {
+    // 在线版：点一行看详情、单独的导航按钮、新增和调整顺序；行程卡片的三种状态（演示，不保存）
+    const online=copy('#timeline');online.querySelectorAll('.event').forEach(row=>row.classList.add('is-tappable'));
+    const actions=copy('#itineraryActions');actions.hidden=false;
+    tile(itinerary,'在线版时间轴：点一行看详情，下方新增和调整顺序','event.is-tappable / itinerary-actions',[online,actions]);
+    const sorting=copy('#timeline');sorting.classList.add('is-ordering');
+    sorting.querySelectorAll('.activity').forEach(a=>{const h=el('button','event-handle');h.type='button';h.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';a.append(h)});
+    const bar=copy('#itineraryOrderBar');bar.hidden=false;
+    tile(itinerary,'调整顺序：按住右侧手柄拖动，完成时一次保存','timeline.is-ordering / event-handle',[sorting,bar]);
+    const first=q('#timeline .event');const time=first?.querySelector('.time')?.textContent||'上午',title=first?.querySelector('.event-title')?.textContent||'行程';
+    const view=copy('.itin-sheet');view.classList.add('is-viewing');view.querySelector('.itin-view').innerHTML=`<div class="v-time">${time}</div><div class="v-title">${title}</div><div class="v-note">没输口令时只能看</div>`;
+    view.querySelector('.expense-modal-head p').textContent=q('#dateTitle').textContent;
+    const edit=copy('.itin-sheet');edit.classList.add('is-editing');
+    const inputs=edit.querySelectorAll('.add-row input');inputs[0].value='10:30';inputs[1].value='咖啡';
+    const hint=edit.querySelector('.itin-hint');hint.hidden=false;hint.querySelector('span').textContent=`将排在「${time} ${title}」之后，是当天最后一条`;
+    tile(itinerary,'行程卡片：未解锁只看 / 解锁后编辑（时间纯文字输入）','itin-sheet',[view,edit],'wide');
+  }
   if(found(d=>d.photo)){select(d=>d.photo);tile(itinerary,'可选风景照片','day-photo',[copy('#dayPhoto')]);}
   select(d=>d.notes.length>1);if(q('#dayNotesList').children.length)tile(itinerary,'当日提示 / 线性图标','day-notes',[copy('#dayNotes')]);
 

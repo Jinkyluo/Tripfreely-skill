@@ -87,6 +87,52 @@ html.nav-pinned body::before{opacity:1}
 .navlink:hover{color:var(--accent)}
 .navpin{font-size:12px;opacity:.72;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
 .stop.navlink{display:inline-flex}
+/* Online, a timeline row opens its details; 导航 is a separate pill so the two taps never mix. */
+.event .activity{gap:12px}
+.event-title{min-width:0;flex:1}
+.event-nav{flex:none;width:auto!important;text-decoration:none!important}
+.event-handle{display:none}
+.event.is-tappable{cursor:pointer;border-radius:14px;margin:0 -10px;padding-left:10px;padding-right:10px;transition:background .16s}
+.event.is-tappable:active{background:rgba(46,41,38,.05)}
+.event.is-tappable::before,.event.is-tappable:not(:last-child)::after{left:calc(var(--rail-offset) + 10px)}
+.event.is-tappable:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
+.itinerary-actions{display:flex;align-items:center;gap:12px;margin:18px 0 4px}
+.itinerary-actions[hidden]{display:none}
+.itinerary-actions .itinerary-add{flex:1;margin:0}
+.itinerary-order{flex:none;min-height:46px;padding:0 4px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
+.itinerary-actions.is-ordering button{flex:1;min-height:46px}
+.itinerary-conflict{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FFF4E0;color:#8A5A12;font-size:13px;line-height:1.5}
+.itinerary-conflict[hidden]{display:none}
+/* 调整顺序: rows stop opening, the 导航 pill gives way to a drag handle; only the handle drags, so the page scrolls. */
+.timeline.is-ordering .event{cursor:default}
+.timeline.is-ordering .event-nav{display:none}
+.timeline.is-ordering .event-handle{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-8px -10px -8px 0;border:0;background:none;color:var(--muted);touch-action:none;cursor:grab}
+.timeline.is-ordering .event-handle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.timeline.is-ordering .event.is-dragging{position:relative;z-index:3;background:var(--paper);box-shadow:0 10px 28px -12px rgba(46,41,38,.35);transition:none}
+.timeline.is-ordering .event.is-dragging .event-handle{cursor:grabbing}
+/* The itinerary sheet: details when locked, the same rows as 记一笔 when editing. */
+.itin-sheet .itin-view,.itin-sheet .itin-lock{display:none}
+.itin-sheet.is-viewing .itin-view{display:block}
+.itin-sheet.is-viewing .itin-lock{display:flex}
+.itin-sheet.is-viewing .itin-form{display:none}
+.itin-sheet:not(.is-editing) .expense-modal-head p{display:block;margin:0 0 0 8px;color:var(--muted);font-size:13px}
+.itin-view{border:var(--card-border);border-radius:16px;padding:16px}
+.itin-view .v-time{font-size:13px;color:var(--muted)}
+.itin-view .v-title{font-size:20px;font-weight:500;margin:4px 0 6px;line-height:1.35;overflow-wrap:anywhere}
+.itin-view .v-note{font-size:14px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.itin-view .v-place{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.itin-view .v-place small{display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
+.itin-lock{align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.itin-lock p{margin:0;font-size:13px;color:var(--muted)}
+.itin-primary{flex:none;min-height:46px;padding:0 20px;border:0;border-radius:999px;background:var(--dark);color:var(--on-dark);font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.itin-primary:disabled{opacity:.5;cursor:default}
+.itin-form .add-row input::placeholder{color:rgba(46,41,38,.36)}
+.itin-hint{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--tint-blue,#EAF4FA);color:var(--nav-ink,#1F6F96);font-size:13px;line-height:1.5}
+.itin-hint[hidden]{display:none}
+.itin-hint .line-icon{flex:none;width:16px;height:16px;margin-top:2px}
+.itin-foot{margin:12px 0 0;font-size:12px;color:var(--muted);text-align:center}
+.itin-sheet .expense-modal-actions{margin-top:12px}
+.itin-save{width:100%}
 @media(max-width:780px){.hero{min-height:calc(350px + var(--safe-top))}
 .hero-in{width:92vw;padding:calc(44px + var(--safe-top)) 0 calc(29px + var(--sheet-overlap))}
 h1{font-size:42px}
@@ -426,19 +472,20 @@ main{width:92vw;padding:27px 0 46px}
 @media(max-width:780px){
   .expense-modal-backdrop.sheet{place-items:end stretch;padding:0 0 var(--kb,0px)}
   .expense-modal-backdrop.sheet .expense-modal{width:100%;max-height:calc(100svh - 40px - var(--kb,0px));overflow:auto;overscroll-behavior:contain;border-bottom:0;border-radius:var(--sheet-radius,24px) var(--sheet-radius,24px) 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom))}
-  #expenseModalBackdrop.sheet{
+  :is(#expenseModalBackdrop,#itineraryBackdrop).sheet{
     top:var(--sheet-viewport-top,0px);bottom:auto;height:var(--sheet-viewport-height,100dvh);
     grid-template-rows:minmax(0,1fr);
     padding:max(12px,calc(var(--safe-top) + 8px - var(--sheet-viewport-top,0px))) 0 0
   }
-  #expenseModalBackdrop.sheet .expense-modal{
+  :is(#expenseModalBackdrop,#itineraryBackdrop).sheet .expense-modal{
     display:flex;flex-direction:column;max-height:100%;overflow:hidden;
     padding-bottom:calc(12px + max(0px,calc(env(safe-area-inset-bottom,0px) - var(--kb,0px))))
   }
-  #expenseModalBackdrop .expense-modal-head,#expenseModalBackdrop .expense-modal-actions{flex:none}
-  #expenseModalBackdrop .expense-form{display:flex;flex-direction:column;min-height:0;gap:0}
-  #expenseModalBackdrop .expense-form-fields{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px;margin:-2px}
-  #expenseModalBackdrop .expense-modal-actions{margin-top:12px}
+  :is(#expenseModalBackdrop,#itineraryBackdrop) .expense-modal-head,:is(#expenseModalBackdrop,#itineraryBackdrop) .expense-modal-actions{flex:none}
+  :is(#expenseModalBackdrop,#itineraryBackdrop) .expense-form{display:flex;flex-direction:column;min-height:0;gap:0}
+  :is(#expenseModalBackdrop,#itineraryBackdrop) .expense-form-fields{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px;margin:-2px}
+  :is(#expenseModalBackdrop,#itineraryBackdrop) .expense-modal-actions{margin-top:12px}
+  #itineraryBackdrop .itin-view{flex:none}
   .expense-modal-backdrop.sheet .expense-modal::before{content:"";display:block;width:36px;height:5px;margin:0 auto 14px;border-radius:999px;background:var(--line-strong,rgba(46,41,38,.2))}
   .expense-sheet-compact #expenseModalBackdrop .expense-modal{padding-top:8px;padding-bottom:8px}
   .expense-sheet-compact #expenseModalBackdrop .expense-modal::before{display:none}
