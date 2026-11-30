@@ -191,7 +191,7 @@ function ensureItinerary(db) {
 }
 
 async function itineraryHash(items) {
-  const text = JSON.stringify(items.map(item => [item.time, item.title, item.note || '', item.place || '']));
+  const text = JSON.stringify(items.map(item => [item.time, item.title, item.note || '', item.place === false ? false : item.place || '']));
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
   return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -204,12 +204,13 @@ function plainText(value, max, required) {
   return text.length <= max ? text : null;
 }
 
+// 时间 is optional (shown as a chip). `place` is where 导航 searches, or false for no 导航 button.
 function cleanItem(item) {
   if (!item || typeof item !== 'object') return null;
-  const time = plainText(item.time, 45, true), title = plainText(item.title, 125, true);
-  const note = plainText(item.note, 240, false), place = plainText(item.place, 220, false);
+  const time = plainText(item.time, 45, false), title = plainText(item.title, 125, true);
+  const note = plainText(item.note, 240, false), place = item.place === false ? false : plainText(item.place, 220, false);
   if (time === null || title === null || note === null || place === null) return null;
-  return { time, title, ...(note ? { note } : {}), ...(place ? { place } : {}) };
+  return { time, title, ...(note ? { note } : {}), ...(place || place === false ? { place } : {}) };
 }
 
 async function readItinerary(db, dayId) {
@@ -279,7 +280,7 @@ async function handleItinerary(request, env, url, method) {
   if (method === 'POST') {
     const id = body.item?.id, item = cleanItem(body.item);
     if (typeof id !== 'string' || !/^[\da-f]{32}$/.test(id)) return failure(400, '行程无效，请重试。');
-    if (!item) return failure(400, '请填写时间和事项，内容不要太长。');
+    if (!item) return failure(400, '请填写事项，内容不要太长。');
     if (body.after !== null && typeof body.after !== 'string') return failure(400, '行程位置无效，请重试。');
     return changeItinerary(env.DB, body.dayId, day => {
       const existing = day.items.find(other => other.id === id);
@@ -294,7 +295,7 @@ async function handleItinerary(request, env, url, method) {
   if (method !== 'PUT') return failure(405, '请求方式不受支持。');
   if (typeof body.id !== 'string' || !Number.isSafeInteger(body.v)) return failure(400, '行程无效，请重试。');
   const item = body.delete === true ? null : cleanItem(body.item);
-  if (body.delete !== true && !item) return failure(400, '请填写时间和事项，内容不要太长。');
+  if (body.delete !== true && !item) return failure(400, '请填写事项，内容不要太长。');
   if ('after' in body && body.after !== null && typeof body.after !== 'string') return failure(400, '行程位置无效，请重试。');
   return changeItinerary(env.DB, body.dayId, day => {
     const current = day.items.find(other => other.id === body.id);

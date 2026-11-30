@@ -68,9 +68,14 @@ try {
   check((await call('/api/itinerary', 'POST', { dayId: day2, item: { ...newItem, title: '别的' }, after: 'd0' }, cookie)).status === 409, '同一个 ID 内容不同时冲突');
 
   const bad = async item => (await call('/api/itinerary', 'POST', { dayId: day2, item: { id: hex(9), time: '12:00', title: '午饭', ...item }, after: null }, cookie)).status;
-  check(await bad({ title: ' ' }) === 400 && await bad({ time: '' }) === 400 && await bad({ title: 'x'.repeat(126) }) === 400
+  check(await bad({ title: ' ' }) === 400 && await bad({ time: 'x'.repeat(46) }) === 400 && await bad({ title: 'x'.repeat(126) }) === 400
     && await bad({ note: '换行\n不行' }) === 400 && await bad({ place: 'p'.repeat(221) }) === 400 && await bad({ id: 'd9' }) === 400
-    && (await call('/api/itinerary', 'POST', { dayId: '1999-01-01', item: newItem, after: null }, cookie)).status === 400, '时间和事项必填，长度和字符有限制，新 ID 必须是 32 位');
+    && (await call('/api/itinerary', 'POST', { dayId: '1999-01-01', item: newItem, after: null }, cookie)).status === 400, '事项必填，长度和字符有限制，新 ID 必须是 32 位');
+
+  const bare = await call('/api/itinerary', 'POST', { dayId: day2, item: { id: hex(8), time: '', title: '随便逛逛', place: false }, after: null }, cookie);
+  const bareItem = bare.body.day.items[0];
+  check(bare.status === 201 && bareItem.time === '' && bareItem.place === false && bare.body.day.items.find(item => item.id === 'd0').time === '', '时间可以不填，导航可以设成无需导航；资料里单写「上午」的时间不再保留');
+  check((await call('/api/itinerary', 'PUT', { dayId: day2, id: hex(8), v: 1, delete: true }, cookie)).body.day.items.length === 3, '删掉试验的那一条');
 
   const edited = await call('/api/itinerary', 'PUT', { dayId: day2, id: 'd1', v: 1, item: { time: '下午', title: 'Griffith Observatory', note: '停车场 17 点后难找位', place: 'Griffith Observatory LA' } }, cookie);
   const griffith = edited.body.day.items.find(item => item.id === 'd1');
@@ -105,8 +110,11 @@ try {
   check(!(await call('/api/itinerary')).body.days[day2].conflict, '资料只改了别的天，网页改过的这一天没有冲突');
   site = await worker({ ...trip, days: trip.days.map(day => day.id === day2 ? { ...day, items: [...day.items, ['晚上', '资料里新加']] } : day) });
   check((await call('/api/itinerary')).body.days[day2].conflict === true, '资料和网页都改了同一天时标记冲突');
-  site = await worker({ ...trip, days: trip.days.map(day => day.id === day2 ? { ...day, items: webItems } : day) });
+  const quietDay = trip.days[5].id;
+  site = await worker({ ...trip, days: trip.days.map(day => day.id === day2 ? { ...day, items: webItems } : day.id === quietDay ? { ...day, items: [['上午', '酒店休息', '', false]] } : day) });
   check(!(await call('/api/itinerary')).body.days[day2].conflict, '把网页内容拉回资料后重建，冲突消失（网页和构建的指纹算法一致）');
+  const quiet = (await call('/api/itinerary/order', 'PUT', { dayId: quietDay, revision: 0, order: ['d0'] }, cookie)).body.day.items[0];
+  check(quiet.time === '' && quiet.place === false && !(await call('/api/itinerary')).body.days[quietDay].conflict, '资料里导航地点写 false 表示无需导航，构建和服务端指纹一致');
 
   // 拉回脚本：网页改过的天写回 trip.json，原文件备份；没改过的天不动
   {
@@ -118,7 +126,8 @@ try {
     const pulled = JSON.parse(await readFile(tripPath, 'utf8'));
     const pulledDay = pulled.days.find(day => day.id === day2);
     check(result.changed && result.backup.endsWith('.bak-20270920-080000') && JSON.parse(await readFile(result.backup, 'utf8')).days[1].items.length === 2
-      && JSON.stringify(pulledDay.items) === JSON.stringify([['上午', '取车并前往市区', '预留取车和车辆检查时间'], ['08:00', 'Griffith Observatory']])
+      && JSON.stringify(pulledDay.items) === JSON.stringify([['', '取车并前往市区', '预留取车和车辆检查时间'], ['08:00', 'Griffith Observatory']])
+      && JSON.stringify(pulled.days[5].items) === JSON.stringify([['', '酒店休息', '', false]])
       && result.report.find(line => line.day === day2).status === 'updated' && pulled.days[0].items.length === trip.days[0].items.length, '拉回脚本把网页改过的天写回资料，并先备份');
     const again = await pullItinerary({ url: 'https://trip.test/', tripPath, fetch: viaSite });
     let refused = '';

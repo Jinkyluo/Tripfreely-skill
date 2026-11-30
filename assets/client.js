@@ -644,7 +644,7 @@
     }
   }
   function builtItems(day) {
-    return day.items.map(([time, title, note, place], index) => ({ id: 'd' + index, v: 1, time, title, ...(note ? { note } : {}), ...(place ? { place } : {}) }));
+    return day.items.map(([time, title, note, place], index) => ({ id: 'd' + index, v: 1, time, title, ...(note ? { note } : {}), ...(place || place === false ? { place } : {}) }));
   }
   function dayItems(day) {
     return Array.isArray(webItinerary[day.id]?.items) ? webItinerary[day.id].items : builtItems(day);
@@ -673,29 +673,31 @@
     } catch { /* private mode: ask again next time */ }
   }
 
-  // Sorting a new or re-timed item: a clock time (15:30, 14:00–16:00, 11:00 前) counts by its first time, a part of
-  // the day by when it starts. Anything else (午饭后, 抵达后) cannot be placed and goes last, to be moved by hand.
-  const dayParts = [['凌晨', 180], ['清晨', 360], ['早上', 360], ['早晨', 360], ['上午', 540], ['中午', 720], ['下午', 780], ['午后', 780],
-    ['傍晚', 1020], ['晚上', 1140], ['晚间', 1140], ['夜间', 1140], ['深夜', 1320]];
+  // The day's order is the list itself. Only a new or re-timed item with a clock time (15:30, 14:00–16:00, 11:00 前,
+  // counted by its first time) is placed for the person: after the last item with a time that is not later, or just
+  // before the first timed item when all of them are later. Without a clock time, or when no other item has one,
+  // it goes last, to be moved by hand. Only this item moves; hand-made order elsewhere stays.
   function timeKey(text) {
-    const clock = /(\d{1,2})[:：](\d{2})/.exec(text);
-    if (clock && Number(clock[1]) < 24 && Number(clock[2]) < 60) return Number(clock[1]) * 60 + Number(clock[2]);
-    const value = text.trim();
-    return dayParts.find(([word]) => value.startsWith(word))?.[1] ?? null;
+    const clock = /(\d{1,2})[:：](\d{2})/.exec(text || '');
+    return clock && Number(clock[1]) < 24 && Number(clock[2]) < 60 ? Number(clock[1]) * 60 + Number(clock[2]) : null;
   }
-  // After the last item that is not later, or first. Only this item moves; hand-made order elsewhere stays.
   function autoPlace(items, time) {
     const key = timeKey(time);
     if (key === null) return undefined;
-    let index = -1;
-    items.forEach((item, at) => {
-      const other = timeKey(item.time);
-      if (other !== null && other <= key) index = at;
-    });
+    const timed = items.map((item, at) => [timeKey(item.time), at]).filter(([other]) => other !== null);
+    if (!timed.length) return undefined;
+    const before = timed.filter(([other]) => other <= key).at(-1);
+    const index = before ? before[1] : timed[0][1] - 1;
     return { after: index >= 0 ? items[index].id : null, prev: items[index], next: items[index + 1] };
   }
+  // Where 导航 searches for an item: its own place, else the day's keywords; false means no 导航 button.
+  function itemTarget(day, item) {
+    if (item.place === false) return '';
+    return item.place || navigationTarget(day, item.title) || '';
+  }
+  const timeChip = item => item.time ? `<span class="time-chip">${html(item.time)}</span>` : '';
   function placeHint(place) {
-    const name = item => `「${item.time} ${item.title}」`;
+    const name = item => `「${item.title}」`;
     if (!place.prev && !place.next) return '';
     if (!place.prev) return `将排在当天第一条，在${name(place.next)}之前`;
     if (!place.next) return `将排在${name(place.prev)}之后，是当天最后一条`;
@@ -712,12 +714,12 @@
     const timeline = byId('timeline');
     timeline.classList.toggle('is-ordering', sorting);
     timeline.innerHTML = list.map(item => {
-      const target = item.place || navigationTarget(day, item.title);
+      const target = itemTarget(day, item);
       const nav = target ? `<a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a>` : '';
       const handle = sorting ? `<button class="event-handle" type="button" aria-label="移动 ${html(item.title)}：按住拖动，或用上下方向键">${gripIcon}</button>` : '';
       return `<div class="event${tappable ? ' is-tappable' : ''}" data-item="${html(item.id)}"${tappable ? ` role="button" tabindex="0" aria-label="查看 ${html(item.title)}"` : ''}>
-      <div class="time">${html(item.time)}</div><div class="activity"><span class="event-title">${html(item.title)}</span>${nav}${handle}</div>
-      ${item.note ? `<div class="note">${html(item.note)}</div>` : ''}</div>`;
+      <div class="activity"><span class="event-title">${html(item.title)}</span>${nav}${handle}</div>
+      ${item.time || item.note ? `<div class="note">${timeChip(item)}${html(item.note || '')}</div>` : ''}</div>`;
     }).join('');
     byId('itineraryActions').hidden = !itineraryEditable || sorting;
     byId('itineraryOrder').hidden = items.length < 2;
@@ -1706,7 +1708,8 @@
   // —— The itinerary sheet: details when locked, editing when unlocked, the same card for a new item ——
   const itinBackdrop = byId('itineraryBackdrop');
   const itinSheet = itinBackdrop.querySelector('.itin-sheet');
-  const itinFields = { time: byId('itinWhen'), title: byId('itinWhat'), note: byId('itinMemo'), place: byId('itinSpot') };
+  const itinFields = { title: byId('itinWhat'), time: byId('itinWhen'), note: byId('itinMemo') };
+  const itinNav = () => itinSheet.querySelector('input[name="itinNav"]:checked')?.value || 'search';
   const itinDelete = byId('itineraryDelete');
   let itinEditing = null;
   let itinBusy = false;
@@ -1734,22 +1737,22 @@
     itinDelete.classList.remove('is-confirming');
     byId('itineraryDeleteText').textContent = '';
     if (viewing) {
-      const target = item.place || navigationTarget(day, item.title);
-      byId('itineraryView').innerHTML = `<div class="v-time">${html(item.time)}</div><div class="v-title">${html(item.title)}</div>
-        ${item.note ? `<div class="v-note">${html(item.note)}</div>` : ''}
-        ${target ? `<div class="v-place"><div><small>导航地点</small>${html(target)}</div><a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a></div>` : ''}`;
+      const target = itemTarget(day, item);
+      byId('itineraryView').innerHTML = `<div class="v-title">${html(item.title)}</div>
+        ${item.time || item.note ? `<div class="v-note">${timeChip(item)}${html(item.note || '')}</div>` : ''}
+        ${target ? `<div class="v-place"><div><small>导航时搜索</small>${html(target)}</div><a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a></div>` : ''}`;
     } else {
-      itinFields.time.value = item?.time || '';
       itinFields.title.value = item?.title || '';
+      itinFields.time.value = item?.time || '';
       itinFields.note.value = item?.note || '';
-      itinFields.place.value = item?.place || '';
-      // An empty 导航 shows where 导航 searches now, from the day's keywords.
-      const guess = item ? navigationTarget(day, item.title) : '';
-      itinFields.place.placeholder = guess || '选填，地图里搜索的地点';
+      // New items search their name; an existing one keeps what its 导航 button does now.
+      const nav = !item || itemTarget(day, item) ? 'search' : 'none';
+      itinSheet.querySelector(`input[name="itinNav"][value="${nav}"]`).checked = true;
       updateItineraryHint();
+      updateNavPreview();
     }
     const firstShow = !itinerarySheetOpen();
-    modal(itinBackdrop, true, viewing ? byId('itineraryUnlock') : item ? null : itinFields.time);
+    modal(itinBackdrop, true, viewing ? byId('itineraryUnlock') : item ? null : itinFields.title);
     if (firstShow && item && !viewing) itinSheet.querySelector('.expense-modal-back')?.focus({ preventScroll: true });
   }
   function closeItinerary() {
@@ -1762,13 +1765,27 @@
     const time = itinFields.time.value.trim();
     const original = itinEditing.original;
     let text = '';
-    if (time && (itinEditing.isNew || time !== original.time)) {
-      const place = autoPlace(dayItems(itineraryDay()).filter(item => item.id !== itinEditing.id), time);
+    if (itinEditing.isNew || (time && time !== original.time)) {
+      const others = dayItems(itineraryDay()).filter(item => item.id !== itinEditing.id);
+      const place = autoPlace(others, time);
       if (place) text = placeHint(place);
-      else text = itinEditing.isNew ? '认不出这个时间，会加到当天最后，保存后可以用「调整顺序」移动' : '认不出这个时间，这一条的位置不变';
+      else if (itinEditing.isNew) text = others.length ? '会加到当天最后，保存后可以用「调整顺序」移动' : '';
+      else text = '这一条的位置不变，可以用「调整顺序」移动';
     }
     hint.hidden = !text;
     hint.querySelector('span').textContent = text;
+  }
+  // What 导航 will search: the item's own place while its name is unchanged, else the day's keywords, else the name.
+  function navSearchTarget() {
+    const day = itineraryDay(), original = itinEditing.original, title = itinFields.title.value.trim();
+    if (original && title === original.title && typeof original.place === 'string' && original.place) return original.place;
+    return navigationTarget(day, title) || title;
+  }
+  function updateNavPreview() {
+    const preview = byId('itinNavPreview');
+    const target = itinNav() === 'search' ? navSearchTarget() : '';
+    preview.hidden = !target;
+    preview.textContent = target ? '导航时搜索：' + target : '';
   }
   // A failed save keeps the card and what was typed. 401: ask for the passphrase on top, then the person saves
   // again. 409: the day changed elsewhere; show it and save again on purpose to overwrite.
@@ -1809,12 +1826,12 @@
     event.preventDefault();
     if (!itinEditing || itinBusy) return;
     const item = Object.fromEntries(Object.entries(itinFields).map(([key, input]) => [key, input.value.trim()]));
-    const missing = !item.time ? 'time' : !item.title ? 'title' : '';
-    if (missing) {
-      toast(missing === 'time' ? '请填写时间' : '请填写事项');
-      itinFields[missing].focus();
+    if (!item.title) {
+      toast('请填写事项');
+      itinFields.title.focus();
       return;
     }
+    item.place = itinNav() === 'none' ? false : navSearchTarget();
     const dayId = itinEditing.dayId;
     const others = dayItems(itineraryDay()).filter(other => other.id !== itinEditing.id);
     const place = autoPlace(others, item.time);
@@ -1833,6 +1850,8 @@
     });
   });
   itinFields.time.addEventListener('input', updateItineraryHint);
+  itinFields.title.addEventListener('input', updateNavPreview);
+  itinSheet.querySelectorAll('input[name="itinNav"]').forEach(input => input.addEventListener('change', updateNavPreview));
   for (const input of Object.values(itinFields)) {
     input.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.isComposing) return;
@@ -1940,14 +1959,14 @@
     const move = moved => {
       if (moved.pointerId !== event.pointerId) return;
       const prev = row.previousElementSibling, next = row.nextElementSibling;
-      const offset = moved.clientY - origin;
+      const offset = moved.clientY - origin, top = row.offsetTop;
       if (next && offset > next.offsetHeight / 2) {
         next.after(row);
-        origin += next.offsetHeight;
+        origin += row.offsetTop - top;
         syncOrder();
       } else if (prev && offset < -prev.offsetHeight / 2) {
         prev.before(row);
-        origin -= prev.offsetHeight;
+        origin += row.offsetTop - top;
         syncOrder();
       }
       row.style.transform = `translateY(${moved.clientY - origin}px)`;

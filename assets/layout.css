@@ -75,12 +75,14 @@ html.nav-pinned body::before{opacity:1}
 .timeline{--rail-offset:-17px;--time-height:18px;--activity-height:26px;padding-left:25px}
 .event{position:relative;display:grid;grid-template-columns:minmax(0,1fr);row-gap:3px;padding-bottom:19px}
 .event:last-child{padding-bottom:0}
-.event::before,.event:not(:last-child)::after{content:"";position:absolute;left:var(--rail-offset);top:calc(var(--time-height)/2)}
+.event::before,.event:not(:last-child)::after{content:"";position:absolute;left:var(--rail-offset);top:calc(var(--activity-height)/2)}
 .event::before{width:16px;height:16px;box-sizing:border-box;border-radius:50%;background:var(--paper);border:3px solid var(--accent);transform:translate(-50%,-50%);z-index:1}
-.event:not(:last-child)::after{bottom:calc(var(--time-height)/-2);width:1px;background:var(--line);transform:translateX(-50%)}
+.event:not(:last-child)::after{bottom:calc(var(--activity-height)/-2);width:1px;background:var(--line);transform:translateX(-50%)}
 .time{font-size:11px;font-weight:700;color:var(--muted);line-height:var(--time-height)}
 .activity{display:flex;align-items:center;min-height:var(--activity-height);font-size:18px;font-weight:650;line-height:1.35}
 .note{font-size:12px;color:var(--muted);line-height:1.5;white-space:pre-line}
+/* An item's time, when it has one, is a chip at the start of the note line: [17:00 到达] 安排日落前抵达 */
+.time-chip{display:inline-block;margin-right:7px;padding:0 8px;border-radius:999px;background:var(--chip-bg);color:var(--chip-ink);font-size:11.5px;font-weight:600;line-height:20px;white-space:nowrap;vertical-align:1px}
 .card{background:var(--paper);border:var(--card-border);border-radius:var(--card-radius);padding:17px;box-shadow:var(--card-shadow)}
 .card h3{font-size:13px;margin:0 0 10px}
 .navlink{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:7px;border-radius:8px}
@@ -96,28 +98,31 @@ html.nav-pinned body::before{opacity:1}
 .event.is-tappable:active{background:rgba(46,41,38,.05)}
 .event.is-tappable::before,.event.is-tappable:not(:last-child)::after{left:calc(var(--rail-offset) + 10px)}
 .event.is-tappable:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
-.itinerary-actions{display:flex;align-items:center;gap:12px;margin:18px 0 4px}
+.itinerary-actions{display:flex;align-items:center;gap:12px;margin:18px 0 24px}
 .itinerary-actions[hidden]{display:none}
 .itinerary-actions .itinerary-add{flex:1;margin:0}
 .itinerary-order{flex:none;min-height:46px;padding:0 4px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
 .itinerary-actions.is-ordering button{flex:1;min-height:46px}
-.itinerary-conflict{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FFF4E0;color:#8A5A12;font-size:13px;line-height:1.5}
+.itinerary-conflict{margin:-12px 0 24px;padding:10px 12px;border-radius:12px;background:#FFF4E0;color:#8A5A12;font-size:13px;line-height:1.5}
 .itinerary-conflict[hidden]{display:none}
 /* 调整顺序: rows stop opening, the 导航 pill gives way to a drag handle; only the handle drags, so the page scrolls. */
-.timeline.is-ordering .event{cursor:default}
+/* 调整顺序: the rail goes away and each item becomes its own card, so a lifted card carries everything with it. */
+.timeline.is-ordering{padding-left:0}
+.timeline.is-ordering .event{cursor:default;margin:0 0 8px;padding:10px 8px 10px 14px;background:var(--paper);border:var(--card-border);border-radius:14px}
+.timeline.is-ordering .event:last-child{margin-bottom:0}
+.timeline.is-ordering .event::before,.timeline.is-ordering .event::after{display:none}
 .timeline.is-ordering .event-nav{display:none}
 .timeline.is-ordering .event-handle{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-8px -10px -8px 0;border:0;background:none;color:var(--muted);touch-action:none;cursor:grab}
 .timeline.is-ordering .event-handle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.timeline.is-ordering .event.is-dragging{position:relative;z-index:3;background:var(--paper);box-shadow:0 10px 28px -12px rgba(46,41,38,.35);transition:none}
+.timeline.is-ordering .event.is-dragging{position:relative;z-index:3;box-shadow:0 14px 32px -12px rgba(46,41,38,.4);transition:none}
 .timeline.is-ordering .event.is-dragging .event-handle{cursor:grabbing}
 /* The itinerary sheet: details when locked, the same rows as 记一笔 when editing. */
 .itin-sheet .itin-view,.itin-sheet .itin-lock{display:none}
 .itin-sheet.is-viewing .itin-view{display:block}
 .itin-sheet.is-viewing .itin-lock{display:flex}
-.itin-sheet.is-viewing .itin-form{display:none}
+#itineraryBackdrop .itin-sheet.is-viewing .itin-form{display:none}
 .itin-sheet:not(.is-editing) .expense-modal-head p{display:block;margin:0 0 0 8px;color:var(--muted);font-size:13px}
 .itin-view{border:var(--card-border);border-radius:16px;padding:16px}
-.itin-view .v-time{font-size:13px;color:var(--muted)}
 .itin-view .v-title{font-size:20px;font-weight:500;margin:4px 0 6px;line-height:1.35;overflow-wrap:anywhere}
 .itin-view .v-note{font-size:14px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
 .itin-view .v-place{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
@@ -130,7 +135,12 @@ html.nav-pinned body::before{opacity:1}
 .itin-hint{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--tint-blue,#EAF4FA);color:var(--nav-ink,#1F6F96);font-size:13px;line-height:1.5}
 .itin-hint[hidden]{display:none}
 .itin-hint .line-icon{flex:none;width:16px;height:16px;margin-top:2px}
-.itin-foot{margin:12px 0 0;font-size:12px;color:var(--muted);text-align:center}
+.itin-nav-row{align-items:flex-start!important;padding:11px 0!important}
+.itin-nav-row .add-row-label{padding-top:6px}
+.itin-nav-choice{flex:1;min-width:0}
+.itin-nav-preview{margin:8px 0 0;font-size:12px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.itin-nav-preview[hidden]{display:none}
+.itin-foot{margin:16px 0 0;font-size:12px;color:var(--muted);text-align:center}
 .itin-sheet .expense-modal-actions{margin-top:12px}
 .itin-save{width:100%}
 @media(max-width:780px){.hero{min-height:calc(350px + var(--safe-top))}

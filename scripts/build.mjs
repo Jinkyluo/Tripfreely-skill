@@ -26,6 +26,9 @@ function string(value, field, limit, optional = false) {
   return value.trim();
 }
 
+// A time that only names a part of the day. Older trips used these to order items; they are no longer shown.
+const dayPartOnly = /^(凌晨|清晨|早上|早晨|上午|中午|下午|午后|傍晚|晚上|晚间|夜间|深夜)$/;
+
 function list(value, field, max) {
   if (!Array.isArray(value) || value.length > max) throw new Error(`${field} 必须是最多 ${max} 项的列表`);
   return value;
@@ -161,8 +164,11 @@ function normalizeDay(day, index) {
     items: list(day.items ?? [], field + '.items', 40).map((item, itemIndex) => {
       const at = `${field}.items[${itemIndex}]`;
       list(item, at, 4);
-      return [string(item[0], at + ' 时间', 45), string(item[1], at + ' 项目', 125), string(item[2], at + ' 备注', 240, true),
-        string(item[3], at + ' 导航地点', 220, true)];
+      // 时间 is optional and shows as a chip; a bare part of the day (上午, 下午) is dropped, the list order is the order.
+      // 导航地点: a place to search, or false for no 导航 button.
+      const time = string(item[0] ?? '', at + ' 时间', 45, true);
+      return [dayPartOnly.test(time) ? '' : time, string(item[1], at + ' 项目', 125), string(item[2], at + ' 备注', 240, true),
+        item[3] === false ? false : string(item[3], at + ' 导航地点', 220, true)];
     }),
     notes: normalizeNotes(day, field),
     flight: readFlight(day.flight, field + '.flight'),
@@ -204,12 +210,12 @@ async function copyMigrations(target, journal = false) {
 // later rebuild can tell whether the trip file and the web page both changed that day. site-worker.mjs hashes
 // the same text with crypto.subtle.
 function itineraryHash(items) {
-  return createHash('sha256').update(JSON.stringify(items.map(item => [item.time, item.title, item.note || '', item.place || '']))).digest('hex');
+  return createHash('sha256').update(JSON.stringify(items.map(item => [item.time, item.title, item.note || '', item.place === false ? false : item.place || '']))).digest('hex');
 }
 // Each built day as the online itinerary starts from: items get stable IDs d0, d1… by position.
 function builtItinerary(trip) {
   return Object.fromEntries(trip.days.map(day => {
-    const items = day.items.map(([time, title, note, place], index) => ({ id: 'd' + index, v: 1, time, title, ...(note ? { note } : {}), ...(place ? { place } : {}) }));
+    const items = day.items.map(([time, title, note, place], index) => ({ id: 'd' + index, v: 1, time, title, ...(note ? { note } : {}), ...(place || place === false ? { place } : {}) }));
     return [day.id, { hash: itineraryHash(items), items }];
   }));
 }

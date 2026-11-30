@@ -9,9 +9,13 @@ import { fileURLToPath } from 'node:url';
 
 export class PullError extends Error {}
 
+// Same as the build: a time that only names a part of the day (上午, 下午) is not shown and counts as empty.
+const dayPartOnly = /^(凌晨|清晨|早上|早晨|上午|中午|下午|午后|傍晚|晚上|晚间|夜间|深夜)$/;
+// [时间, 项目, 备注, 导航地点]; 导航地点 false means no 导航 button.
 const asItem = item => {
-  const row = [item.time, item.title, item.note || '', item.place || ''];
-  while (row.length > 2 && !row[row.length - 1]) row.pop();
+  const time = (item.time || '').trim();
+  const row = [dayPartOnly.test(time) ? '' : time, item.title, item.note || '', item.place === false ? false : item.place || ''];
+  while (row.length > 2 && row[row.length - 1] === '') row.pop();
   return row;
 };
 const same = (a, b) => JSON.stringify((a || []).map(row => asItem({ time: row[0], title: row[1], note: row[2], place: row[3] }))) === JSON.stringify(b);
