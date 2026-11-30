@@ -105,6 +105,7 @@ html.nav-pinned body::before{opacity:1}
 /* 浏览: only a quiet 编辑行程 at the card's foot. 编辑: 新增, 排序 and 完成 in its place, and rows open to edit. */
 .itinerary-edit-entry{display:flex;justify-content:flex-end;margin:10px -4px -8px 0}
 .itinerary-edit-entry[hidden]{display:none}
+.itinerary-actions .itinerary-order{min-height:40px;padding:0 16px;border-radius:999px;background:var(--chip-bg);color:var(--ink);font-weight:500}
 .itinerary-done{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--dark);color:var(--on-dark);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .itinerary-done:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 /* Parts of the day: a small heading starts each part; the rail runs within a part, not across headings. */
