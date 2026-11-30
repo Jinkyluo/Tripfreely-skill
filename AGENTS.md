@@ -29,6 +29,11 @@
 9. **一次只让一个 agent 改。** 两个 agent 同时改同一个工作目录会互相覆盖。开始前运行 `git status`：有别人没提交的改动，先停下来问用户。
 10. **新文件放对位置。** 运行时要用的放进 `assets/`、`references/`、`scripts/`，只有这些目录和 `SKILL.md`、`VERSION.txt` 会进用户版；开发用的放进 `tests/` 或 `tools/`。
 11. **不改文件夹和 zip 的名字。** 开发版文件夹固定叫 `travel-guide-dev`，用户版 zip 由发版脚本命名为 `travel-guide-release-vX.Y.zip`，规则见 README「发版」。
+12. **大改先在草稿分支上做。** 需要试用后才决定留不留的大改，在 `draft` 分支上做，方案写在该分支的 `tools/draft-plan.md`。`main` 只放用户确认过的版本，平时只修 bug。
+    - 开始前运行 `git branch --show-current`，看清当前在哪个分支，按用户说的分支工作。
+    - `draft` 的改动要用户明确同意，才能合并进 `main`。`main` 上修了 bug，切到 `draft` 后运行 `git merge main` 带过去。
+    - 只能在 `main` 上发版，发版脚本会检查。
+    - `~/.claude/skills/travel-guide` 链接到这个目录：当前检出哪个分支，新开的会话就用哪个版本。要试用草稿就切到 `draft`，要回滚就切回 `main`。切换前，工作区要先提交干净。
 
 ## git
 
@@ -37,5 +42,6 @@
 - **开始前**：`git status` 和 `git log --oneline -10`，看清当前状态和最近的改动。
 - **完成一件事就提交一次**：测试通过、CHANGELOG 记好之后提交。提交说明用中文写清改了什么；最后一行写 `Agent: <你是谁>`，例如 `Agent: Codex`、`Agent: Cursor`。所在平台要求加 `Co-Authored-By` 之类的署名行时，照样加上。
 - **只提交自己的改动**：用 `git add <具体文件>`，不要把别人没提交的东西一起提交。
+- **切换和合并分支**：可以用 `git switch` 和 `git merge`，合并时保留合并提交。
 - **不改写历史**：不用 `git commit --amend` 改别人的提交，不 `rebase`、`reset --hard`，不 `push --force`。要撤销就用 `git revert`。
 - **不提交密钥**：`.gitignore` 已经排除了 `.wrangler/`、`.dev.vars*` 等；提交前看一眼 `git diff --cached`。

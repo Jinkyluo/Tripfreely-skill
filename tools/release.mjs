@@ -64,6 +64,7 @@ async function verify(zipPath) {
 
 step('检查工作区');
 if (git('status', '--porcelain')) fail('有未提交的改动，先提交或请用户处理后再发版');
+if (git('branch', '--show-current') !== 'main') fail('只能在 main 分支发版；草稿分支的改动要用户确认后合并进 main 再发');
 if (git('tag', '--list', version)) fail(`标签 ${version} 已存在`);
 
 step('跑测试');
