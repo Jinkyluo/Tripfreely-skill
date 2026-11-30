@@ -102,7 +102,7 @@ try {
     const bill = new Function('categories', 'customCategories', billSrc + '; return billCategories;')(['住宿', '其他'], () => [{ name: '机票', icon: 'flight' }])([{ category: '旧分类' }, { category: '住宿' }]);
     check(JSON.stringify(bill) === JSON.stringify(['住宿', '其他', '机票', '旧分类']), '按分类看账单时，预设、自定义和已删除的分类都列出来');
     check(local.includes('<div class="expense-modal-backdrop custom-category-backdrop is-hidden" id="customCategoryDialog">') && /<input class="custom-category-input" id="customCategoryText"(?![^>]*maxlength)[^>]*>/.test(local)
-      && /\.category-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(local) && client.includes('<button class="cat-add" type="button">') && local.includes('<div class="custom-icon-grid" id="customCategoryIcons" role="radiogroup" aria-label="图标"></div>') && !client.includes('cat-letter')
+      && /\.category-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(local) && client.includes('<button class="cat-add" type="button">') && local.includes('<div class="custom-icon-grid" id="customCategoryIcons" role="radiogroup" aria-label="图标"></div>') && !client.includes('cat-letter') && local.includes('<span class="custom-category-tag" id="customCategoryTag" hidden>只能用于个人开销</span>') && client.includes("byId('customCategoryTag').hidden = !splitOn;")
       && (client.match(/if \(!categories\.includes\(category\) && !customAllowed\(\)\) \{/g) || []).length === 2
       && client.includes("return Boolean(splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'me');"), '分类一行 4 个，末尾是虚线「添加」，自定义分类只能保存为个人开销');
   }

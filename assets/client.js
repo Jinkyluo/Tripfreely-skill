@@ -1937,6 +1937,9 @@
   const customInput = byId('customCategoryText');
   const plusIcon = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
   let renaming = '';
+  // On an AA trip the rule matters at the moment of naming, so it sits by the title as a red tag. A local guide has
+  // no shared rows, so it needs no tag.
+  byId('customCategoryTag').hidden = !splitOn;
   // Whether the row in the sheet may take a custom category: the local guide, or a personal row on an AA trip.
   function customAllowed() {
     if (data.mode === 'local' || data.mode === 'gallery') return true;

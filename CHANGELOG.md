@@ -4,6 +4,14 @@
 
 ## 未发版
 
+### 2026-11-30 · Claude Code（Claude Opus 5.5）· 「添加分类」的「只能用于个人开销」改为红色标签
+
+- 用户认为这条要强提醒，希望用红色描边的标签。`assets/template.html`：标题右边加 `#customCategoryTag` 胶囊（浅红底、红色描边和文字，颜色同删除按钮 `--error-ink`），说明文字去掉这一句，只留「只保存在这台设备上。长按自定义分类可以改名或删除」。
+- 标签只在 AA 时显示（`assets/client.js`：`hidden = !splitOn`）。本地版没有全员账目，自定义分类所有账都能用，不显示。
+- `assets/layout.css`、`assets/gallery.js`（示例里显示标签）、`references/note-theme.md`、`tests/build.test.mjs`（结构检查）已同步。
+- 测试：三组共 87 项通过。浏览器 393×852 看过 AA 测试页的卡片，标签在标题右边一行放得下；本地版测试页的标签是隐藏的。测试文件和临时服务已删除。
+- 未验证：iPhone 真机。
+
 ### 2026-11-30 · Claude Code（Claude Opus 5.5）· 自定义分类改用图标，不再显示名称首字
 
 - 用户觉得自定义分类的方块里显示文字不好看，希望预留一些常用图标。
