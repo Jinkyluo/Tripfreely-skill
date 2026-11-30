@@ -111,6 +111,13 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   const del=editSheet.querySelector('.expense-modal-delete');
   del.addEventListener('click',()=>{if(del.classList.toggle('is-confirming'))del.querySelector('span').textContent='确认删除';else del.querySelector('span').textContent=''});
   tile(expenses,'编辑一笔：返回与删除','add-sheet.is-editing',[editSheet]);
+  const customCard=copy('#customCategoryDialog .custom-category-modal');
+  customCard.removeAttribute('role');customCard.removeAttribute('aria-modal');customCard.removeAttribute('aria-labelledby');
+  customCard.querySelector('h3').textContent='修改分类';customCard.querySelector('input').value='机票车票';
+  const customDel=customCard.querySelector('.custom-category-delete');customDel.hidden=false;
+  customDel.addEventListener('click',()=>{customDel.textContent=customDel.classList.toggle('is-confirming')?'确认删除':'删除'});
+  customCard.addEventListener('submit',e=>e.preventDefault());
+  tile(expenses,'自定义分类：「添加」后输入名称，长按改名或删除','custom-category-modal',[customCard]);
   tile(expenses,'完整账单入口','trip-total-card',[total]);
   sampleExpenses(dayIndex);
   sampleBill(false);const receipt=copy('.bill-print',true);

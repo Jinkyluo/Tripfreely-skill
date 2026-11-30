@@ -88,6 +88,22 @@ try {
     const worker = await readFile(join(root, 'assets/site-worker.mjs'), 'utf8'), claudeLedger = await readFile(join(root, 'assets/claude-ledger.js'), 'utf8');
     check(list(client) === JSON.stringify(["'住宿'", "'交通'", "'餐饮'", "'玩乐'", "'购物'", "'其他'"]) && list(worker) === list(client) && list(claudeLedger) === list(client), '网页、Worker、Claude 账单的分类一致，有玩乐');
   }
+  // 自定义分类：只存本机、最多 2 个（共 8 个），只给本地版和 AA 的个人开销用；账单按分类时不漏掉
+  {
+    const src = client.slice(client.indexOf('  const customKey'), client.indexOf('  // Two currencies'));
+    const custom = (stored, mode = 'local', split = false) => new Function('readStore', 'categories', 'data', 'splitOn', src + '; return customCategories;')(
+      () => JSON.stringify(stored), ['住宿', '交通', '餐饮', '玩乐', '购物', '其他'], { mode, trip: { id: 't' } }, split)();
+    check(JSON.stringify(custom(['机票车票', '行前准备', '第三个'])) === JSON.stringify(['机票车票', '行前准备'])
+      && JSON.stringify(custom(['餐饮', '太长的名字了', ' 空格', '签证', '签证', 3])) === JSON.stringify(['签证'])
+      && custom(['机票'], 'online', false).length === 0 && custom(['机票'], 'online', true).length === 1, '自定义分类最多 2 个、最多 4 个字、不和预设重名，一本账和单人在线版不开放');
+    const billSrc = client.slice(client.indexOf('  function billCategories(rows) {'), client.indexOf('  // The totals at the top.'));
+    const bill = new Function('categories', 'customCategories', billSrc + '; return billCategories;')(['住宿', '其他'], () => ['机票'])([{ category: '旧分类' }, { category: '住宿' }]);
+    check(JSON.stringify(bill) === JSON.stringify(['住宿', '其他', '机票', '旧分类']), '按分类看账单时，预设、自定义和已删除的分类都列出来');
+    check(local.includes('<div class="expense-modal-backdrop custom-category-backdrop is-hidden" id="customCategoryDialog">') && /<input class="custom-category-input" id="customCategoryText"(?![^>]*maxlength)[^>]*>/.test(local)
+      && /\.category-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(local) && client.includes('<button class="cat-add" type="button">')
+      && (client.match(/if \(!categories\.includes\(category\) && !customAllowed\(\)\) \{/g) || []).length === 2
+      && client.includes("return Boolean(splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'me');"), '分类一行 4 个，末尾是虚线「添加」，自定义分类只能保存为个人开销');
+  }
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
   check(!local.includes('trip-total-arrow') && !local.includes('expenseTripTotal') && local.includes('<div class="trip-total-title">完整账单</div>') && local.includes('<span class="trip-total-go" aria-hidden="true"></span></button>') && local.includes('<div class="bill-print"><div class="bill-slot"')
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');

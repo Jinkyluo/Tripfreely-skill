@@ -293,15 +293,22 @@ main{width:92vw;padding:27px 0 46px}
 .add-sheet .expense-modal-head p{display:none}
 :root .add-sheet .expense-modal-head h3{margin:0;font-size:19px;line-height:1.3}
 .add-sheet .expense-form-fields{gap:12px}
-/* Six tiles a size down from the old five, so each keeps some air around it. */
-.category-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-/* Six tiles fit one row from 375px; narrower phones shrink the icons instead of wrapping. */
-@media(max-width:359px){.category-grid{gap:4px}.category-grid .cat-icon{width:38px;height:38px;border-radius:11px}}
+/* Four to a row: six presets, then this device's custom categories, then a dashed 添加 tile until there are eight. */
+.category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .category-grid label{position:relative;display:block}
 .category-grid input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
 .cat-tile{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--muted);font-weight:500}
-.cat-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:rgba(46,41,38,.06);color:var(--ink);transition:background-color 160ms ease,color 160ms ease}
-.cat-icon .line-icon{width:20px;height:20px}
+.cat-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(46,41,38,.06);color:var(--ink);transition:background-color 160ms ease,color 160ms ease}
+.cat-icon .line-icon{width:22px;height:22px}
+.cat-letter{font-size:18px;font-weight:600;line-height:1}
+.cat-add{display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+.cat-add .cat-icon{background:none;border:1.5px dashed var(--line-strong,rgba(46,41,38,.28));color:var(--muted)}
+.cat-add:hover .cat-icon,.cat-add:focus-visible .cat-icon{border-color:var(--ink);color:var(--ink)}
+.cat-add:focus-visible{outline:none}
+.cat-add:focus-visible .cat-icon{outline:2px solid var(--field-focus);outline-offset:2px}
+/* A custom tile while the row is 全员均摊: shown faded; a tap explains it is for personal rows only. */
+.category-grid input:disabled{pointer-events:none}
+.category-grid input:disabled+.cat-tile{opacity:.38}
 .category-grid input:checked+.cat-tile{color:var(--ink)}
 .category-grid input:checked+.cat-tile .cat-icon{background:var(--dark);color:var(--on-dark)}
 .category-grid input:focus-visible+.cat-tile .cat-icon{outline:2px solid var(--field-focus);outline-offset:2px}
@@ -576,3 +583,18 @@ h1,h2,h3,.mode-tab{font-family:var(--font-heading)}
 .expense-cost{text-align:right}
 .expense-cost small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
 .bill-rate{margin:0;padding:12px 0 0;border-top:1px dashed var(--receipt-line);color:var(--muted);font-size:11px;line-height:1.6;text-align:center}
+/* Naming a custom category: a small card near the top so the keyboard never covers it. */
+.custom-category-backdrop{place-items:start center;padding-top:max(14vh,48px);z-index:120}
+.custom-category-modal{width:min(340px,100%);display:grid;gap:12px}
+.custom-category-modal h3{margin:0;font-size:17px}
+.custom-category-input{width:100%;height:46px;padding:0 14px;border:var(--control-border);border-radius:12px;background:var(--field-bg);color:var(--ink);font:inherit;font-size:16px}
+.custom-category-input:focus{outline:2px solid var(--field-focus);outline-offset:-1px}
+.custom-category-hint{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.custom-category-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:2px}
+.custom-category-actions button{height:40px;padding:0 16px;border:0;border-radius:999px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.custom-category-cancel{background:none;color:var(--muted)}
+.custom-category-save{background:var(--dark);color:var(--on-dark)}
+.custom-category-delete{margin-right:auto;background:none;color:var(--error-ink,#A64032)}
+.custom-category-delete.is-confirming{background:var(--error-ink,#A64032);color:#fff}
+.custom-category-delete[hidden]{display:none}
+.custom-category-actions button:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}

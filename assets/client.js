@@ -111,6 +111,23 @@
   const readStore = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const writeStore = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
   let me = multi && members.includes(readStore(meKey)) ? readStore(meKey) : '';
+  // Custom categories are personal: kept on this device, so only rows that never leave it may use them — every row
+  // of the local guide and personal rows on an AA trip. Shared rows keep the six presets the server accepts.
+  const customKey = 'travel-guide-categories-v1:' + data.trip.id;
+  const customOn = data.mode === 'local' || data.mode === 'gallery' || splitOn;
+  const maxCustom = 8 - categories.length;
+  const validCategoryName = name => name.length > 0 && name.trim() === name && [...name].length <= 4;
+  function customCategories() {
+    if (!customOn) return [];
+    try {
+      const list = JSON.parse(readStore(customKey) || '[]');
+      return Array.isArray(list)
+        ? [...new Set(list.filter(name => typeof name === 'string' && validCategoryName(name) && !categories.includes(name)))].slice(0, maxCustom)
+        : [];
+    } catch {
+      return [];
+    }
+  }
   // Two currencies: the settlement currency every total uses, and the local currency a row may be paid in.
   // A local-currency row keeps its original amount and the rate it was logged with; cents is always settled.
   const settleCurrency = data.trip.currency;
@@ -732,9 +749,14 @@
     return parts.filter(part => part.rows.length).map(part => ({ ...part, groups: (billMode === 'day'
       ? days.map(day => ({ title: day.date, subtitle: day.city, rows: part.rows.filter(row => row.day.id === day.id),
           meta: row => `${row.day.label} · ${row.category}${note(row)}` }))
-      : categories.map(category => ({ title: category, subtitle: '', rows: part.rows.filter(row => row.category === category),
+      : billCategories(part.rows).map(category => ({ title: category, subtitle: '', rows: part.rows.filter(row => row.category === category),
           meta: row => `${row.day.date} · ${row.day.label} · ${row.day.city}${note(row)}` })))
       .filter(group => group.rows.length) }));
+  }
+  // Presets first, then this device's custom categories, then any other name a row still carries (a deleted custom
+  // category), so sorting by category never drops a row.
+  function billCategories(rows) {
+    return [...new Set([...categories, ...customCategories(), ...rows.map(row => row.category)])];
   }
   // The totals at the top. An AA trip shows the shared total and my personal total apart: added together they
   // are nobody's real spending, and each member would see a different sum.
@@ -1621,6 +1643,7 @@
       const owner = readStore(ownerKey) === 'me' ? 'me' : 'shared';
       byId('expenseAddForm').elements.expenseOwner.value = owner;
     }
+    renderCustomTiles();
     amountExpr = '';
     const lastCurrency = readStore(currencyKey);
     entryCurrency = dualCurrency ? ([localCurrency, settleCurrency].includes(lastCurrency) ? lastCurrency : localCurrency) : settleCurrency;
@@ -1693,7 +1716,7 @@
     const key = event.target.closest('[data-key]')?.dataset.key;
     if (key && !busy) pressKey(key);
   });
-  byId('expenseOwnerField').addEventListener('change', renderAmount);
+  byId('expenseOwnerField').addEventListener('change', () => { renderAmount(); syncCustomTiles(); });
   // A physical keyboard works too; inside the item field keys type text and Enter just closes the keyboard.
   addDialog.addEventListener('keydown', event => {
     if (event.isComposing || busy) return;
@@ -1726,6 +1749,10 @@
     const category = event.currentTarget.elements.expenseNewCategory.value;
     if (!category) {
       askCategory();
+      return;
+    }
+    if (!categories.includes(category) && !customAllowed()) {
+      toast('自定义分类只能记个人开销');
       return;
     }
     // The item name is optional; left empty it takes the category's name.
@@ -1856,7 +1883,6 @@
     form.reset();
     pendingAdd = null;
     editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '', currency: isForeign(row) ? row.currency : '', rate: row.rate };
-    form.querySelector(`input[name="expenseNewCategory"][value="${row.category}"]`).checked = true;
     byId('expenseItem').value = row.name === row.category ? '' : row.name;
     const ownerField = byId('expenseOwnerField');
     ownerField.hidden = !(splitOn && me);
@@ -1864,6 +1890,9 @@
     const othersShared = !row.personal && row.by && row.by !== me;
     form.querySelectorAll('input[name="expenseOwner"]').forEach(input => { input.disabled = Boolean(othersShared); });
     if (splitOn && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
+    renderCustomTiles(row.category);
+    const pick = [...form.querySelectorAll('input[name="expenseNewCategory"]')].find(input => input.value === row.category);
+    if (pick) pick.checked = true;
     entryCurrency = isForeign(row) ? row.currency : settleCurrency;
     amountExpr = String((isForeign(row) ? row.original : row.cents) / 100);
     addSheet.classList.add('is-editing');
@@ -1892,6 +1921,149 @@
     void deleteRow(id);
   });
 
+  // ---- Custom categories: up to two of the person's own after the six presets, for rows kept on this device. ----
+  const categoryGrid = byId('expenseNewCategory');
+  const customDialog = byId('customCategoryDialog');
+  const customInput = byId('customCategoryText');
+  const plusIcon = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
+  let renaming = '';
+  // Whether the row in the sheet may take a custom category: the local guide, or a personal row on an AA trip.
+  function customAllowed() {
+    if (data.mode === 'local' || data.mode === 'gallery') return true;
+    return Boolean(splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'me');
+  }
+  // Custom tiles follow the presets, then a dashed 添加 tile until there are eight. `keep` is a category a row being
+  // edited still carries after its custom category was deleted, so the row can be saved unchanged.
+  function renderCustomTiles(keep = '') {
+    categoryGrid.querySelectorAll('.is-custom, .cat-add').forEach(el => el.remove());
+    const names = customCategories();
+    const extra = keep && !categories.includes(keep) && !names.includes(keep) ? [keep] : [];
+    categoryGrid.insertAdjacentHTML('beforeend', [...names, ...extra].map(name => `<label class="is-custom"><input type="radio" name="expenseNewCategory" value="${html(name)}"><span class="cat-tile"><span class="cat-icon cat-letter" aria-hidden="true">${html([...name][0])}</span>${html(name)}</span></label>`).join('')
+      + (customOn && names.length < maxCustom ? `<button class="cat-add" type="button"><span class="cat-icon">${plusIcon}</span>添加</button>` : ''));
+    syncCustomTiles(false);
+  }
+  // A shared row cannot take a custom category: fade those tiles and drop one that was picked.
+  function syncCustomTiles(explain = true) {
+    const allowed = customAllowed();
+    let cleared = false;
+    categoryGrid.querySelectorAll('.is-custom input').forEach(input => {
+      if (!allowed && input.checked) {
+        input.checked = false;
+        cleared = true;
+      }
+      input.disabled = !allowed;
+    });
+    if (cleared && explain) toast('自定义分类只能记个人开销，请重新选择分类');
+  }
+  function pickCategory(name) {
+    const input = [...categoryGrid.querySelectorAll('input')].find(item => item.value === name);
+    if (input && !input.disabled) input.checked = true;
+  }
+  function openCustomDialog(name = '') {
+    if (!customDialog.classList.contains('is-hidden')) return;
+    renaming = name;
+    byId('customCategoryTitle').textContent = name ? '修改分类' : '添加分类';
+    customInput.value = name;
+    const remove = byId('customCategoryDelete');
+    remove.hidden = !name;
+    remove.classList.remove('is-confirming');
+    remove.textContent = '删除';
+    modal(customDialog, true, customInput);
+  }
+  function closeCustomDialog() {
+    modal(customDialog, false);
+    (categoryGrid.querySelector('input:checked') || categoryGrid.querySelector('.cat-add'))?.focus({ preventScroll: true });
+  }
+  // Renaming carries this device's rows along; another member's personal rows are not on this device to touch.
+  function renameCategoryRows(from, to) {
+    const move = rows => rows.map(row => row.category === from ? { ...row, category: to, ...(row.name === from ? { name: to } : {}) } : row);
+    if (data.mode === 'local') {
+      writeLocal(Object.fromEntries(Object.entries(localLedger()).map(([day, value]) => [day, { ...value, rows: move(value?.rows || []) }])));
+    } else if (splitOn && me) {
+      writePersonal(Object.fromEntries(Object.entries(personalLedger()).map(([day, rows]) => [day, move(Array.isArray(rows) ? rows : [])])));
+    }
+  }
+  let pressTimer = 0;
+  let longPressed = false;
+  // Long-press (or right-click) a custom tile to rename or delete it; the click that ends the press does not pick it.
+  categoryGrid.addEventListener('pointerdown', event => {
+    longPressed = false;
+    const custom = event.target.closest('.is-custom');
+    if (!custom || event.button > 0) return;
+    const start = { x: event.clientX, y: event.clientY };
+    const cancel = moved => {
+      if (moved.type === 'pointermove' && Math.hypot(moved.clientX - start.x, moved.clientY - start.y) < 10) return;
+      clearTimeout(pressTimer);
+      ['pointerup', 'pointercancel', 'pointermove'].forEach(type => categoryGrid.removeEventListener(type, cancel));
+    };
+    ['pointerup', 'pointercancel', 'pointermove'].forEach(type => categoryGrid.addEventListener(type, cancel));
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      longPressed = true;
+      openCustomDialog(custom.querySelector('input').value);
+    }, 550);
+  });
+  categoryGrid.addEventListener('contextmenu', event => {
+    const custom = event.target.closest('.is-custom');
+    if (!custom) return;
+    event.preventDefault();
+    clearTimeout(pressTimer);
+    openCustomDialog(custom.querySelector('input').value);
+  });
+  categoryGrid.addEventListener('click', event => {
+    if (longPressed) {
+      event.preventDefault();
+      event.stopPropagation();
+      longPressed = false;
+      return;
+    }
+    if (event.target.closest('.cat-add')) {
+      openCustomDialog();
+      return;
+    }
+    if (event.target.closest('.is-custom')?.querySelector('input').disabled) toast('自定义分类只能记个人开销');
+  }, true);
+  byId('customCategoryCancel').addEventListener('click', closeCustomDialog);
+  byId('customCategoryForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const name = customInput.value.trim();
+    const list = customCategories();
+    if (!name) return toast('请输入分类名称');
+    if ([...name].length > 4) return toast('分类名称最多 4 个字');
+    if (categories.includes(name) || (name !== renaming && list.includes(name))) return toast('已经有这个分类了');
+    const checked = categoryGrid.querySelector('input:checked')?.value || '';
+    const next = renaming ? list.map(item => item === renaming ? name : item) : [...list, name].slice(0, maxCustom);
+    if (!writeStore(customKey, JSON.stringify(next))) return toast('这台设备无法保存自定义分类。');
+    try {
+      if (renaming && renaming !== name) renameCategoryRows(renaming, name);
+    } catch {
+      toast('分类已改名，但已记的账没能一起改');
+    }
+    const select = renaming ? (checked === renaming ? name : checked) : (customAllowed() ? name : checked);
+    renderCustomTiles(select);
+    pickCategory(select);
+    modal(customDialog, false);
+    if (!renaming && !customAllowed()) toast('已添加。自定义分类只能记个人开销');
+    renderExpenses();
+  });
+  byId('customCategoryDelete').addEventListener('click', () => {
+    const button = byId('customCategoryDelete');
+    if (!button.classList.contains('is-confirming')) {
+      button.classList.add('is-confirming');
+      button.textContent = '确认删除';
+      return;
+    }
+    const checked = categoryGrid.querySelector('input:checked')?.value || '';
+    writeStore(customKey, JSON.stringify(customCategories().filter(item => item !== renaming)));
+    // A row being edited keeps its category; a new row loses the deleted pick.
+    const keep = editing && checked === renaming ? renaming : '';
+    renderCustomTiles(keep);
+    if (keep) pickCategory(keep);
+    modal(customDialog, false);
+    toast('已删除分类，已记的账保留原来的分类名');
+  });
+  renderCustomTiles();
+
   // Category is required and has no default: say so and flash the tiles.
   function askCategory() {
     toast('请先选择分类');
@@ -1906,6 +2078,10 @@
     const category = form.elements.expenseNewCategory.value;
     if (!category) {
       askCategory();
+      return;
+    }
+    if (!categories.includes(category) && !customAllowed()) {
+      toast('自定义分类只能记个人开销');
       return;
     }
     const name = byId('expenseItem').value.trim() || category;
