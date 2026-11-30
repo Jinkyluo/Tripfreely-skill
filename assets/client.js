@@ -635,8 +635,9 @@
   let webItinerary = itineraryEditable ? cachedItinerary() : {};
   // 浏览 / 编辑: the page reads as a finished guide until someone taps 编辑行程 and enters the trip passphrase.
   let itineraryEditing = false;
-  // While 排序 is open: the day, its item IDs in the new order and the revision they were read at.
+  // In 编辑: the day, its item IDs in the order shown and the revision they were read at. `dragging` while a row moves.
   let ordering = null;
+  let dragging = false;
   function cachedItinerary() {
     try {
       const saved = JSON.parse(readStore(itineraryKey) || '{}');
@@ -657,10 +658,10 @@
     writeStore(itineraryKey, JSON.stringify(webItinerary));
   }
   async function refreshItinerary() {
-    if (!itineraryEditable || itinerarySheetOpen() || ordering) return;
+    if (!itineraryEditable || itinerarySheetOpen() || dragging || itinBusy) return;
     try {
       const result = await api('/api/itinerary');
-      if (itinerarySheetOpen() || ordering) return;
+      if (itinerarySheetOpen() || dragging || itinBusy) return;
       webItinerary = result.days && typeof result.days === 'object' ? result.days : {};
       writeStore(itineraryKey, JSON.stringify(webItinerary));
       renderItinerary();
@@ -748,27 +749,39 @@
   }
   const gripIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
 
+  // What to keep in mind while editing a day: when the long-distance leg leaves, check-in and check-out today.
+  function itineraryRefs(day) {
+    const refs = [];
+    const flight = day.flight;
+    if (flight?.depart?.time) refs.push(`${{ flight: '航班', train: '列车', ship: '船', bus: '大巴' }[flight.mode] || '航班'} ${flight.depart.time} 出发`);
+    const { checkIn, checkOut } = day.lodging || {};
+    if (checkOut?.time && checkOut.dateId === day.id) refs.push(checkOut.time + ' 退房');
+    if (checkIn?.time && checkIn.dateId === day.id) refs.push(checkIn.time + ' 入住');
+    return refs.join(' · ');
+  }
+
+  // 浏览: a timeline with 导航. 编辑: each item is a card that opens to edit, with a handle to drag it (also into another
+  // part of the day); 住宿、交通、风景图 and 当日提示 step aside.
   function renderTimeline(day) {
     const items = dayItems(day);
-    if (ordering && ordering.dayId !== day.id) ordering = null;
-    const sorting = Boolean(ordering);
-    const list = sorting ? ordering.ids.map(id => items.find(item => item.id === id)).filter(Boolean) : items;
-    const tappable = itineraryEditable && itineraryEditing && !sorting;
+    const editing = itineraryEditable && itineraryEditing;
+    if (!editing) ordering = null;
+    else if (!dragging) ordering = { dayId: day.id, ids: items.map(item => item.id), revision: webItinerary[day.id]?.revision ?? 0 };
+    const list = editing ? ordering.ids.map(id => items.find(item => item.id === id)).filter(Boolean) : items;
     const timeline = byId('timeline');
-    timeline.classList.toggle('is-ordering', sorting);
-    timeline.classList.toggle('is-editing', tappable);
+    timeline.classList.toggle('is-ordering', editing);
     const row = item => {
-      const target = itemTarget(day, item);
+      const target = editing ? '' : itemTarget(day, item);
       const nav = target ? `<a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a>` : '';
-      const handle = sorting ? `<button class="event-handle" type="button" aria-label="移动 ${html(item.title)}：按住拖动，或用上下方向键">${gripIcon}</button>` : '';
-      return `<div class="event${tappable ? ' is-tappable' : ''}" data-item="${html(item.id)}"${tappable ? ` role="button" tabindex="0" aria-label="修改 ${html(item.title)}"` : ''}>
+      const handle = editing ? `<button class="event-handle" type="button" aria-label="移动 ${html(item.title)}：按住拖动，或用上下方向键">${gripIcon}</button>` : '';
+      return `<div class="event${editing ? ' is-tappable' : ''}" data-item="${html(item.id)}"${editing ? ` role="button" tabindex="0" aria-label="修改 ${html(item.title)}"` : ''}>
       <div class="activity"><span class="event-title">${html(item.title)}</span>${nav}${handle}</div>
       ${timeChip(item) || item.note ? `<div class="note">${timeChip(item)}${html(item.note || '')}</div>` : ''}</div>`;
     };
     const head = part => `<div class="part-head" data-part="${part}">${partNames[part]}</div>`;
     const parts = dayPartsOf(list);
-    if (sorting && parts.some(part => part !== null)) {
-      // While sorting, every part a row can move into has its heading (凌晨 only when used), with its rows under it.
+    if (editing && parts.some(part => part !== null)) {
+      // Every part a row can move into has its heading (凌晨 only when used), with its rows under it.
       const shown = [0, 1, 2, 3].filter(part => part > 0 || parts.includes(0));
       timeline.innerHTML = list.filter((_, at) => parts[at] === null).map(row).join('')
         + shown.map(part => head(part) + list.filter((_, at) => parts[at] === part).map(row).join('')).join('');
@@ -776,11 +789,17 @@
     } else {
       timeline.innerHTML = list.map((item, at) => (parts[at] !== null && parts[at] !== parts[at - 1] ? head(parts[at]) : '') + row(item)).join('');
     }
-    byId('itineraryEditEntry').hidden = !itineraryEditable || itineraryEditing;
-    byId('itineraryActions').hidden = !tappable;
-    byId('itineraryOrder').hidden = items.length < 2;
-    byId('itineraryOrderBar').hidden = !sorting;
-    byId('itineraryConflict').hidden = !(itineraryEditable && itineraryEditing && webItinerary[day.id]?.conflict);
+    const refs = editing ? itineraryRefs(day) : '';
+    byId('itineraryRefs').hidden = !refs;
+    byId('itineraryRefs').textContent = refs;
+    byId('itineraryActions').hidden = !editing;
+    byId('itineraryConflict').hidden = !(editing && webItinerary[day.id]?.conflict);
+    const toggle = byId('itineraryEdit');
+    toggle.hidden = !itineraryEditable;
+    toggle.textContent = editing ? '完成' : '编辑';
+    toggle.classList.toggle('is-done', editing);
+    toggle.setAttribute('aria-label', editing ? '完成编辑行程' : '编辑行程');
+    itineraryView.classList.toggle('is-editing-itinerary', editing);
   }
 
   function renderItinerary() {
@@ -1346,6 +1365,10 @@
     mode = next;
     updateModeTabs(modeTabs, next);
     itineraryView.classList.toggle('is-hidden', next !== 'trip');
+    if (next !== 'trip' && itineraryEditing) {
+      itineraryEditing = false;
+      renderItinerary();
+    }
     expensesView.classList.toggle('is-hidden', next !== 'expenses');
     packingView.classList.toggle('is-hidden', next !== 'packing');
     showBill(false);
@@ -1917,19 +1940,18 @@
   });
   byId('itineraryClose').addEventListener('click', closeItinerary);
   byId('itineraryBack').addEventListener('click', closeItinerary);
-  // 编辑行程 asks for the passphrase once on this device, then the timeline turns editable until 完成.
+  // 编辑 next to the date asks for the passphrase once on this device, then the day turns editable until 完成.
   function setItineraryEditing(on) {
     itineraryEditing = on;
-    if (!on) ordering = null;
     renderItinerary();
   }
   byId('itineraryEdit').addEventListener('click', () => {
+    if (itineraryEditing) return setItineraryEditing(false);
     if (isUnlocked()) setItineraryEditing(true);
     else openLock('itinerary', () => setItineraryEditing(true));
   });
-  byId('itineraryEditDone').addEventListener('click', () => setItineraryEditing(false));
   byId('itineraryAdd').addEventListener('click', () => {
-    if (ordering) return;
+    if (dragging) return;
     if (isUnlocked()) openItinerary(null);
     else openLock('itinerary', () => openItinerary(null));
   });
@@ -1948,22 +1970,7 @@
     }
   });
 
-  // —— 排序: drag a row by its handle (or move it with the arrow keys), then save the whole day at once ——
-  function startOrdering() {
-    const day = activeDay();
-    ordering = { dayId: day.id, ids: dayItems(day).map(item => item.id), revision: webItinerary[day.id]?.revision ?? 0 };
-    renderItinerary();
-    timelineEl.querySelector('.event-handle')?.focus({ preventScroll: true });
-  }
-  function stopOrdering() {
-    ordering = null;
-    renderItinerary();
-  }
-  byId('itineraryOrder').addEventListener('click', () => {
-    if (isUnlocked()) startOrdering();
-    else openLock('itinerary', startOrdering);
-  });
-  byId('itineraryOrderCancel').addEventListener('click', stopOrdering);
+  // —— 编辑: drag a row by its handle (or move it with the arrow keys); each drop saves the day's order ——
   // A row without a clock time takes the part it was moved under, saved as that word (上午, 下午…).
   function orderTimes(day) {
     const items = dayItems(day), times = {};
@@ -1991,14 +1998,14 @@
     }
     return times;
   }
-  // Saves the order (and parts) in 排序: 'same' when nothing moved, true when saved, false when it failed.
+  // Saves the order (and parts) after a drop: 'same' when nothing moved, true when saved, false when it failed (the
+  // day is then shown as saved before).
   async function saveOrder() {
     const day = days.find(item => item.id === ordering.dayId);
     const times = orderTimes(day);
     const moved = JSON.stringify(ordering.ids) !== JSON.stringify(dayItems(day).map(item => item.id));
     if (!moved && !Object.keys(times).length) return 'same';
     itinBusy = true;
-    byId('itineraryOrderDone').disabled = true;
     try {
       const body = { dayId: ordering.dayId, revision: ordering.revision, order: ordering.ids, ...(Object.keys(times).length ? { times } : {}) };
       const result = await api('/api/itinerary/order', 'PUT', body);
@@ -2011,32 +2018,26 @@
         openLock('itinerary');
       } else if (error.status === 409 && error.day) {
         storeItineraryDay(ordering.dayId, error.day);
-        itinBusy = false;
-        stopOrdering();
         toast(error.message);
       } else {
-        toast(error.status ? error.message : '网络不通，顺序没有保存。联网后再点完成。');
+        toast(error.status ? error.message : '网络不通，顺序没有保存。联网后再拖一次。');
       }
       return false;
     } finally {
       itinBusy = false;
-      byId('itineraryOrderDone').disabled = false;
     }
   }
-  byId('itineraryOrderDone').addEventListener('click', async () => {
-    if (!ordering || itinBusy) return;
+  async function dropped(row, home) {
+    syncOrder();
+    checkDrop(row, home);
     const saved = await saveOrder();
-    if (!saved) return;
-    stopOrdering();
+    renderItinerary();
     if (saved === true) toast('顺序已保存');
-  });
-  // 改时间 from a row sent back: keep the other moves, then open the row with 时间 ready; saving re-places it.
-  async function retime(id) {
+  }
+  // 改时间 from a row sent back: open the row with 时间 ready; saving re-places it.
+  function retime(id) {
     if (!ordering || itinBusy) return;
-    const dayId = ordering.dayId;
-    if (!await saveOrder()) return;
-    stopOrdering();
-    const item = dayItems(days.find(day => day.id === dayId)).find(other => other.id === id);
+    const item = dayItems(days.find(day => day.id === ordering.dayId)).find(other => other.id === id);
     if (item) openItinerary(item, itinFields.time);
   }
   // A row with a clock time stays where its time puts it. Dropped in another part or past an earlier or later timed
@@ -2096,12 +2097,13 @@
   }
   timelineEl.addEventListener('pointerdown', event => {
     const handle = event.target.closest('.event-handle');
-    if (!handle || !ordering) return;
+    if (!handle || !ordering || itinBusy) return;
     event.preventDefault();
     const row = handle.closest('.event');
     try { handle.setPointerCapture(event.pointerId); } catch { /* window listeners below still follow the pointer */ }
     let origin = event.clientY;
     const home = row.previousElementSibling;
+    dragging = true;
     row.classList.add('is-dragging');
     // Listen on the window: the release may land outside the handle. The order is recorded at every swap.
     const move = moved => {
@@ -2126,8 +2128,8 @@
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
-      syncOrder();
-      checkDrop(row, home);
+      dragging = false;
+      dropped(row, home);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
@@ -2135,15 +2137,14 @@
   });
   timelineEl.addEventListener('keydown', event => {
     const handle = event.target.closest?.('.event-handle');
-    if (!handle || !ordering || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    if (!handle || !ordering || itinBusy || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     event.preventDefault();
     const row = handle.closest('.event');
     const home = row.previousElementSibling;
     if (event.key === 'ArrowUp') row.previousElementSibling?.before(row);
     else row.nextElementSibling?.after(row);
-    syncOrder();
-    checkDrop(row, home);
-    handle.focus();
+    const id = row.dataset.item;
+    dropped(row, home).then(() => timelineEl.querySelector(`.event[data-item="${CSS.escape(id)}"] .event-handle`)?.focus());
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && itinerarySheetOpen() && lockDialog.classList.contains('is-hidden')) closeItinerary();
