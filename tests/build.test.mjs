@@ -106,6 +106,8 @@ try {
       && (client.match(/if \(!categories\.includes\(category\) && !customAllowed\(\)\) \{/g) || []).length === 2
       && client.includes("return Boolean(splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'me');"), '分类一行 4 个，末尾是虚线「添加」，自定义分类只能保存为个人开销');
   }
+  check(local.includes('--card-shadow: none;') && local.includes('filter:drop-shadow(0 0 .6px rgba(46,41,38,.2))}')
+    && /--modal-shadow: 0 18px 40px/.test(local) && /--receipt-shadow: 0 1px 2px/.test(local), '页面卡片没有阴影，交通票只留细轮廓，浮层和小票保留阴影');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
   check(!local.includes('trip-total-arrow') && !local.includes('expenseTripTotal') && local.includes('<div class="trip-total-title">完整账单</div>') && local.includes('<span class="trip-total-go" aria-hidden="true"></span></button>') && local.includes('<div class="bill-print"><div class="bill-slot"')
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');

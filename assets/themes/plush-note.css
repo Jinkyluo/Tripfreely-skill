@@ -319,10 +319,12 @@
   --card-border: 1px solid rgba(46,41,38,.08);
   --control-border: 1px solid #EDECEA;
   --field-border: 1px solid var(--line);
-  --card-shadow: 0 1px 2px rgba(46,41,38,.04), 0 16px 36px -26px rgba(46,41,38,.18);
+  /* Cards on the page lie flat: the 8% hairline on the warm-grey page is enough. Only things that float above the
+     page (sheets, dialogs, menus, floating buttons) and the printed receipt keep a shadow. */
+  --card-shadow: none;
   --control-shadow: none;
   --knob-shadow: 0 1px 3px rgba(46,41,38,.10);
-  --receipt-shadow: var(--card-shadow);
+  --receipt-shadow: 0 1px 2px rgba(46,41,38,.04), 0 16px 36px -26px rgba(46,41,38,.18);
   --modal-shadow: 0 18px 40px -18px rgba(46,41,38,.30);
   --modal-veil: rgba(46,41,38,.18);
   --cover-overlay: linear-gradient(90deg,rgba(46,41,38,.34),rgba(46,41,38,.05) 82%),linear-gradient(180deg,rgba(46,41,38,.04),rgba(46,41,38,.42));
@@ -439,10 +441,10 @@
 }
 @media(max-width:350px){:root .flight-clock{font-size:23px}:root :is(.stay-card,.flight-card,.expense-day-card,.packing-group){padding:18px 16px}}
 /* Transport card as a ticket: a white body and a tinted stub with white capsules, joined by a straight perforation
-   with a small half-circle notch cut into each side; drop-shadows follow the cut shape. */
+   with a small half-circle notch cut into each side; a hairline drop-shadow follows the cut shape as its outline. */
 :root{--flight-stub-bg:#DFEFF8;--flight-stub-ink:var(--nav-ink);--flight-perforation:rgba(22,79,107,.28);--ticket-notch:9px}
 :root .flight-card{padding:0;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible;
-  filter:drop-shadow(0 0 .6px rgba(46,41,38,.2)) drop-shadow(0 14px 16px rgba(46,41,38,.07))}
+  filter:drop-shadow(0 0 .6px rgba(46,41,38,.2))}
 :root .flight-body{padding:20px 22px;background:var(--flight-card-bg);border-radius:var(--flight-radius)}
 :root .flight-body:has(+ .flight-meta){border-radius:var(--flight-radius) var(--flight-radius) 0 0;
   -webkit-mask:radial-gradient(circle at 0 100%,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) left/51% 100% no-repeat,radial-gradient(circle at 100% 100%,#0000 var(--ticket-notch),#000 calc(var(--ticket-notch) + .5px)) right/51% 100% no-repeat;
