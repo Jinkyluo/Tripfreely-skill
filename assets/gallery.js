@@ -111,7 +111,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   const del=editSheet.querySelector('.expense-modal-delete');
   del.addEventListener('click',()=>{if(del.classList.toggle('is-confirming'))del.querySelector('span').textContent='确认删除';else del.querySelector('span').textContent=''});
   tile(expenses,'编辑一笔：返回与删除','add-sheet.is-editing',[editSheet]);
-  tile(expenses,'全程总额','trip-total-card',[total]);
+  tile(expenses,'完整账单入口','trip-total-card',[total]);
   sampleExpenses(dayIndex);
   sampleBill(false);const receipt=copy('.bill-print',true);
   sampleBill(true);const categoryContent=q('#billContent').innerHTML;

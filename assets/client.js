@@ -704,7 +704,6 @@
 
   function renderTotals() {
     byId('expenseDayTotal').textContent = money(sum(visibleRows(activeDay())));
-    byId('expenseTripTotal').textContent = money(sum(groupedRows()));
   }
 
   function billSection(group) {

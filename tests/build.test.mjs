@@ -83,7 +83,7 @@ try {
   check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-grid" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span class="cat-tile"><span class="cat-icon" data-category-icon="[^"]+" aria-hidden="true"><\/span>[^<]+<\/span><\/label>){5}<\/div>/.test(local)
     && local.includes('value="其他" checked') && !/<select id="expenseNewCategory"/.test(local) && client.includes('elements.expenseNewCategory.value') && client.includes("其他: 'more'"), '记一笔的分类是五个带图标的单选，默认其他');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
-  check(!local.includes('trip-total-arrow') && local.includes('<div class="bill-print"><div class="bill-slot"')
+  check(!local.includes('trip-total-arrow') && !local.includes('expenseTripTotal') && local.includes('<div class="trip-total-title">完整账单</div>') && local.includes('<span class="trip-total-go" aria-hidden="true"></span></button>') && local.includes('<div class="bill-print"><div class="bill-slot"')
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');
   const gallery = await readFile(join(out, 'gallery.html'), 'utf8');
   check(gallery.includes("copy('.bill-print',true)") && gallery.includes('重新出票') && gallery.includes("copy('.bill-fab')") && gallery.includes('billPng().then'), '组件库展示出票口、悬浮按钮和 PNG 长图');
