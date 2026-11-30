@@ -1,4 +1,4 @@
-const expenseCategories = new Set(['住宿', '交通', '餐饮', '购物', '其他']);
+const expenseCategories = new Set(['住宿', '交通', '餐饮', '玩乐', '购物', '其他']);
 const cookieName = 'travel_ledger';
 // One passphrase entry per device: the session lasts 90 days and slides forward whenever the ledger is used
 // (renewed at most once a day). Changing EXPENSE_PASSPHRASE or EXPENSE_SESSION_KEY still signs everyone out.

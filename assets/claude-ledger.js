@@ -5,7 +5,7 @@
   'use strict';
   const trip = JSON.parse(document.getElementById('trip-data').textContent).trip;
   const dayIds = new Set(trip.days.map(day => day.id));
-  const categories = new Set(['住宿', '交通', '餐饮', '购物', '其他']);
+  const categories = new Set(['住宿', '交通', '餐饮', '玩乐', '购物', '其他']);
   const maxRowsPerDay = 200;
   const holder = 'tab-' + Math.random().toString(36).slice(2);
   let dbPromise;

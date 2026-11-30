@@ -4,6 +4,20 @@
 
 ## 未发版
 
+### 2026-11-30 · Claude Code（Claude Opus 5.5）· 新增「玩乐」分类，分类改为六个
+
+- 用户同意加一个分类，放门票、演出、一日游、体验、按摩 SPA 这类原来只能记进「其他」的花销。顺序：住宿、交通、餐饮、玩乐、购物、其他；图标用已有的 `ticket`。
+- **影响两个平台：** `assets/site-worker.mjs`（Cloudflare 版和 Sites 版共用）和 `assets/claude-ledger.js` 的分类校验都加了「玩乐」。已经发布的攻略要重新部署，否则服务器会拒绝「玩乐」账目；以前记的账不受影响。改之前已向用户说明。
+- `assets/client.js`：`categories` 和 `categoryIcons` 加「玩乐」，完整账单按分类排序、长图和 Excel 都跟着这个顺序。`assets/template.html`：加第六个分类单选。
+- `assets/layout.css`：分类网格改 6 列；360px 以下的窄屏图标缩到 40px、间隙 4px，仍放一行。
+- `references/note-theme.md` 已同步。
+- 测试：
+  - `tests/build.test.mjs` 新增 1 项，共 59 项：网页、Worker、Claude 账单三处的分类列表一致，含玩乐；分类单选检查改为 6 个。
+  - `tests/claude-ledger.test.mjs` 新增 1 项，共 15 项：玩乐分类可以保存。
+  - `tests/fetch-cover.test.mjs` 10 项通过。
+- 浏览器实测港币 AA 测试页：393px 时六个 46px 图标一行，间距约 13px；375px 时约 11px；320px 时图标缩到 40px，没有横向滚动。用数字键盘记了一笔「玩乐 HK$200」，通过模拟数据库保存，完整账单按分类时排在餐饮和其他之间。测试文件和临时服务已删除。
+- 未验证：没有用真实的 Cloudflare 或 Sites Worker 保存「玩乐」账目，只在构建测试里检查了分类列表；iPhone 真机。
+
 ### 2026-11-30 · Claude Code（Claude Opus 5.5）· 「记一笔」分类不给默认值，必须自选
 
 - 用户指出「记一笔」默认选中「其他」，要求不给默认值，分类是必选项。

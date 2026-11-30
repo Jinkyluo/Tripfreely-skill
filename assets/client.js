@@ -3,7 +3,7 @@
 
   const byId = id => document.getElementById(id);
   const data = JSON.parse(byId('trip-data').textContent);
-  const categories = ['住宿', '交通', '餐饮', '购物', '其他'];
+  const categories = ['住宿', '交通', '餐饮', '玩乐', '购物', '其他'];
   const days = data.trip.days;
   const strip = byId('strip');
   const dayNav = byId('dayNav');
@@ -1632,7 +1632,7 @@
 
   // ---- 记一笔 keypad: the amount is typed on the sheet's own keys (digits, ".", "+", delete), never the system keyboard. ----
   let amountExpr = '';
-  const categoryIcons = { 住宿: 'hotel', 交通: 'bus', 餐饮: 'food', 购物: 'shopping', 其他: 'more' };
+  const categoryIcons = { 住宿: 'hotel', 交通: 'bus', 餐饮: 'food', 玩乐: 'ticket', 购物: 'shopping', 其他: 'more' };
   document.querySelectorAll('[data-category-icon]').forEach(el => { el.innerHTML = lineIcon(categoryIcons[el.dataset.categoryIcon] || 'pin'); });
   function amountTotal(expr) {
     const parts = expr.split('+').filter(Boolean);

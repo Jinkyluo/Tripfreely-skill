@@ -29,6 +29,7 @@ try { await api('/api/expenses', 'PUT', { dayId: '2026-03-01', revision: cur.rev
 catch (e) { check(e.status === 409, '旧版本编辑被拒 409'); }
 try { await api('/api/expenses', 'POST', { dayId: '2099-01-01', row: row(2) }); check(false, 'x'); } catch (e) { check(e.status === 400, '非行程日期被拒'); }
 try { await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(3), category: '黑' } }); check(false, 'x'); } catch (e) { check(e.status === 400, '非法分类被拒'); }
+check((await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(41), category: '玩乐' } })).day.rows.some(r => r.category === '玩乐'), '玩乐分类可以保存');
 r = await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(5), by: ' Ron ' } });
 check(r.day.rows.at(-1).by === 'Ron' && (await api('/api/expenses')).ledger['2026-03-02'].rows.at(-1).by === 'Ron', '全员账目保留记账人');
 r = await api('/api/expenses', 'POST', { dayId: '2026-03-02', row: { ...row(6), by: 'x'.repeat(17) } });

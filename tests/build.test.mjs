@@ -80,9 +80,14 @@ try {
   check(local.includes("essentials: '必备事项', suggested: '建议事项'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「建议事项」，不显示已完成计数');
   check(!local.includes('expense-actions') && !local.includes('expenseEditSaveBtn') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local)
     && !client.includes('function saveDraft(') && !client.includes('function moveRow(') && client.includes('function openEditor(') && client.includes('function deleteRow('), '日账单没有编辑模式：点一笔编辑，左滑删除');
-  check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-grid" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span class="cat-tile"><span class="cat-icon" data-category-icon="[^"]+" aria-hidden="true"><\/span>[^<]+<\/span><\/label>){5}<\/div>/.test(local)
+  check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-grid" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span class="cat-tile"><span class="cat-icon" data-category-icon="[^"]+" aria-hidden="true"><\/span>[^<]+<\/span><\/label>){6}<\/div>/.test(local)
     && !/name="expenseNewCategory" value="[^"]+" checked/.test(local) && local.includes('role="radiogroup" aria-label="分类" aria-required="true"') && !/<select id="expenseNewCategory"/.test(local) && client.includes('elements.expenseNewCategory.value') && client.includes("其他: 'more'")
-    && client.includes("toast('请先选择分类');") && (client.match(/askCategory\(\);/g) || []).length === 2 && client.includes("forEach(input => { input.checked = false; })"), '记一笔的分类是五个带图标的单选，没有默认值，不选不能保存，再记一笔也要重新选');
+    && client.includes("toast('请先选择分类');") && (client.match(/askCategory\(\);/g) || []).length === 2 && client.includes("forEach(input => { input.checked = false; })"), '记一笔的分类是六个带图标的单选（含玩乐），没有默认值，不选不能保存，再记一笔也要重新选');
+  {
+    const list = source => JSON.stringify(source.match(/\[('住宿'[^\]]*)\]/)[1].match(/'[^']+'/g));
+    const worker = await readFile(join(root, 'assets/site-worker.mjs'), 'utf8'), claudeLedger = await readFile(join(root, 'assets/claude-ledger.js'), 'utf8');
+    check(list(client) === JSON.stringify(["'住宿'", "'交通'", "'餐饮'", "'玩乐'", "'购物'", "'其他'"]) && list(worker) === list(client) && list(claudeLedger) === list(client), '网页、Worker、Claude 账单的分类一致，有玩乐');
+  }
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
   check(!local.includes('trip-total-arrow') && !local.includes('expenseTripTotal') && local.includes('<div class="trip-total-title">完整账单</div>') && local.includes('<span class="trip-total-go" aria-hidden="true"></span></button>') && local.includes('<div class="bill-print"><div class="bill-slot"')
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');
