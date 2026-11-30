@@ -1799,7 +1799,8 @@
       ${timeChip(item) || item.note ? `<div class="v-note">${timeChip(item)}${html(item.note || '')}</div>` : ''}`;
     itinDelete.classList.remove('is-confirming');
     byId('itinActDeleteText').textContent = '删除';
-    modal(itinBackdrop, true, byId('itinActEdit'));
+    // Focus the sheet itself, so no action button looks chosen when it opens.
+    modal(itinBackdrop, true, itinSheet);
   }
   // `item` is an existing item (修改), or null for a new one; `anchor` is the item 新增行程 was chosen on. The ID of a
   // new item is fixed when the form opens, so a retry after a failed save cannot add it twice. `focus` is the field
