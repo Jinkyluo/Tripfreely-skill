@@ -1696,7 +1696,7 @@
   // A physical keyboard works too; inside the item field keys type text and Enter just closes the keyboard.
   addDialog.addEventListener('keydown', event => {
     if (event.isComposing || busy) return;
-    if (event.target === byId('expenseNewName')) {
+    if (event.target === byId('expenseItem')) {
       if (event.key === 'Enter') { event.preventDefault(); event.target.blur(); }
       return;
     }
@@ -1706,9 +1706,10 @@
     pressKey(key);
   });
   // While the item field has the system keyboard, hide the keypad so the sheet stays short.
+  // Its id avoids "name": iOS Safari reads that as a person's name and offers contact autofill above the keyboard.
   const addSheet = addDialog.querySelector('.expense-modal');
-  byId('expenseNewName').addEventListener('focus', () => addSheet.classList.add('is-typing'));
-  byId('expenseNewName').addEventListener('blur', () => addSheet.classList.remove('is-typing'));
+  byId('expenseItem').addEventListener('focus', () => addSheet.classList.add('is-typing'));
+  byId('expenseItem').addEventListener('blur', () => addSheet.classList.remove('is-typing'));
   byId('expenseCancelBtn').addEventListener('click', () => {
     if (!busy) modal(addDialog, false);
   });
@@ -1723,7 +1724,7 @@
     const more = event.submitter?.value === 'more';
     const category = event.currentTarget.elements.expenseNewCategory.value;
     // The item name is optional; left empty it takes the category's name.
-    const name = byId('expenseNewName').value.trim() || category;
+    const name = byId('expenseItem').value.trim() || category;
     const cents = amountTotal(amountExpr);
     if (!cents) {
       toast('请先输入金额');
@@ -1758,7 +1759,7 @@
       pendingAdd = null;
       if (more) {
         // Keep the sheet open with the same category and owner; clear what changes between entries.
-        byId('expenseNewName').value = '';
+        byId('expenseItem').value = '';
         amountExpr = '';
         renderAmount();
         toast('已记录，接着记下一笔');
@@ -1850,7 +1851,7 @@
     pendingAdd = null;
     editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '', currency: isForeign(row) ? row.currency : '', rate: row.rate };
     form.querySelector(`input[name="expenseNewCategory"][value="${row.category}"]`).checked = true;
-    byId('expenseNewName').value = row.name === row.category ? '' : row.name;
+    byId('expenseItem').value = row.name === row.category ? '' : row.name;
     const ownerField = byId('expenseOwnerField');
     ownerField.hidden = !(splitOn && me);
     // Someone else's shared row can be corrected but not moved into my personal rows.
@@ -1887,7 +1888,7 @@
 
   async function saveEdit(form) {
     const category = form.elements.expenseNewCategory.value;
-    const name = byId('expenseNewName').value.trim() || category;
+    const name = byId('expenseItem').value.trim() || category;
     const cents = amountTotal(amountExpr);
     if (!cents) {
       toast('请先输入金额');

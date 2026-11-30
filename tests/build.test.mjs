@@ -155,7 +155,7 @@ try {
   {
     // 记一笔用页面自带的数字键盘：金额支持加号累加，打开时不聚焦文字输入框
     check(/<div class="expense-modal-actions keypad" role="group" aria-label="金额键盘">/.test(local) && /<input type="hidden" id="expenseNewCost">/.test(local)
-      && /<input id="expenseNewName"[^>]*placeholder="例如：午饭、打车、门票"[^>]*autocomplete="off"/.test(local) && local.includes('<span>全员均摊<b id="expenseShareEach"></b></span>')
+      && /<input id="expenseItem"[^>]*placeholder="例如：午饭、打车、门票"[^>]*autocomplete="off"/.test(local) && local.includes('<span>全员均摊<b id="expenseShareEach"></b></span>')
       && client.includes(`input[name="expenseNewCategory"]:checked'));`), '金额用自带键盘，项目和归属在同一张小卡片里');
     const body = client.slice(client.indexOf('  function amountTotal(expr) {'), client.indexOf('  // Currency the amount is typed in'));
     const total = new Function('parseAmount', body + '; return amountTotal;')(text => /^\d+(?:\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : null);
