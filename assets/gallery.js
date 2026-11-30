@@ -92,21 +92,23 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   tile(itinerary,'住宿卡片与状态','stay-card',lodgingNodes);
   select(d=>d.items.length>1&&Object.keys(d.navigation).length);const heading=copy('.head > div:first-child');heading.classList.add('head');tile(itinerary,'日期、路线与时间轴','head / timeline',[heading,copy('#timeline')]);
   {
-    // 在线版：日期旁「编辑」；编辑时只留行程，每条是可点开修改、带拖动手柄的卡片（演示，不保存）
-    const toggle=copy('.date-row');toggle.querySelector('.day-edit').hidden=false;
-    const doneRow=copy('.date-row');const done=doneRow.querySelector('.day-edit');done.hidden=false;done.textContent='完成';done.classList.add('is-done');
-    tile(itinerary,'日期旁的「编辑 / 完成」','date-row / day-edit',[toggle,doneRow]);
-    const editing=copy('#timeline');editing.classList.add('is-ordering');editing.querySelectorAll('.event-nav').forEach(n=>n.remove());
-    editing.querySelectorAll('.event').forEach(row=>row.classList.add('is-tappable'));
-    editing.querySelectorAll('.activity').forEach(a=>{const h=el('button','event-handle');h.type='button';h.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';a.append(h)});
-    const refs=copy('#itineraryRefs');refs.hidden=false;refs.textContent='航班 08:30 出发 · 11:00 前退房';
-    const actions=copy('#itineraryActions');actions.hidden=false;
-    tile(itinerary,'编辑状态：点一条修改，按住手柄拖动（可以拖进别的时段），松手就保存','timeline.is-ordering / itinerary-refs',[refs,editing,actions]);
+    // 在线版：点一条弹出详情和「修改 · 新增行程 · 排序 · 删除」；排序时每条带拖动手柄（演示，不保存）
+    const online=copy('#timeline');online.querySelectorAll('.event').forEach(row=>row.classList.add('is-tappable'));
+    tile(itinerary,'在线版时间轴：点一条弹出详情','event.is-tappable',[online]);
+    const firstRow=q('#timeline .event');
+    const detail=copy('.itin-sheet');detail.classList.add('is-detail');
+    detail.querySelector('.itin-view').innerHTML=`<div class="v-head"><div class="v-title">${firstRow?.querySelector('.event-title')?.textContent||'行程'}</div></div>${firstRow?.querySelector('.note')?`<div class="v-note">${firstRow.querySelector('.note').innerHTML}</div>`:''}`;
+    detail.querySelector('.expense-modal-head p').textContent=q('#dateTitle').textContent;
+    tile(itinerary,'行程详情：修改 · 新增行程 · 排序 · 删除（删除要点两次）','itin-sheet.is-detail / itin-acts',[detail],'wide');
+    const sorting=copy('#timeline');sorting.classList.add('is-ordering');sorting.querySelectorAll('.event-nav').forEach(n=>n.remove());
+    sorting.querySelectorAll('.activity').forEach(a=>{const h=el('button','event-handle');h.type='button';h.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';a.append(h)});
+    const bar=copy('#itineraryOrderBar');bar.hidden=false;
+    tile(itinerary,'排序：按住手柄拖动（可以拖进别的时段），松手就保存，点完成结束','timeline.is-ordering / event-handle',[sorting,bar]);
     const title=q('#timeline .event-title')?.textContent||'行程';
-    const edit=copy('.itin-sheet');edit.classList.add('is-editing');
-    const inputs=edit.querySelectorAll('.add-row input');inputs[0].value='咖啡';inputs[1].value='10:30';
-    const hint=edit.querySelector('.itin-hint');hint.hidden=false;hint.querySelector('span').textContent=`上午 · 将排在「${title}」之后，是当天最后一条`;
-    tile(itinerary,'行程卡片：事项、时间（选填）、备注、导航二选一','itin-sheet',[edit],'wide');
+    const edit=copy('.itin-sheet');
+    const inputs=edit.querySelectorAll('.add-row input');inputs[0].value='咖啡';
+    const hint=edit.querySelector('.itin-hint');hint.hidden=false;edit.querySelector('.expense-modal-head p').textContent=`加在「${title}」下面`;hint.querySelector('span').textContent=`会加在「${title}」下面`;
+    tile(itinerary,'新增行程：事项、时间（选填）、备注、导航二选一','itin-sheet',[edit],'wide');
   }
   if(found(d=>d.photo)){select(d=>d.photo);tile(itinerary,'可选风景照片','day-photo',[copy('#dayPhoto')]);}
   select(d=>d.notes.length>1);if(q('#dayNotesList').children.length)tile(itinerary,'当日提示 / 线性图标','day-notes',[copy('#dayNotes')]);

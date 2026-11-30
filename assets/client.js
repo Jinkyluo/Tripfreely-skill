@@ -633,9 +633,9 @@
   const itineraryKey = 'travel-guide-itinerary-v1:' + data.trip.id;
   const unlockedKey = 'travel-guide-unlocked-v1:' + data.trip.id;
   let webItinerary = itineraryEditable ? cachedItinerary() : {};
-  // 浏览 / 编辑: the page reads as a finished guide until someone taps 编辑行程 and enters the trip passphrase.
-  let itineraryEditing = false;
-  // In 编辑: the day, its item IDs in the order shown and the revision they were read at. `dragging` while a row moves.
+  // 排序 (chosen from an item's sheet): every item gets a drag handle until 完成.
+  let itinerarySorting = false;
+  // In 排序: the day, its item IDs in the order shown and the revision they were read at. `dragging` while a row moves.
   let ordering = null;
   let dragging = false;
   function cachedItinerary() {
@@ -749,38 +749,28 @@
   }
   const gripIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
 
-  // What to keep in mind while editing a day: when the long-distance leg leaves, check-in and check-out today.
-  function itineraryRefs(day) {
-    const refs = [];
-    const flight = day.flight;
-    if (flight?.depart?.time) refs.push(`${{ flight: '航班', train: '列车', ship: '船', bus: '大巴' }[flight.mode] || '航班'} ${flight.depart.time} 出发`);
-    const { checkIn, checkOut } = day.lodging || {};
-    if (checkOut?.time && checkOut.dateId === day.id) refs.push(checkOut.time + ' 退房');
-    if (checkIn?.time && checkIn.dateId === day.id) refs.push(checkIn.time + ' 入住');
-    return refs.join(' · ');
-  }
-
-  // 浏览: a timeline with 导航. 编辑: each item is a card that opens to edit, with a handle to drag it (also into another
-  // part of the day); 住宿、交通、风景图 and 当日提示 step aside.
+  // Online, tapping an item opens its sheet (修改 · 新增行程 · 排序 · 删除). 排序: each item is a card with a drag handle,
+  // and can also be dragged into another part of the day.
   function renderTimeline(day) {
     const items = dayItems(day);
-    const editing = itineraryEditable && itineraryEditing;
-    if (!editing) ordering = null;
+    const sorting = itineraryEditable && itinerarySorting;
+    if (!sorting) ordering = null;
     else if (!dragging) ordering = { dayId: day.id, ids: items.map(item => item.id), revision: webItinerary[day.id]?.revision ?? 0 };
-    const list = editing ? ordering.ids.map(id => items.find(item => item.id === id)).filter(Boolean) : items;
+    const list = sorting ? ordering.ids.map(id => items.find(item => item.id === id)).filter(Boolean) : items;
+    const tappable = itineraryEditable && !sorting;
     const timeline = byId('timeline');
-    timeline.classList.toggle('is-ordering', editing);
+    timeline.classList.toggle('is-ordering', sorting);
     const row = item => {
-      const target = editing ? '' : itemTarget(day, item);
+      const target = sorting ? '' : itemTarget(day, item);
       const nav = target ? `<a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a>` : '';
-      const handle = editing ? `<button class="event-handle" type="button" aria-label="移动 ${html(item.title)}：按住拖动，或用上下方向键">${gripIcon}</button>` : '';
-      return `<div class="event${editing ? ' is-tappable' : ''}" data-item="${html(item.id)}"${editing ? ` role="button" tabindex="0" aria-label="修改 ${html(item.title)}"` : ''}>
+      const handle = sorting ? `<button class="event-handle" type="button" aria-label="移动 ${html(item.title)}：按住拖动，或用上下方向键">${gripIcon}</button>` : '';
+      return `<div class="event${tappable ? ' is-tappable' : ''}" data-item="${html(item.id)}"${tappable ? ` role="button" tabindex="0" aria-label="查看 ${html(item.title)}"` : ''}>
       <div class="activity"><span class="event-title">${html(item.title)}</span>${nav}${handle}</div>
       ${timeChip(item) || item.note ? `<div class="note">${timeChip(item)}${html(item.note || '')}</div>` : ''}</div>`;
     };
     const head = part => `<div class="part-head" data-part="${part}">${partNames[part]}</div>`;
     const parts = dayPartsOf(list);
-    if (editing && parts.some(part => part !== null)) {
+    if (sorting && parts.some(part => part !== null)) {
       // Every part a row can move into has its heading (凌晨 only when used), with its rows under it.
       const shown = [0, 1, 2, 3].filter(part => part > 0 || parts.includes(0));
       timeline.innerHTML = list.filter((_, at) => parts[at] === null).map(row).join('')
@@ -789,17 +779,10 @@
     } else {
       timeline.innerHTML = list.map((item, at) => (parts[at] !== null && parts[at] !== parts[at - 1] ? head(parts[at]) : '') + row(item)).join('');
     }
-    const refs = editing ? itineraryRefs(day) : '';
-    byId('itineraryRefs').hidden = !refs;
-    byId('itineraryRefs').textContent = refs;
-    byId('itineraryActions').hidden = !editing;
-    byId('itineraryConflict').hidden = !(editing && webItinerary[day.id]?.conflict);
-    const toggle = byId('itineraryEdit');
-    toggle.hidden = !itineraryEditable;
-    toggle.textContent = editing ? '完成' : '编辑';
-    toggle.classList.toggle('is-done', editing);
-    toggle.setAttribute('aria-label', editing ? '完成编辑行程' : '编辑行程');
-    itineraryView.classList.toggle('is-editing-itinerary', editing);
+    // A day with nothing yet has no item to start from, so it alone shows ＋ 新增行程.
+    byId('itineraryActions').hidden = !(itineraryEditable && !sorting && !items.length);
+    byId('itineraryOrderBar').hidden = !sorting;
+    byId('itineraryConflict').hidden = !(itineraryEditable && isUnlocked() && webItinerary[day.id]?.conflict);
   }
 
   function renderItinerary() {
@@ -1365,8 +1348,8 @@
     mode = next;
     updateModeTabs(modeTabs, next);
     itineraryView.classList.toggle('is-hidden', next !== 'trip');
-    if (next !== 'trip' && itineraryEditing) {
-      itineraryEditing = false;
+    if (next !== 'trip' && itinerarySorting) {
+      itinerarySorting = false;
       renderItinerary();
     }
     expensesView.classList.toggle('is-hidden', next !== 'expenses');
@@ -1784,12 +1767,12 @@
     }
   });
 
-  // —— The itinerary sheet: details when locked, editing when unlocked, the same card for a new item ——
+  // —— The itinerary sheet: an item's details with 修改 · 新增行程 · 排序 · 删除, then the form for 修改 or 新增行程 ——
   const itinBackdrop = byId('itineraryBackdrop');
   const itinSheet = itinBackdrop.querySelector('.itin-sheet');
   const itinFields = { title: byId('itinWhat'), time: byId('itinWhen'), note: byId('itinMemo') };
   const itinNav = () => itinSheet.querySelector('input[name="itinNav"]:checked')?.value || 'search';
-  const itinDelete = byId('itineraryDelete');
+  const itinDelete = byId('itinActDelete');
   let itinEditing = null;
   let itinBusy = false;
   function itinerarySheetOpen() {
@@ -1798,22 +1781,41 @@
   function itineraryDay() {
     return days.find(day => day.id === itinEditing?.dayId) || activeDay();
   }
-  // `item` is an existing item, or null for 新增行程. The ID of a new item is fixed when the card opens, so a retry
-  // after a failed save cannot add it twice.
-  // Only in 编辑 (the passphrase is already in). `focus` is the field to start in, e.g. 时间 after 改时间.
-  function openItinerary(item, focus = null) {
+  // Writing needs the trip passphrase: asked once on this device, then the chosen action goes on.
+  function withPassphrase(then) {
+    if (isUnlocked()) then();
+    else openLock('itinerary', then);
+  }
+  // Viewing needs nothing; the actions ask for the passphrase when chosen.
+  function showItineraryDetail(item) {
     const day = activeDay();
-    itinEditing = { dayId: day.id, id: item?.id || makeId(), v: item?.v || 0, original: item, isNew: !item };
+    itinEditing = { dayId: day.id, id: item.id, v: item.v, original: item, isNew: false, detail: true };
+    itinSheet.classList.add('is-detail');
+    itinSheet.classList.remove('is-editing');
+    byId('itineraryTitle').textContent = '行程详情';
+    byId('itineraryDate').textContent = day.date + ' · ' + day.city;
+    const target = itemTarget(day, item);
+    byId('itineraryView').innerHTML = `<div class="v-head"><div class="v-title">${html(item.title)}</div>${target ? `<a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a>` : ''}</div>
+      ${timeChip(item) || item.note ? `<div class="v-note">${timeChip(item)}${html(item.note || '')}</div>` : ''}`;
+    itinDelete.classList.remove('is-confirming');
+    byId('itinActDeleteText').textContent = '删除';
+    modal(itinBackdrop, true, byId('itinActEdit'));
+  }
+  // `item` is an existing item (修改), or null for a new one; `anchor` is the item 新增行程 was chosen on. The ID of a
+  // new item is fixed when the form opens, so a retry after a failed save cannot add it twice. `focus` is the field
+  // to start in, e.g. 时间 after 改时间.
+  function openItinerary(item, focus = null, anchor = null) {
+    const day = activeDay();
+    itinEditing = { dayId: day.id, id: item?.id || makeId(), v: item?.v || 0, original: item, isNew: !item, anchor };
     showItineraryCard(focus);
   }
   function showItineraryCard(focus = null) {
     const day = itineraryDay();
-    const item = itinEditing.original;
+    const item = itinEditing.original, anchor = itinEditing.anchor;
+    itinSheet.classList.remove('is-detail');
     itinSheet.classList.toggle('is-editing', Boolean(item));
     byId('itineraryTitle').textContent = '新增行程';
-    byId('itineraryDate').textContent = day.date + ' · ' + day.city;
-    itinDelete.classList.remove('is-confirming');
-    byId('itineraryDeleteText').textContent = '';
+    byId('itineraryDate').textContent = anchor ? `加在「${anchor.title}」下面` : day.date + ' · ' + day.city;
     itinFields.title.value = item?.title || '';
     itinFields.time.value = item?.time || '';
     itinFields.note.value = item?.note || '';
@@ -1823,24 +1825,38 @@
     updateItineraryHint();
     const firstShow = !itinerarySheetOpen();
     modal(itinBackdrop, true, focus || (item ? null : itinFields.title));
-    if (firstShow && item && !focus) itinSheet.querySelector('.expense-modal-back')?.focus({ preventScroll: true });
+    if (item && !focus) itinSheet.querySelector('.expense-modal-back')?.focus({ preventScroll: true });
+    else if (!firstShow && !focus && !item) itinFields.title.focus({ preventScroll: true });
   }
   function closeItinerary() {
     if (itinBusy) return;
     modal(itinBackdrop, false);
     itinEditing = null;
   }
+  // Where a new item goes. Without a clock time it goes right below the item 新增行程 was chosen on (a part word
+  // only moves it when that part differs); with one, by its time. A day's first item, or one without any place, last.
+  function newPlace(others, time, anchor) {
+    const auto = autoPlace(others, time);
+    const index = anchor ? others.findIndex(other => other.id === anchor.id) : -1;
+    if (index < 0 || timeKey(time) !== null) return auto;
+    const part = timePart(time);
+    if (part !== null && auto && part !== dayPartsOf(others)[index]) return auto;
+    return { after: anchor.id, prev: others[index], next: others[index + 1], below: true };
+  }
   function updateItineraryHint() {
     const hint = byId('itineraryHint');
     const time = itinFields.time.value.trim();
     const original = itinEditing.original;
     let text = '';
-    if (itinEditing.isNew || (time && time !== original.time)) {
-      const others = dayItems(itineraryDay()).filter(item => item.id !== itinEditing.id);
+    const others = dayItems(itineraryDay()).filter(item => item.id !== itinEditing.id);
+    if (itinEditing.isNew) {
+      const place = newPlace(others, time, itinEditing.anchor);
+      if (place?.below) text = `会加在「${place.prev.title}」下面`;
+      else if (place) text = placeHint(place);
+      else text = others.length ? '会加到当天最后，可以用「排序」移动' : '';
+    } else if (time && time !== original.time) {
       const place = autoPlace(others, time);
-      if (place) text = placeHint(place);
-      else if (itinEditing.isNew) text = others.length ? '会加到当天最后，保存后可以用「排序」移动' : '';
-      else text = '这一条的位置不变，可以用「排序」移动';
+      text = place ? placeHint(place) : '这一条的位置不变，可以用「排序」移动';
     }
     hint.hidden = !text;
     hint.querySelector('span').textContent = text;
@@ -1899,7 +1915,7 @@
     item.place = itinNav() === 'none' ? false : navSearchTarget();
     const dayId = itinEditing.dayId;
     const others = dayItems(itineraryDay()).filter(other => other.id !== itinEditing.id);
-    const place = autoPlace(others, item.time);
+    const place = itinEditing.isNew ? newPlace(others, item.time, itinEditing.anchor) : autoPlace(others, item.time);
     let body;
     if (itinEditing.isNew) {
       body = { dayId, item: { id: itinEditing.id, ...item }, after: place ? place.after : others.at(-1)?.id ?? null };
@@ -1908,10 +1924,11 @@
       if (place && item.time !== itinEditing.original.time) body.after = place.after;
     }
     const placedLast = itinEditing.isNew && !place && others.length;
+    const message = placedLast ? '已加到当天最后，可以用「排序」移动' : place?.below ? `已加在「${place.prev.title}」下面` : '已保存';
     sendItinerary(itinEditing.isNew ? 'POST' : 'PUT', '/api/itinerary', body, () => {
       closeItinerary();
       renderItinerary();
-      toast(placedLast ? '已加到当天最后，可以用「排序」移动' : '已保存');
+      toast(message);
     });
   });
   itinFields.time.addEventListener('input', updateItineraryHint);
@@ -1925,11 +1942,29 @@
       else byId('itineraryForm').requestSubmit();
     });
   }
+  byId('itinActEdit').addEventListener('click', () => {
+    const item = itinEditing?.original;
+    if (item && !itinBusy) withPassphrase(() => openItinerary(item));
+  });
+  byId('itinActAdd').addEventListener('click', () => {
+    const item = itinEditing?.original;
+    if (item && !itinBusy) withPassphrase(() => openItinerary(null, null, item));
+  });
+  byId('itinActSort').addEventListener('click', () => {
+    if (!itinEditing || itinBusy) return;
+    withPassphrase(() => {
+      closeItinerary();
+      setItinerarySorting(true);
+    });
+  });
+  // 删除 asks once more: the first tap turns it into 确认删除.
   itinDelete.addEventListener('click', () => {
-    if (!itinEditing || itinEditing.isNew || itinBusy) return;
+    if (!itinEditing?.detail || itinBusy) return;
     if (!itinDelete.classList.contains('is-confirming')) {
-      itinDelete.classList.add('is-confirming');
-      byId('itineraryDeleteText').textContent = '确认删除';
+      withPassphrase(() => {
+        itinDelete.classList.add('is-confirming');
+        byId('itinActDeleteText').textContent = '确认删除';
+      });
       return;
     }
     sendItinerary('PUT', '/api/itinerary', { dayId: itinEditing.dayId, id: itinEditing.id, v: itinEditing.v, delete: true }, () => {
@@ -1939,28 +1974,29 @@
     });
   });
   byId('itineraryClose').addEventListener('click', closeItinerary);
-  byId('itineraryBack').addEventListener('click', closeItinerary);
-  // 编辑 next to the date asks for the passphrase once on this device, then the day turns editable until 完成.
-  function setItineraryEditing(on) {
-    itineraryEditing = on;
-    renderItinerary();
-  }
-  byId('itineraryEdit').addEventListener('click', () => {
-    if (itineraryEditing) return setItineraryEditing(false);
-    if (isUnlocked()) setItineraryEditing(true);
-    else openLock('itinerary', () => setItineraryEditing(true));
+  // ‹ in 修改 goes back to the item's details without saving.
+  byId('itineraryBack').addEventListener('click', () => {
+    const item = itinEditing?.original;
+    if (itinBusy) return;
+    const latest = item && dayItems(itineraryDay()).find(other => other.id === item.id);
+    if (latest) showItineraryDetail(latest);
+    else closeItinerary();
   });
+  function setItinerarySorting(on) {
+    itinerarySorting = on;
+    renderItinerary();
+    if (on) byId('timeline').querySelector('.event-handle')?.focus({ preventScroll: true });
+  }
+  byId('itineraryOrderDone').addEventListener('click', () => setItinerarySorting(false));
   byId('itineraryAdd').addEventListener('click', () => {
-    if (dragging) return;
-    if (isUnlocked()) openItinerary(null);
-    else openLock('itinerary', () => openItinerary(null));
+    if (!dragging) withPassphrase(() => openItinerary(null));
   });
   const timelineEl = byId('timeline');
   timelineEl.addEventListener('click', event => {
     const row = event.target.closest('.event.is-tappable');
     if (!row || event.target.closest('a, button')) return;
     const item = dayItems(activeDay()).find(other => other.id === row.dataset.item);
-    if (item) openItinerary(item);
+    if (item) showItineraryDetail(item);
   });
   timelineEl.addEventListener('keydown', event => {
     const row = event.target.closest?.('.event.is-tappable');
@@ -1970,7 +2006,7 @@
     }
   });
 
-  // —— 编辑: drag a row by its handle (or move it with the arrow keys); each drop saves the day's order ——
+  // —— 排序: drag a row by its handle (or move it with the arrow keys); each drop saves the day's order ——
   // A row without a clock time takes the part it was moved under, saved as that word (上午, 下午…).
   function orderTimes(day) {
     const items = dayItems(day), times = {};
