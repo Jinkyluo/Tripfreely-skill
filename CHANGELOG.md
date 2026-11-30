@@ -4,6 +4,27 @@
 
 ## 未发版
 
+### 2026-11-30 · Claude Code（Claude Opus 5.5）· 【draft 第 1 步】精简交付方式：去掉 Claude Artifact，本地文件只作预览
+
+- 按 `tools/draft-plan.md` 第 1 步做，只在 `draft` 分支上，打了标签 `draft-1`。
+- **去掉 Claude Artifact：**
+  - 删除 `assets/claude-ledger.js`、`references/publishing-claude.md`、`tests/claude-ledger.test.mjs`、`tests/mock-artifact-db.js`。
+  - `scripts/build.mjs` 去掉 `--claude`，现在传这个参数会直接报错。`assets/client.js` 去掉 `claude` 模式的两处分支。
+  - 已经发布的 Artifact 攻略照样能打开，但不能再更新。SKILL.md「已发布过的旅行」写明，要更新就用 Cloudflare 或 Sites 另发新链接。
+- **本地文件只作电脑预览和备份：**
+  - SKILL.md 的规划进度、执行清单、问卷、交付方式和推荐规则都改成以在线链接交付。问卷 3A 也改为在线发布，并写明「1 个人不写名单，2 个人以上必须写名单」。
+  - 两种在线方式都不可用时，照样生成攻略资料和本地文件，并告诉用户到能运行命令行的 agent 里发布，不提供其他替代方式。
+  - `references/planning-workflow.md`、`references/trip-format.md` 同步修改。
+- **「账单口令」统一改叫「旅行口令」：**
+  - 改了口令弹窗的标题和标签（`assets/template.html`）、服务端的两条提示（`assets/site-worker.mjs`，Cloudflare 和 Sites 共用，只改了文字）、组件预览，以及构建提示。
+  - 文档里也一起改了，包括 `references/publishing.md`（Sites，只改了两处叫法）。
+  - 运行时秘密的名字 `EXPENSE_PASSPHRASE` 没改。
+- **开发规则：** `AGENTS.md` 第 3 条改为「本地文件和在线版保持一致」，第 5 条和 `tools/release.mjs` 的测试清单去掉 claude-ledger。README 的目录、输出表和已知未验证也同步改了。
+- **测试：**
+  - `tests/build.test.mjs` 去掉 Claude 版构建的检查，新增 1 项：Artifact 相关文件已删除，网页里没有 claude 模式，`--claude` 会报错。共 64 项。`fetch-cover` 10 项。
+  - 手动构建本地、Sites、Cloudflare 三种输出：弹窗是「输入旅行口令」，服务端提示已经改好。
+- **未验证：** 没有在真实的 Cloudflare 或 Sites 上部署；iPhone 真机。
+
 ### 2026-11-30 · Claude Code（Claude Opus 5.5）· 【draft】写下草稿版方案
 
 - 新增 `tools/draft-plan.md`，记下用户已确认的决定：精简交付方式、4 种账单类型、统一多人账本、个人自定义分类、手机端行程编辑，以及开发顺序和验收场景。只在 `draft` 分支上有。

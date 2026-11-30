@@ -1210,7 +1210,6 @@
   }
 
   async function api(path, method = 'GET', payload) {
-    if (data.mode === 'claude') return window.travelClaudeLedger(path, method, payload);
     const response = await fetch(path, {
       method,
       credentials: 'same-origin',
@@ -2233,7 +2232,7 @@
   });
   window.addEventListener('online', refresh);
   window.addEventListener('focus', refresh);
-  if (data.mode === 'online' || data.mode === 'claude') setInterval(refresh, 12000);
+  if (data.mode === 'online') setInterval(refresh, 12000);
   renderItinerary();
   if (data.mode === 'gallery') {
     window.renderTravelGallery({

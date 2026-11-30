@@ -8,7 +8,7 @@
 
 ## 它做什么
 
-帮用户规划自由行，把行程整理成 `trip.json`，再生成手机版攻略网页。网页里有每日行程、多人记账和个人清单。攻略可以只出本地文件，也可以发布成在线链接，让同行人一起记账。
+帮用户规划自由行，把行程整理成 `trip.json`，再生成手机版攻略网页。网页里有每日行程、多人记账和个人清单。攻略发布成在线链接（Cloudflare 或 ChatGPT Sites），同行人凭链接和口令一起用；本地文件只用于电脑预览和备份。
 
 ## 目录
 
@@ -24,31 +24,28 @@ references/                 SKILL.md 按需读取的详细流程
   themes.md / note-theme.md   网页主题（只有笔记风格一个）
   publishing.md               发布到 ChatGPT Sites
   publishing-cloudflare.md    发布到创建者自己的 Cloudflare（通用）
-  publishing-claude.md        发布到 Claude Artifact
 scripts/build.mjs           构建脚本：trip.json → 网页 / 发布目录
 assets/
   template.html layout.css themes/plush-note.css fonts/   网页模板、样式、主题、字体
   client.js                 网页前端逻辑（行程、清单、记账）
   site-worker.mjs           在线版后端：Cloudflare Worker + D1，Sites 版和 Cloudflare 版共用
-  claude-ledger.js          Claude Artifact 版的账单适配层（改用 Artifact db）
   migrations/               D1 账单表结构
   gallery.*                 组件预览页
 tests/                      测试（见下文）
 tools/release.mjs           发版脚本（只给开发用，不进用户版）
 ```
 
-## 四种输出
+## 输出
 
 | 参数 | 产物 | 账单存在哪 | 同行人需要 |
 |---|---|---|---|
-| `--local guide.html` | 自包含 HTML | 各自浏览器的 localStorage | 收到文件即可 |
 | `--cloudflare dir` | Worker + D1 迁移 + `wrangler.json` | 创建者 Cloudflare 账号里的 D1 | 链接 + 口令，免注册 |
 | `--site dir` | Sites 发布目录（`.openai/hosting.json`） | ChatGPT Sites 的 D1 | 链接 + 口令，免注册 |
-| `--claude guide.html` | Artifact 页面 | Artifact db，`expenses/<日期>` | claude.ai 账号，并被逐个邀请 |
+| `--local guide.html` | 自包含 HTML，只用于电脑预览和备份 | 打开它的浏览器的 localStorage | 不交给同行人 |
 
-另有 `--gallery file.html`，生成组件预览页，用来检查主题。
+另有 `--gallery file.html`，生成组件预览页，用来检查主题。Claude Artifact 版（`--claude`）已在 draft 分支去掉。
 
-所有模式共用同一个 `client.js`，用 `data.mode` 区分：`local`、`online`（Sites 和 Cloudflare）、`claude`、`gallery`。在线版的账单请求都经过 `client.js` 里的 `api()`。`claude` 模式下，`api()` 把请求转给 `claude-ledger.js`，接口语义与 `site-worker.mjs` 一致：revision 冲突返回 409，重复提交同一笔是幂等的。
+所有模式共用同一个 `client.js`，用 `data.mode` 区分：`local`、`online`（Sites 和 Cloudflare）、`gallery`。在线版的账单请求都经过 `client.js` 里的 `api()`，由 `site-worker.mjs` 处理：revision 冲突返回 409，重复提交同一笔是幂等的。
 
 ## 开发流程
 
@@ -57,10 +54,6 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 
    ```bash
    node tests/build.test.mjs
-   ```
-
-   ```bash
-   node tests/claude-ledger.test.mjs
    ```
 
    ```bash
@@ -118,4 +111,3 @@ node tools/release.mjs v1.0 --agent "Claude Code"
 ## 已知未验证
 
 - Cloudflare 版只在 `wrangler dev --local` 里测过，还没在真实账号上部署过。没验证的有：`d1 create --update-config` 能否写回 `wrangler.json`、首次部署要选 `workers.dev` 子域名。
-- Claude Artifact 版只在模拟 db 上测过，还没真实发布过。没验证的有：未登录访客能否看到页面、免费账号能否被邀请记账。

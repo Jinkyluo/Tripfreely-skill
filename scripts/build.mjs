@@ -10,7 +10,6 @@ const { positionals, values } = parseArgs({
     local: { type: 'string' },
     gallery: { type: 'string' },
     site: { type: 'string' },
-    claude: { type: 'string' },
     cloudflare: { type: 'string' },
     cover: { type: 'string' },
     icon: { type: 'string' },
@@ -338,8 +337,8 @@ function render({ template, client, layout, theme, trip, mode, cover, icon }) {
 }
 
 async function main() {
-  if (positionals.length !== 1 || (!values.local && !values.site && !values.gallery && !values.claude && !values.cloudflare)) {
-    throw new Error('用法：node build.mjs trip.json [--local guide.html] [--gallery components.html] [--site site-directory] [--claude claude-guide.html] [--cloudflare cloudflare-directory] [--cover cover.jpg] [--icon icon.png] [--theme plush-note]');
+  if (positionals.length !== 1 || (!values.local && !values.site && !values.gallery && !values.cloudflare)) {
+    throw new Error('用法：node build.mjs trip.json [--local guide.html] [--gallery components.html] [--site site-directory] [--cloudflare cloudflare-directory] [--cover cover.jpg] [--icon icon.png] [--theme plush-note]');
   }
 
   const [raw, template, client, layout, cover, icon] = await Promise.all([
@@ -362,8 +361,8 @@ async function main() {
     const caption = string(photo.caption, 'days[].photo.caption', 100, true);
     day.photo = { src: await imageData(resolve(dirname(resolve(positionals[0])), path), 350 * 1024), alt, caption };
   }));
-  if (!trip.ledger && (values.site || values.cloudflare || values.claude)) {
-    console.warn('提示：这趟攻略没有账单（ledger: false），在线发布只用来分享链接，不需要设置账单口令和数据库。');
+  if (!trip.ledger && (values.site || values.cloudflare)) {
+    console.warn('提示：这趟攻略没有账单（ledger: false），在线发布只用来分享链接，不需要设置旅行口令和数据库。');
   }
   const page = { template, client, layout, theme, trip, cover, icon };
   if (values.gallery) {
@@ -378,14 +377,6 @@ async function main() {
     const target = resolve(values.local);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, render({ ...page, mode: 'local' }));
-    console.log(target);
-  }
-  if (values.claude) {
-    // Claude Artifact 版：账单读写走 Artifact db（发布时声明 capabilities: {db: {}}）。
-    const target = resolve(values.claude);
-    const adapter = await readFile(resolve(root, 'assets/claude-ledger.js'), 'utf8');
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, render({ ...page, mode: 'claude', client: adapter + '\n' + client }));
     console.log(target);
   }
   if (values.cloudflare) {

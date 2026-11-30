@@ -6,16 +6,12 @@
 
 1. **先看记录再动手。** 动 CHANGELOG 里最近改过的文件前，先读那条记录，别把别人的改动当成错误改回去。
 2. **不擅自改别的平台的流程。** `references/publishing.md`（ChatGPT Sites）只在用户明确要求时修改。Cloudflare 版和 Sites 版共用 `assets/site-worker.mjs` 和 `assets/migrations/`，改动这两处会同时影响两个平台，必须先说明影响。
-3. **四种输出保持一致。** 改了 `client.js` 的账单行为，就要检查 `local`、`online`、`claude` 三种模式都还对。改了账单接口语义，就要同时改 `site-worker.mjs` 和 `claude-ledger.js`。
+3. **本地文件和在线版保持一致。** 改了 `client.js` 的账单行为，就要检查 `local`、`online` 两种模式都还对。Cloudflare 版和 Sites 版用同一个 `online` 模式和同一个 `site-worker.mjs`，改了账单接口语义，两个平台会一起变。
 4. **保持 SKILL.md 平台中立。** SKILL.md 会被不同平台的 agent 读到。判断平台靠「有没有某个工具或能力」，不要写成只有某个平台才懂的说法。每种交付方式都要写清同行人需要什么。
 5. **改完必须跑测试：**
 
    ```bash
    node tests/build.test.mjs
-   ```
-
-   ```bash
-   node tests/claude-ledger.test.mjs
    ```
 
    ```bash
@@ -25,7 +21,7 @@
    新功能要补对应的测试。
 6. **改完必须记 CHANGELOG。** 在「未发版」下按日期加一条，写上你是哪个 agent、改了什么、测了什么、还没验证什么。没有验证过的不要写成「已完成」。
 7. **不动版本号，不打包。** 只有用户明确要求发版时，才运行 `node tools/release.mjs vX.Y --agent "<你是谁>"`。不要手动改 `VERSION.txt`，也不要手动打 zip。发版规则见 README 的「发版」。
-8. **不把密钥写进文件。** 账单口令、会话密钥、API 令牌都不写进这个目录。测试用的口令只放在临时目录。
+8. **不把密钥写进文件。** 旅行口令、会话密钥、API 令牌都不写进这个目录。测试用的口令只放在临时目录。
 9. **一次只让一个 agent 改。** 两个 agent 同时改同一个工作目录会互相覆盖。开始前运行 `git status`：有别人没提交的改动，先停下来问用户。
 10. **新文件放对位置。** 运行时要用的放进 `assets/`、`references/`、`scripts/`，只有这些目录和 `SKILL.md`、`VERSION.txt` 会进用户版；开发用的放进 `tests/` 或 `tools/`。
 11. **不改文件夹和 zip 的名字。** 开发版文件夹固定叫 `travel-guide-dev`，用户版 zip 由发版脚本命名为 `travel-guide-release-vX.Y.zip`，规则见 README「发版」。

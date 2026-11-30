@@ -1,23 +1,25 @@
-// 构建回归测试：五种输出都能生成，Worker 语法正确，Cloudflare 重建保留数据库 ID。运行：node tests/build.test.mjs
+// 构建回归测试：四种输出（本地、组件预览、Sites、Cloudflare）都能生成，Worker 语法正确，Cloudflare 重建保留数据库 ID。运行：node tests/build.test.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const build = (...args) => execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(root, 'references/example.json'), ...args], { stdio: 'pipe' });
+const buildError = (...args) => { try { build(...args); return ''; } catch (error) { return String(error.stderr || error.message); } };
 const out = await mkdtemp(join(tmpdir(), 'travel-guide-test-'));
 let ok = 0;
 const check = (condition, message) => { if (!condition) throw new Error('FAIL ' + message); ok++; console.log('ok', message); };
 try {
-  build('--local', join(out, 'local.html'), '--gallery', join(out, 'gallery.html'), '--claude', join(out, 'claude.html'),
+  build('--local', join(out, 'local.html'), '--gallery', join(out, 'gallery.html'),
     '--site', join(out, 'site'), '--cloudflare', join(out, 'cf'));
   const mode = async file => (await readFile(join(out, file), 'utf8')).match(/"mode":"([a-z]+)"/)?.[1];
   check(await mode('local.html') === 'local', '本地版 mode=local');
   check(await mode('gallery.html') === 'gallery', '组件预览 mode=gallery');
-  const claude = await readFile(join(out, 'claude.html'), 'utf8');
-  check(claude.includes('"mode":"claude"') && claude.includes('window.travelClaudeLedger ='), 'Claude 版注入账单适配层');
+  check(!existsSync(join(root, 'assets/claude-ledger.js')) && !existsSync(join(root, 'references/publishing-claude.md')) && !(await readFile(join(root, 'assets/client.js'), 'utf8')).includes("'claude'")
+    && /未知参数|Unknown option/.test(buildError('--claude', join(out, 'claude.html'))), '已去掉 Claude Artifact 交付方式');
   for (const dir of ['site', 'cf']) {
     execFileSync(process.execPath, ['--check', join(out, dir, 'worker/index.js')]);
     check(true, dir + ' Worker 语法正确');
@@ -30,7 +32,7 @@ try {
   await writeFile(configPath, JSON.stringify(config));
   build('--cloudflare', join(out, 'cf'));
   check((await readFile(configPath, 'utf8')).includes('keep-me'), 'Cloudflare 重建保留 database_id');
-  // 账单口令：90 天有效，使用时滑动续期（一天最多续一次），改口令后旧登录失效
+  // 旅行口令：90 天有效，使用时滑动续期（一天最多续一次），改口令后旧登录失效
   {
     const worker = (await import(join(out, 'cf/worker/index.js') + '?t=' + Date.now())).default;
     const env = { EXPENSE_SESSION_KEY: 'k'.repeat(40), EXPENSE_PASSPHRASE: 'test-passphrase-123', DB: { prepare: () => ({ all: async () => ({ results: [] }) }) } };
@@ -85,8 +87,8 @@ try {
     && client.includes("toast('请先选择分类');") && (client.match(/askCategory\(\);/g) || []).length === 2 && client.includes("forEach(input => { input.checked = false; })"), '记一笔的分类是六个带图标的单选（含玩乐），没有默认值，不选不能保存，再记一笔也要重新选');
   {
     const list = source => JSON.stringify(source.match(/\[('住宿'[^\]]*)\]/)[1].match(/'[^']+'/g));
-    const worker = await readFile(join(root, 'assets/site-worker.mjs'), 'utf8'), claudeLedger = await readFile(join(root, 'assets/claude-ledger.js'), 'utf8');
-    check(list(client) === JSON.stringify(["'住宿'", "'交通'", "'餐饮'", "'玩乐'", "'购物'", "'其他'"]) && list(worker) === list(client) && list(claudeLedger) === list(client), '网页、Worker、Claude 账单的分类一致，有玩乐');
+    const worker = await readFile(join(root, 'assets/site-worker.mjs'), 'utf8');
+    check(list(client) === JSON.stringify(["'住宿'", "'交通'", "'餐饮'", "'玩乐'", "'购物'", "'其他'"]) && list(worker) === list(client) , '网页和 Worker 的分类一致，有玩乐');
   }
   // 自定义分类：只存本机、最多 2 个（共 8 个），只给本地版和 AA 的个人开销用；账单按分类时不漏掉
   {

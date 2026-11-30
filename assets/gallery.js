@@ -165,7 +165,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   inlineForm.querySelector('form').addEventListener('submit',e=>{e.preventDefault();showToast()});
   inlineForm.querySelector('.expense-modal-close').addEventListener('click',()=>inlineForm.querySelector('form').reset());
   const demoButtons=el('div','gallery-demo-actions');
-  for(const [name,fn] of [['记一笔',()=>openDialog(addModal)],['账单口令',()=>openDialog(lockModal)],['提示消息',showToast]]){
+  for(const [name,fn] of [['记一笔',()=>openDialog(addModal)],['旅行口令',()=>openDialog(lockModal)],['提示消息',showToast]]){
     const button=el('button','expense-btn'+(name==='记一笔'?' primary':''),name);button.type='button';button.addEventListener('click',fn);demoButtons.append(button);
   }
   dayCard.querySelector('#expenseAddBtn').addEventListener('click',()=>openDialog(addModal));

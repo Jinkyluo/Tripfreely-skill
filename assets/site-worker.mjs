@@ -167,7 +167,7 @@ async function saveExpenses(db, body) {
 
 async function unlock(request, env) {
   const input = (await readJson(request))?.passphrase;
-  if (typeof input !== 'string' || input.length > 200 || !input.length) return failure(400, '请输入账单口令。');
+  if (typeof input !== 'string' || input.length > 200 || !input.length) return failure(400, '请输入旅行口令。');
   const key = await signatureKey(env);
   const expected = await signingProof(key, 'unlock:' + env.EXPENSE_PASSPHRASE);
   if (!await crypto.subtle.verify('HMAC', key, expected, encoder.encode('unlock:' + input))) {
@@ -196,7 +196,7 @@ async function handleApi(request, env, url) {
   }
   if (url.pathname !== '/api/expenses') return failure(404, '页面不存在。');
   const expiry = await isAuthorized(request, env);
-  if (!expiry) return failure(401, '请输入本次旅行的账单口令。');
+  if (!expiry) return failure(401, '请输入本次旅行的口令。');
   const response = await handleLedger(request, env, method);
   const now = Math.floor(Date.now() / 1000);
   if (response.ok && expiry - now < sessionSeconds - renewAfterSeconds) {
