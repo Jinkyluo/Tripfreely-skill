@@ -131,7 +131,7 @@ try {
       && after(d28, '10:00') === null && after(d28, '12:00') === 'd0'
       && placeHint(autoPlace(d26, '15:30')) === '将排在「Malibu 海边」之后，是当天最后一条' && placeHint(autoPlace(day(['09:00', '早餐']), '08:00')) === '将排在当天第一条，在「早餐」之前',
       '行程排序只看具体时间：排在时间不晚于它的最后一条后面，都比它晚就排在最早那条前面；没写具体时间或当天没有写时间的，加到最后');
-    check(local.includes('<div class="itinerary-actions" id="itineraryActions" hidden><button class="expense-add itinerary-add" id="itineraryAdd" type="button">＋ 新增行程</button><button class="itinerary-order" id="itineraryOrder" type="button">调整顺序</button></div>')
+    check(local.includes('<div class="itinerary-actions" id="itineraryActions" hidden><button class="expense-add itinerary-add" id="itineraryAdd" type="button">＋ 新增行程</button><button class="itinerary-order" id="itineraryOrder" type="button">排序</button></div>')
       && /<span class="add-row-label">事项<\/span><input id="itinWhat"[\s\S]*?<span class="add-row-label">时间<\/span><input id="itinWhen" type="text" autocomplete="off"[^>]*placeholder="选填，例如 17:00 到达"/.test(local)
       && !/id="itinWhen"[^>]*type="time"/.test(local) && !local.includes('id="itinSpot"') && local.includes('<p class="itin-foot">保存后，所有打开链接的人都能看到</p>')
       && local.includes('<input type="radio" name="itinNav" value="search" checked><span>按事项名搜索</span>') && local.includes('<input type="radio" name="itinNav" value="none"><span>无需导航</span>')
@@ -141,10 +141,17 @@ try {
       && client.includes("body = { dayId, item: { id: itinEditing.id, ...item }, after: place ? place.after : others.at(-1)?.id ?? null };")
       && client.includes("if (purpose === 'itinerary') byId('expenseLockWho').hidden = true;") && client.includes("const chosen = multi && forLedger ?")
       && client.includes("window.addEventListener('pointerup', end);") && client.includes("api('/api/itinerary/order', 'PUT', { dayId: ordering.dayId, revision: ordering.revision, order: ordering.ids })"),
-      '在线版点一行打开行程卡片：事项在前，时间选填、显示成胶囊；导航二选一（按事项名搜索 / 无需导航）；本地版不能改；口令框从行程进入时不问你是谁；调整顺序一次保存');
+      '在线版点一行打开行程卡片：事项在前，时间选填、显示成胶囊；导航二选一（按事项名搜索 / 无需导航）；本地版不能改；口令框从行程进入时不问你是谁；排序一次保存');
+    const nameSrc = client.slice(client.indexOf('  function placeName'), client.indexOf('\n  }\n', client.indexOf('  function placeName')) + 4);
+    const placeName = new Function(nameSrc + '; return placeName;')();
+    const names = { 'A 餐厅吃午饭': 'A 餐厅', '麦当劳吃午饭': '麦当劳', '去外滩看夜景': '外滩', "Lunch at Joe's Diner": "Joe's Diner", 'Solvang 小镇': 'Solvang 小镇',
+      '鼎泰丰午餐': '鼎泰丰', '扬州炒饭': '扬州炒饭', '星巴克喝咖啡': '星巴克', '午饭': '午饭', '参观故宫博物院（提前预约）': '故宫博物院' };
+    check(Object.entries(names).every(([title, place]) => placeName(title) === place) && !local.includes('itinNavPreview') && client.includes("return navigationTarget(day, title) || placeName(title);"),
+      '按事项名搜索时只搜地名：去掉前面的「去、参观」和后面的「吃午饭、看夜景」，剩不下地名就用整个事项名；卡片里不显示搜索词');
+    check(local.includes(':root .navpin::after{content:"导航 ↗";font-size:12px}') && local.includes('<span>导航 <b aria-hidden="true">↗</b></span>'), '所有导航按钮都是「导航 ↗」');
     check(/\.timeline\.is-ordering\{padding-left:0\}/.test(local) && /\.timeline\.is-ordering \.event::before,\.timeline\.is-ordering \.event::after\{display:none\}/.test(local)
       && /\.timeline-col\{align-self:start;min-width:0;padding:20px 18px 18px;[^}]*background:var\(--paper\)/.test(local) && /\.timeline\.is-ordering \.event\{[^}]*background:var\(--bg\)/.test(local) && local.includes('@media(max-width:780px){.travel-cards{gap:16px}.head{margin-bottom:16px}.day-photo{margin-bottom:16px}.timeline-col{margin-bottom:16px}}') && local.includes('#itineraryBackdrop .itin-sheet.is-viewing .itin-form{display:none}'),
-      '行程放在一张白色卡片里，手机上各卡片间距都是 16px，调整顺序时每条是独立的浅灰卡片；没解锁时卡片只显示详情，不显示表单（手机上也是）');
+      '行程放在一张白色卡片里，手机上各卡片间距都是 16px，排序时每条是独立的浅灰卡片；没解锁时卡片只显示详情，不显示表单（手机上也是）');
   }
   check(local.includes('--card-shadow: none;') && local.includes('filter:drop-shadow(0 0 .6px rgba(46,41,38,.2))}')
     && /--modal-shadow: 0 18px 40px/.test(local) && /--receipt-shadow: 0 1px 2px/.test(local), '页面卡片没有阴影，交通票只留细轮廓，浮层和小票保留阴影');

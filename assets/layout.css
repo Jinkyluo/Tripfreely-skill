@@ -98,7 +98,7 @@ html.nav-pinned body::before{opacity:1}
 .event.is-tappable:active{background:rgba(46,41,38,.05)}
 .event.is-tappable::before,.event.is-tappable:not(:last-child)::after{left:calc(var(--rail-offset) + 10px)}
 .event.is-tappable:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
-/* The day's items sit in one white card, like 住宿 and 当日提示; 新增 and 调整顺序 are at its foot. */
+/* The day's items sit in one white card, like 住宿 and 当日提示; 新增 and 排序 are at its foot. */
 .timeline-col{align-self:start;min-width:0;padding:20px 18px 18px;border:var(--card-border);border-radius:var(--card-radius);background:var(--paper);box-shadow:var(--card-shadow)}
 .timeline-col .timeline{margin-bottom:0}
 .itinerary-actions{display:flex;align-items:center;gap:12px;margin:18px 0 0}
@@ -108,8 +108,8 @@ html.nav-pinned body::before{opacity:1}
 .itinerary-actions.is-ordering button{flex:1;min-height:46px}
 .itinerary-conflict{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FFF4E0;color:#8A5A12;font-size:13px;line-height:1.5}
 .itinerary-conflict[hidden]{display:none}
-/* 调整顺序: rows stop opening, the 导航 pill gives way to a drag handle; only the handle drags, so the page scrolls. */
-/* 调整顺序: the rail goes away and each item becomes its own card, so a lifted card carries everything with it. */
+/* 排序: rows stop opening, the 导航 pill gives way to a drag handle; only the handle drags, so the page scrolls. */
+/* 排序: the rail goes away and each item becomes its own card, so a lifted card carries everything with it. */
 .timeline.is-ordering{padding-left:0}
 .timeline.is-ordering .event{cursor:default;margin:0 0 8px;padding:10px 8px 10px 14px;background:var(--bg);border-radius:14px}
 .timeline.is-ordering .event:last-child{margin-bottom:0}
@@ -141,8 +141,6 @@ html.nav-pinned body::before{opacity:1}
 .itin-nav-row{align-items:flex-start!important;padding:11px 0!important}
 .itin-nav-row .add-row-label{padding-top:6px}
 .itin-nav-choice{flex:1;min-width:0}
-.itin-nav-preview{margin:8px 0 0;font-size:12px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
-.itin-nav-preview[hidden]{display:none}
 .itin-foot{margin:16px 0 0;font-size:12px;color:var(--muted);text-align:center}
 .itin-sheet .expense-modal-actions{margin-top:12px}
 .itin-save{width:100%}
@@ -174,7 +172,7 @@ main{width:92vw;padding:27px 0 46px}
 .navlink{width:100%;justify-content:space-between;gap:12px}
 .stop.navlink{width:auto;justify-content:flex-start}
 .navpin{font-size:0!important;opacity:1;background:var(--dark);color:var(--on-dark);border-radius:999px;min-width:46px;height:30px;padding:0 10px;font-weight:700}
-.navpin:after{content:"导航";font-size:11px;letter-spacing:.02em}
+.navpin:after{content:"导航 ↗";font-size:11px;letter-spacing:.02em}
 .stop.navlink .navpin{min-width:40px;height:26px;padding:0 8px}
 .stop.navlink .navpin:after{font-size:10px}
 .activity .navlink{min-height:var(--activity-height)}

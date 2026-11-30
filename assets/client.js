@@ -633,7 +633,7 @@
   const itineraryKey = 'travel-guide-itinerary-v1:' + data.trip.id;
   const unlockedKey = 'travel-guide-unlocked-v1:' + data.trip.id;
   let webItinerary = itineraryEditable ? cachedItinerary() : {};
-  // While 调整顺序 is open: the day, its item IDs in the new order and the revision they were read at.
+  // While 排序 is open: the day, its item IDs in the new order and the revision they were read at.
   let ordering = null;
   function cachedItinerary() {
     try {
@@ -696,6 +696,17 @@
     return item.place || navigationTarget(day, item.title) || '';
   }
   const timeChip = item => item.time ? `<span class="time-chip">${html(item.time)}</span>` : '';
+  // The place in an item name, for the map search: 「A 餐厅吃午饭」→ A 餐厅,「去外滩看夜景」→ 外滩,「Lunch at Joe's」→ Joe's.
+  // Drops a leading 去 / 前往 / 参观…, a trailing meal or activity and anything in brackets; keeps the whole name when
+  // nothing is left, so a name that is already a place (Solvang 小镇) is searched as it is.
+  function placeName(title) {
+    const name = title.replace(/[（(][^）)]*[）)]/g, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/^(?:(?:lunch|dinner|breakfast|brunch|coffee|drinks)\s+(?:at|@)\s+|(?:visit|go to)\s+)/i, '')
+      .replace(/^(?:先去|再去|去|前往|到|在|逛逛|逛|参观|游览|打卡|探访)\s*/, '')
+      .replace(/\s*(?:(?:吃|享用|品尝|来顿)?(?:早饭|早餐|午饭|午餐|晚饭|晚餐|下午茶|宵夜|夜宵)|吃饭|喝咖啡|喝茶|(?:看|赏)(?:日落|日出|夜景|海景|风景|表演|演出|展览|烟花)|逛街|购物|散步|拍照|打卡|休息|观光|游览|参观|闲逛|泡温泉|徒步)$/, '')
+      .replace(/\s*(?:吃|喝|看|逛|买)$/, '').trim();
+    return name.length >= 2 ? name : title;
+  }
   function placeHint(place) {
     const name = item => `「${item.title}」`;
     if (!place.prev && !place.next) return '';
@@ -1749,7 +1760,6 @@
       const nav = !item || itemTarget(day, item) ? 'search' : 'none';
       itinSheet.querySelector(`input[name="itinNav"][value="${nav}"]`).checked = true;
       updateItineraryHint();
-      updateNavPreview();
     }
     const firstShow = !itinerarySheetOpen();
     modal(itinBackdrop, true, viewing ? byId('itineraryUnlock') : item ? null : itinFields.title);
@@ -1769,23 +1779,18 @@
       const others = dayItems(itineraryDay()).filter(item => item.id !== itinEditing.id);
       const place = autoPlace(others, time);
       if (place) text = placeHint(place);
-      else if (itinEditing.isNew) text = others.length ? '会加到当天最后，保存后可以用「调整顺序」移动' : '';
-      else text = '这一条的位置不变，可以用「调整顺序」移动';
+      else if (itinEditing.isNew) text = others.length ? '会加到当天最后，保存后可以用「排序」移动' : '';
+      else text = '这一条的位置不变，可以用「排序」移动';
     }
     hint.hidden = !text;
     hint.querySelector('span').textContent = text;
   }
-  // What 导航 will search: the item's own place while its name is unchanged, else the day's keywords, else the name.
+  // What 导航 will search: the item's own place while its name is unchanged, else the day's keywords, else the place
+  // taken out of the name.
   function navSearchTarget() {
     const day = itineraryDay(), original = itinEditing.original, title = itinFields.title.value.trim();
     if (original && title === original.title && typeof original.place === 'string' && original.place) return original.place;
-    return navigationTarget(day, title) || title;
-  }
-  function updateNavPreview() {
-    const preview = byId('itinNavPreview');
-    const target = itinNav() === 'search' ? navSearchTarget() : '';
-    preview.hidden = !target;
-    preview.textContent = target ? '导航时搜索：' + target : '';
+    return navigationTarget(day, title) || placeName(title);
   }
   // A failed save keeps the card and what was typed. 401: ask for the passphrase on top, then the person saves
   // again. 409: the day changed elsewhere; show it and save again on purpose to overwrite.
@@ -1846,12 +1851,10 @@
     sendItinerary(itinEditing.isNew ? 'POST' : 'PUT', '/api/itinerary', body, () => {
       closeItinerary();
       renderItinerary();
-      toast(placedLast ? '已加到当天最后，可以用「调整顺序」移动' : '已保存');
+      toast(placedLast ? '已加到当天最后，可以用「排序」移动' : '已保存');
     });
   });
   itinFields.time.addEventListener('input', updateItineraryHint);
-  itinFields.title.addEventListener('input', updateNavPreview);
-  itinSheet.querySelectorAll('input[name="itinNav"]').forEach(input => input.addEventListener('change', updateNavPreview));
   for (const input of Object.values(itinFields)) {
     input.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.isComposing) return;
@@ -1898,7 +1901,7 @@
     }
   });
 
-  // —— 调整顺序: drag a row by its handle (or move it with the arrow keys), then save the whole day at once ——
+  // —— 排序: drag a row by its handle (or move it with the arrow keys), then save the whole day at once ——
   function startOrdering() {
     const day = activeDay();
     ordering = { dayId: day.id, ids: dayItems(day).map(item => item.id), revision: webItinerary[day.id]?.revision ?? 0 };

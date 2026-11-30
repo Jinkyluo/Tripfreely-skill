@@ -87,16 +87,16 @@ try {
 
   const revision = moved.body.day.revision;
   check((await call('/api/itinerary/order', 'PUT', { dayId: day2, revision: revision - 1, order: ['d0', hex(1), 'd1'] }, cookie)).status === 409
-    && (await call('/api/itinerary/order', 'PUT', { dayId: day2, revision, order: ['d0', 'd1'] }, cookie)).status === 409, '调整顺序时版本或条目对不上就冲突');
+    && (await call('/api/itinerary/order', 'PUT', { dayId: day2, revision, order: ['d0', 'd1'] }, cookie)).status === 409, '排序时版本或条目对不上就冲突');
   const ordered = await call('/api/itinerary/order', 'PUT', { dayId: day2, revision, order: ['d0', hex(1), 'd1'] }, cookie);
-  check(ordered.status === 200 && JSON.stringify(titles(ordered)) === JSON.stringify(['取车并前往市区', '咖啡', 'Griffith Observatory']), '调整顺序一次保存整天');
+  check(ordered.status === 200 && JSON.stringify(titles(ordered)) === JSON.stringify(['取车并前往市区', '咖啡', 'Griffith Observatory']), '排序一次保存整天');
 
   const removed = await call('/api/itinerary', 'PUT', { dayId: day2, id: hex(1), v: 1, delete: true }, cookie);
   const removedAgain = await call('/api/itinerary', 'PUT', { dayId: day2, id: hex(1), v: 1, delete: true }, cookie);
   check(removed.status === 200 && removed.body.day.items.length === 2 && removedAgain.status === 200 && removedAgain.body.day.revision === removed.body.day.revision, '删除一条，重复删除不报错');
 
   const fresh = await call('/api/itinerary/order', 'PUT', { dayId: trip.days[2].id, revision: 0, order: ['d1', 'd0'] }, cookie);
-  check(fresh.status === 200 && fresh.body.day.revision === 1 && fresh.body.day.items[0].time === '14:00', '没改过的一天也能直接调整顺序');
+  check(fresh.status === 200 && fresh.body.day.revision === 1 && fresh.body.day.items[0].time === '14:00', '没改过的一天也能直接排序');
   const full = trip.days[3].id;
   for (let n = 0; n < 38; n++) await call('/api/itinerary', 'POST', { dayId: full, item: { id: hex(100 + n), time: '晚上', title: '第 ' + n + ' 条' }, after: 'd1' }, cookie);
   check((await call('/api/itinerary', 'POST', { dayId: full, item: { id: hex(200), time: '晚上', title: '第 41 条' }, after: null }, cookie)).status === 409, '每天最多 40 条');

@@ -273,7 +273,7 @@ async function handleItinerary(request, env, url, method) {
     return changeItinerary(env.DB, body.dayId, day => {
       const byId = new Map(day.items.map(item => [item.id, item]));
       if (day.revision !== body.revision || body.order.length !== byId.size || new Set(body.order).size !== byId.size
-          || body.order.some(id => !byId.has(id))) return itineraryConflict('这一天刚被别人改过，已刷新，请重新调整顺序。', day);
+          || body.order.some(id => !byId.has(id))) return itineraryConflict('这一天刚被别人改过，已刷新，请重新排序。', day);
       return { items: body.order.map(id => byId.get(id)) };
     });
   }
