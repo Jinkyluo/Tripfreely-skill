@@ -138,7 +138,7 @@ try {
   }
   check(/<div class="expense-modal-backdrop sheet is-hidden" id="expenseModalBackdrop">/.test(local) && /<div class="expense-modal-backdrop sheet is-hidden" id="mapPicker">/.test(local)
     && /\.expense-modal-backdrop\.sheet\{place-items:end stretch/.test(local) && client.includes('function liftSheets('), '记一笔和选地图在手机上从底部弹出，键盘弹出时上移');
-  check(/<button class="expense-modal-back" id="expenseBackBtn"[\s\S]*?<h3 id="expenseModalTitle">记一笔<\/h3><p id="expenseModalDate"><\/p><button class="expense-modal-delete" id="expenseDeleteBtn"[\s\S]*?<button class="expense-modal-close" id="expenseCancelBtn" type="button" aria-label="关闭">×<\/button><\/div>/.test(local)
+  check(/<button class="expense-modal-back" id="expenseBackBtn"[\s\S]*?<h3 id="expenseModalTitle">记一笔<\/h3><p id="expenseModalDate"><\/p><button class="expense-modal-delete" id="expenseDeleteBtn"[\s\S]*?<button class="expense-modal-close" id="expenseCancelBtn" type="button" aria-label="关闭"><svg class="line-icon"[^>]*><path d="M6 6l12 12M18 6 6 18"\/><\/svg><\/button><\/div>/.test(local)
     && /\.add-sheet\.is-editing \.expense-modal-head h3,\.add-sheet\.is-editing \.expense-modal-close,\.add-sheet\.is-editing \.key-more\{display:none\}/.test(local)
     && /<button class="key key-done" type="submit" value="done">完成<\/button>[\s\S]*?<button class="key key-more" id="expenseAddMoreBtn" type="submit" value="more">再记一笔<\/button><\/div><\/form>/.test(local)
     && client.includes("event.submitter?.value === 'more'"), '记一笔右上角关闭，键盘里有完成和再记一笔，回车是完成');

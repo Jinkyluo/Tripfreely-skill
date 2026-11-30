@@ -279,8 +279,10 @@ main{width:92vw;padding:27px 0 46px}
 .expense-modal h3{margin:0 0 6px;font-size:22px}
 /* Close sits in the card's top-right corner; the bottom row is for saving (再记一笔 keeps the sheet open). */
 .expense-modal-head{position:relative;padding-right:44px}
-.expense-modal-close{position:absolute;top:0;right:0;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--soft-hover,rgba(46,41,38,.06));color:var(--ink);font:inherit;font-size:22px;line-height:1;cursor:pointer}
-.expense-modal-close:hover{background:var(--line,rgba(46,41,38,.1))}
+/* A bare line ×, drawn as an icon so it sits dead centre; no fill, so the sheet header stays clean. */
+.expense-modal-close{position:absolute;top:-2px;right:-8px;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
+.expense-modal-close .line-icon{width:22px;height:22px}
+.expense-modal-close:hover{color:var(--ink)}
 .expense-modal-close:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 .expense-modal p{margin:0 0 16px;font-size:13px;color:var(--muted)}
 .expense-form,.expense-form-fields{display:grid;gap:12px}
@@ -291,14 +293,15 @@ main{width:92vw;padding:27px 0 46px}
 .add-sheet .expense-modal-head p{display:none}
 :root .add-sheet .expense-modal-head h3{margin:0;font-size:19px;line-height:1.3}
 .add-sheet .expense-form-fields{gap:12px}
+/* Six tiles a size down from the old five, so each keeps some air around it. */
 .category-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 /* Six tiles fit one row from 375px; narrower phones shrink the icons instead of wrapping. */
-@media(max-width:359px){.category-grid{gap:4px}.category-grid .cat-icon{width:40px;height:40px;border-radius:12px}}
+@media(max-width:359px){.category-grid{gap:4px}.category-grid .cat-icon{width:38px;height:38px;border-radius:11px}}
 .category-grid label{position:relative;display:block}
 .category-grid input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
 .cat-tile{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--muted);font-weight:500}
-.cat-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(46,41,38,.06);color:var(--ink);transition:background-color 160ms ease,color 160ms ease}
-.cat-icon .line-icon{width:22px;height:22px}
+.cat-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:rgba(46,41,38,.06);color:var(--ink);transition:background-color 160ms ease,color 160ms ease}
+.cat-icon .line-icon{width:20px;height:20px}
 .category-grid input:checked+.cat-tile{color:var(--ink)}
 .category-grid input:checked+.cat-tile .cat-icon{background:var(--dark);color:var(--on-dark)}
 .category-grid input:focus-visible+.cat-tile .cat-icon{outline:2px solid var(--field-focus);outline-offset:2px}
@@ -307,14 +310,15 @@ main{width:92vw;padding:27px 0 46px}
 @keyframes cat-missing{0%,60%{background:#fbe9e4;box-shadow:0 0 0 1.5px var(--alert-ink)}100%{background:rgba(46,41,38,.06);box-shadow:none}}
 @media(prefers-reduced-motion:reduce){.category-grid.is-missing .cat-icon{animation:none;box-shadow:0 0 0 1.5px var(--alert-ink)}}
 .add-rows{border:var(--card-border);border-radius:16px;padding:0 14px}
-.add-row{display:flex!important;align-items:center;gap:12px;min-height:48px;margin:0;padding:0;border:0;font-size:14px!important;font-weight:400!important;color:var(--ink)!important}
+.add-row{display:flex!important;align-items:center;gap:12px!important;min-height:48px;margin:0;padding:0;border:0;font-size:14px!important;font-weight:400!important;color:var(--ink)!important}
 /* A divider only between visible rows, so a hidden owner row leaves no stray line under 项目. */
 .add-row+.add-row:not([hidden]){border-top:1px solid var(--line)}
 .add-row[hidden]{display:none!important}
 .add-row-label{flex:none;width:30px;padding:0;color:var(--muted);font-size:13px}
 .expense-form .add-row input{flex:1;min-width:0;min-height:44px!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;outline:none;font-size:15px}
 .expense-form .add-row input:focus{outline:none!important;background:none!important}
-.owner-choice{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+/* Options start where the 项目 text starts, so both rows read label → value from the same edge. */
+.owner-choice{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start}
 .owner-choice label{position:relative;display:block}
 .owner-choice input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
 .owner-choice span{display:block;padding:6px 12px;border:1px solid var(--line-strong,rgba(46,41,38,.18));border-radius:999px;font-size:13px;white-space:nowrap}
