@@ -159,9 +159,10 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
     const demo=sampleMulti();
     const owner=el('div','expense-day-card');owner.innerHTML=`<div class="expense-list">${demo.list}</div><p class="expense-me">记账人 <strong>Ron</strong> ·<button type="button">切换</button></p>`;
     const settle=el('div','bill-receipt');settle.innerHTML=demo.settle;
-    tile(expenses,'多人账单：归属、记账人与结算（第二部分，可展开收起）','expense-owner / bill-settle',[owner,settle],'wide');
+    tile(expenses,'多人 AA：归属、记账人与结算（第二部分，可展开收起）','expense-owner / bill-settle',[owner,settle],'wide');
+    const book=el('div','expense-day-card');book.innerHTML=`<div class="expense-list">${demo.bookList}</div><p class="expense-me">记账人 <strong>Ron</strong> ·<button type="button">切换</button></p>`;
     const logger=el('div','bill-receipt');logger.innerHTML=demo.logger;
-    tile(expenses,'多人一本账：各人记账合计（不分摊，第二部分）','bill-settle',[logger]);
+    tile(expenses,'多人一本账：「X 记」与各人记账合计（不分摊，第二部分）','expense-owner / bill-settle',[book,logger],'wide');
   }
   tile(expenses,'悬浮返回与导出菜单','bill-fab / bill-export-menu',[fab]);
   const pngStage=tile(expenses,'导出的 PNG 长图','canvas → png',[pngImage]);

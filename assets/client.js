@@ -2873,16 +2873,19 @@
           { name: '门票', category: '其他', cents: 20000, by: 'Jack' },
           { name: '按摩', category: '其他', cents: 8000, personal: true },
         ].map(row => ({ ...row, day }));
-        const list = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
-          <span class="expense-category">${html(row.category)}</span><span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(ownerChip(row))}</span></div>
-          <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
+        // Same markup as the real day list; the chip follows the demo's book (AA: 全员 · X 付, one shared book: X 记).
+        const chip = (row, split) => row.personal ? '个人' : split ? (row.by === me ? '全员 · 我付' : `全员 · ${row.by} 付`) : (row.by === me ? '我记' : `${row.by} 记`);
+        const listOf = split => rows.map(row => `<div class="expense-row"><div class="expense-row-main"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
+          <span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span><span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(chip(row, split))}</span></div>
+          <div class="expense-cost">${html(money(row.cents))}</div></div></div>`).join('');
+        const list = listOf(true), bookList = listOf(false);
         const open = settleOpen;
         settleOpen = true;
         const settle = settleHtml({ title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) });
         const loggerRows = rows.filter(row => !row.personal);
         const logger = settleHtml({ title: '各人记账合计 · 不分摊', lines: loggerLines(loggerRows), transfers: [] });
         settleOpen = open;
-        return { list, settle, logger };
+        return { list, bookList, settle, logger };
       }
     });
   } else {
