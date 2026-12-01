@@ -201,6 +201,16 @@ function normalizeMaps(value) {
   return { region, apps: MAP_REGIONS[region], city: string(value.city, 'maps.city', 20, true) };
 }
 
+function normalizeTimeZone(value) {
+  if (value === undefined) return undefined;
+  const timeZone = string(value, 'timeZone', 100);
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+  } catch {
+    throw new Error('timeZone 请填写有效的时区，例如 Asia/Hong_Kong');
+  }
+}
+
 function normalizeTrip(raw) {
   const days = list(raw?.days, 'days', 90).map(normalizeDay);
   if (!days.length) throw new Error('至少需要一天行程');
@@ -248,6 +258,7 @@ function normalizeTrip(raw) {
     members: ledger ? normalizeMembers(raw.members) : [],
     split: raw.split !== false,
     maps: normalizeMaps(raw.maps),
+    timeZone: normalizeTimeZone(raw.timeZone),
     days,
   };
 }

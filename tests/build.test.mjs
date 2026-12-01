@@ -75,6 +75,21 @@ try {
     execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, name + '.json'), '--local', join(out, name + '.html')], { stdio: 'pipe' });
     return readFile(join(out, name + '.html'), 'utf8');
   };
+  {
+    const source = client.slice(client.indexOf('  function initialDayIndex('), client.indexOf('  let activeIndex ='));
+    const select = new Function(source + 'return initialDayIndex;')();
+    const days = ['2026-11-28', '2026-11-29', '2026-11-30'].map(id => ({ id }));
+    const at = (time, zone = 'Asia/Hong_Kong') => select(days, zone, new Date(time));
+    check(at('2026-11-27T15:30:00Z') === 0 && at('2026-11-28T16:30:00Z') === 1
+      && at('2026-11-28T16:30:00Z', 'UTC') === 0 && at('2026-12-01T16:30:00Z') === 2
+      && select([days[0], days[2]], 'Asia/Hong_Kong', new Date('2026-11-28T16:30:00Z')) === 0
+      && select(days, undefined, new Date(2026, 10, 29, 12)) === 1, '按目的地日期选当天，兼顾行程前后、间隔和旧数据');
+    let invalid = '';
+    try { await buildTrip('bad-zone', { ...noPhotos, timeZone: 'Invalid/Place' }); } catch (error) { invalid = String(error.stderr); }
+    check(/timeZone 请填写有效的时区/.test(invalid)
+      && (await buildTrip('hong-kong-zone', { ...noPhotos, timeZone: 'Asia/Hong_Kong' })).includes('"timeZone":"Asia/Hong_Kong"'), '构建校验并传递目的地时区');
+  }
+
   check(/\*\{box-sizing:border-box;-webkit-tap-highlight-color:transparent\}/.test(local) && /\.shell,\.expense-view,\.packing-view\{min-height:calc\(100svh - var\(--day-nav-h, 0px\) - var\(--safe-top\)\)\}/.test(local)
     && /:root \.shell,:root \.expense-view,:root \.packing-view\{/.test(local) && client.includes('function switchKeepingNav(') && !client.includes('revealBelowNav'), '点按不闪底色，三页切换落在同一位置');
   check(local.includes("essentials: '必备事项', suggested: '建议事项'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「建议事项」，不显示已完成计数');
