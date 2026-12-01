@@ -1824,7 +1824,6 @@
     // New items search their name; an existing one keeps what its 导航 button does now.
     const nav = !item || itemTarget(day, item) ? 'search' : 'none';
     itinSheet.querySelector(`input[name="itinNav"][value="${nav}"]`).checked = true;
-    updateItineraryHint();
     const firstShow = !itinerarySheetOpen();
     modal(itinBackdrop, true, focus || (item ? null : itinFields.title));
     if (item && !focus) itinSheet.querySelector('.expense-modal-back')?.focus({ preventScroll: true });
@@ -1844,26 +1843,6 @@
     const part = timePart(time);
     if (part !== null && auto && part !== dayPartsOf(others)[index]) return auto;
     return { after: anchor.id, prev: others[index], next: others[index + 1], below: true };
-  }
-  function updateItineraryHint() {
-    const hint = byId('itineraryHint');
-    const time = itinFields.time.value.trim();
-    const original = itinEditing.original;
-    let text = '';
-    const others = dayItems(itineraryDay()).filter(item => item.id !== itinEditing.id);
-    // The one place that says where the item will be, and why: below the item it was added from, or by its time.
-    const reason = timeKey(time) !== null ? '按时间' : '按时段';
-    if (itinEditing.isNew) {
-      const place = newPlace(others, time, itinEditing.anchor);
-      if (place?.below) text = `会加在「${place.prev.title}」下面${time ? '' : '；写了具体时间会按时间排'}`;
-      else if (place) text = reason + placeHint(place);
-      else text = others.length ? '会加到当天最后，可以用「排序」移动' : '';
-    } else if (time && time !== original.time) {
-      const place = autoPlace(others, time);
-      text = place ? reason + placeHint(place) : '这一条的位置不变，可以用「排序」移动';
-    }
-    hint.hidden = !text;
-    hint.querySelector('span').textContent = text;
   }
   // What 导航 will search: the item's own place while its name is unchanged, else the day's keywords, else the place
   // taken out of the name.
@@ -1927,15 +1906,17 @@
       body = { dayId, id: itinEditing.id, v: itinEditing.v, item };
       if (place && item.time !== itinEditing.original.time) body.after = place.after;
     }
-    const placedLast = itinEditing.isNew && !place && others.length;
-    const message = placedLast ? '已加到当天最后，可以用「排序」移动' : place?.below ? `已加在「${place.prev.title}」下面` : '已保存';
+    // Where it went, said once the save is done: below the item it was added from, by its time, or last.
+    const moved = itinEditing.isNew || (place && item.time !== itinEditing.original.time);
+    const reason = timeKey(item.time) !== null ? '已按时间' : '已按时段';
+    const message = itinEditing.isNew && !place && others.length ? '已加到当天最后，可以用「排序」移动'
+      : place?.below ? `已加在「${place.prev.title}」下面` : moved && place ? reason + placeHint(place) : '已保存';
     sendItinerary(itinEditing.isNew ? 'POST' : 'PUT', '/api/itinerary', body, () => {
       closeItinerary();
       renderItinerary();
       toast(message);
     });
   });
-  itinFields.time.addEventListener('input', updateItineraryHint);
   for (const input of Object.values(itinFields)) {
     input.addEventListener('keydown', event => {
       if (event.key !== 'Enter' || event.isComposing) return;

@@ -135,7 +135,7 @@ try {
       && autoPlace(day(['', 'a'], ['', 'b']), '10:30') === undefined && after(day(['', 'a'], ['14:00', 'b']), '15:30') === 'd1' && after(day(['', 'a'], ['14:00', 'b']), '08:00') === 'd0'
       && placeHint(autoPlace(d25, '13:00')) === '排在下午，「取车」之后、「Griffith」之前' && placeHint(autoPlace(d25, '05:00')) === '排在凌晨，「取车」之前，是当天第一条',
       '新增或改时间时放进对应时段：时段里按时间排，只写时段词的放在那一段最后，空的时段接在前面的时段后面；没写时间的加到最后');
-    const placeSrc = client.slice(client.indexOf('  function newPlace'), client.indexOf('  function updateItineraryHint'));
+    const placeSrc = client.slice(client.indexOf('  function newPlace'), client.indexOf('  // What 导航 will search:'));
     const newPlace = new Function('autoPlace', 'timeKey', 'timePart', 'dayPartsOf', placeSrc + '; return newPlace;')(autoPlace, timeKey, timePart, dayPartsOf);
     const d26 = day(['上午', '自由活动'], ['', '海边散步'], ['下午', 'Malibu']);
     check(newPlace(d26, '', d26[0]).after === 'd0' && newPlace(d26, '', d26[0]).below && newPlace(d26, '买咖啡', d26[1]).after === 'd1'
@@ -146,14 +146,14 @@ try {
       && local.includes('<h2 id="dateTitle"></h2></div>') && !/itineraryEdit"|itineraryRefs|itineraryEditEntry|itineraryEditDone|id="itineraryDelete"/.test(local)
       && /<div class="itin-acts" role="group" aria-label="这条行程"><button type="button" id="itinActEdit">[\s\S]*?<span>修改<\/span><\/button><button type="button" id="itinActAdd">[\s\S]*?<span>新增行程<\/span><\/button><button type="button" id="itinActSort">[\s\S]*?<span>排序<\/span><\/button><button class="is-danger" type="button" id="itinActDelete">[\s\S]*?<span id="itinActDeleteText">删除<\/span><\/button><\/div>/.test(local)
       && /<span class="add-row-label">事项<\/span><input id="itinWhat"[\s\S]*?<span class="add-row-label">时间<\/span><input id="itinWhen" type="text" autocomplete="off"[^>]*placeholder="选填，例如 17:00 到达"/.test(local)
-      && !local.includes('id="itinSpot"') && local.includes('<p class="itin-foot">保存后，所有打开链接的人都能看到</p>')
+      && !local.includes('id="itinSpot"') && local.includes('<span>保存后，所有打开链接的人都能看到</span></p></div>') && !local.includes('itin-foot')
       && local.includes('<input type="radio" name="itinNav" value="search" checked><span>按事项名搜索</span>') && local.includes('<input type="radio" name="itinNav" value="none"><span>无需导航</span>')
       && client.includes("item.place = itinNav() === 'none' ? false : navSearchTarget();") && client.includes("if (item.place === false) return '';")
       && client.includes("const timeChip = item => item.time && !partOnly(item.time) ? `<span class=\"time-chip\">")
       && client.includes('const head = part => `<div class="part-head" data-part="${part}">${partNames[part]}</div>`;')
       && client.includes("const tappable = itineraryEditable && !sorting;") && client.includes("if (item) showItineraryDetail(item);")
       && client.includes("byId('itineraryActions').hidden = !(itineraryEditable && !sorting && !items.length);")
-      && client.includes("withPassphrase(() => openItinerary(null, null, item));") && client.includes("if (place?.below) text = `会加在「${place.prev.title}」下面${time ? '' : '；写了具体时间会按时间排'}`;") && client.includes("else if (place) text = reason + placeHint(place);")
+      && client.includes("withPassphrase(() => openItinerary(null, null, item));") && client.includes(": place?.below ? `已加在「${place.prev.title}」下面` : moved && place ? reason + placeHint(place) : '已保存';")
       && client.includes("const itineraryEditable = data.mode === 'online';")
       && client.includes("if (purpose === 'itinerary') byId('expenseLockWho').hidden = true;") && client.includes("const chosen = multi && forLedger ?")
       && client.includes("window.addEventListener('pointerup', end);") && client.includes("order: ordering.ids, ...(Object.keys(times).length ? { times } : {}) };")

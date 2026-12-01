@@ -107,7 +107,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
     const title=q('#timeline .event-title')?.textContent||'行程';
     const edit=copy('.itin-sheet');
     const inputs=edit.querySelectorAll('.add-row input');inputs[0].value='咖啡';
-    const hint=edit.querySelector('.itin-hint');hint.hidden=false;hint.querySelector('span').textContent=`会加在「${title}」下面；写了具体时间会按时间排`;
+    
     tile(itinerary,'新增行程：事项、时间（选填）、备注、导航二选一','itin-sheet',[edit],'wide');
   }
   if(found(d=>d.photo)){select(d=>d.photo);tile(itinerary,'可选风景照片','day-photo',[copy('#dayPhoto')]);}

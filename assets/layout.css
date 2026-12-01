@@ -153,7 +153,6 @@ html.nav-pinned body::before{opacity:1}
 .itin-nav-row{align-items:flex-start!important;padding:11px 0!important}
 .itin-nav-row .add-row-label{padding-top:6px}
 .itin-nav-choice{flex:1;min-width:0}
-.itin-foot{margin:16px 0 0;font-size:12px;color:var(--muted);text-align:center}
 .itin-sheet .expense-modal-actions{margin-top:12px}
 .itin-save{width:100%}
 @media(max-width:780px){.hero{min-height:calc(350px + var(--safe-top))}
