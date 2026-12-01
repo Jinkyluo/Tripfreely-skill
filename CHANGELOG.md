@@ -4,6 +4,14 @@
 
 ## 未发版
 
+### 2026-12-01 · Claude Code（Claude Opus 5.5）·【draft】行程详情改成和新增表单同一种样式
+
+- 用户觉得详情页和新增页风格差异大，原因是详情页的大面积灰色实心按钮、内容不在卡片里、四个按钮没有主次。只改了 `assets/layout.css`。
+  - 事项、时间和备注装进和表单一样的细边框卡片。
+  - 四个按钮改成白底细边框，按下时才变浅灰。字号 15px、高 56px，和表单行一致。
+  - 删除仍是红字，确认时变红底。
+- 测试：`tests/build.test.mjs` 74 项通过。在本机模拟服务上用手机宽度看过。
+
 ### 2026-11-30 · Claude Code（Claude Opus 5.5）·【draft】行程详情的四个按钮改成 2×2，底部留白加大
 
 - 用户要求。改了 `assets/layout.css`、`assets/template.html`、`assets/client.js`。
