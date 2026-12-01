@@ -739,13 +739,14 @@
       .replace(/\s*(?:吃|喝|看|逛|买)$/, '').trim();
     return name.length >= 2 ? name : title;
   }
+  // 「排在下午，「A」之后、「B」之前」; callers put the reason in front (按时间 / 按时段).
   function placeHint(place) {
     const name = item => `「${item.title}」`;
-    const part = place.part === null || place.part === undefined ? '' : partNames[place.part] + ' · ';
+    const part = place.part === null || place.part === undefined ? '' : partNames[place.part] + '，';
     if (!place.prev && !place.next) return '';
-    if (!place.prev) return `${part}将排在当天第一条，在${name(place.next)}之前`;
-    if (!place.next) return `${part}将排在${name(place.prev)}之后，是当天最后一条`;
-    return `${part}将排在${name(place.prev)}之后、${name(place.next)}之前`;
+    if (!place.prev) return `排在${part}${name(place.next)}之前，是当天第一条`;
+    if (!place.next) return `排在${part}${name(place.prev)}之后，是当天最后一条`;
+    return `排在${part}${name(place.prev)}之后、${name(place.next)}之前`;
   }
   const gripIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
 
@@ -1812,11 +1813,11 @@
   }
   function showItineraryCard(focus = null) {
     const day = itineraryDay();
-    const item = itinEditing.original, anchor = itinEditing.anchor;
+    const item = itinEditing.original;
     itinSheet.classList.remove('is-detail');
     itinSheet.classList.toggle('is-editing', Boolean(item));
     byId('itineraryTitle').textContent = '新增行程';
-    byId('itineraryDate').textContent = anchor ? `加在「${anchor.title}」下面` : day.date + ' · ' + day.city;
+    byId('itineraryDate').textContent = day.date + ' · ' + day.city;
     itinFields.title.value = item?.title || '';
     itinFields.time.value = item?.time || '';
     itinFields.note.value = item?.note || '';
@@ -1850,14 +1851,16 @@
     const original = itinEditing.original;
     let text = '';
     const others = dayItems(itineraryDay()).filter(item => item.id !== itinEditing.id);
+    // The one place that says where the item will be, and why: below the item it was added from, or by its time.
+    const reason = timeKey(time) !== null ? '按时间' : '按时段';
     if (itinEditing.isNew) {
       const place = newPlace(others, time, itinEditing.anchor);
-      if (place?.below) text = `会加在「${place.prev.title}」下面`;
-      else if (place) text = placeHint(place);
+      if (place?.below) text = `会加在「${place.prev.title}」下面${time ? '' : '；写了具体时间会按时间排'}`;
+      else if (place) text = reason + placeHint(place);
       else text = others.length ? '会加到当天最后，可以用「排序」移动' : '';
     } else if (time && time !== original.time) {
       const place = autoPlace(others, time);
-      text = place ? placeHint(place) : '这一条的位置不变，可以用「排序」移动';
+      text = place ? reason + placeHint(place) : '这一条的位置不变，可以用「排序」移动';
     }
     hint.hidden = !text;
     hint.querySelector('span').textContent = text;

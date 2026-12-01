@@ -133,7 +133,7 @@ try {
       && autoPlace(d25, '抵达后') === undefined && autoPlace(d25, '') === undefined
       && after(d28, '10:00') === null && after(d28, '11:30') === 'd0' && after(d28, '14:00') === 'd2'
       && autoPlace(day(['', 'a'], ['', 'b']), '10:30') === undefined && after(day(['', 'a'], ['14:00', 'b']), '15:30') === 'd1' && after(day(['', 'a'], ['14:00', 'b']), '08:00') === 'd0'
-      && placeHint(autoPlace(d25, '13:00')) === '下午 · 将排在「取车」之后、「Griffith」之前',
+      && placeHint(autoPlace(d25, '13:00')) === '排在下午，「取车」之后、「Griffith」之前' && placeHint(autoPlace(d25, '05:00')) === '排在凌晨，「取车」之前，是当天第一条',
       '新增或改时间时放进对应时段：时段里按时间排，只写时段词的放在那一段最后，空的时段接在前面的时段后面；没写时间的加到最后');
     const placeSrc = client.slice(client.indexOf('  function newPlace'), client.indexOf('  function updateItineraryHint'));
     const newPlace = new Function('autoPlace', 'timeKey', 'timePart', 'dayPartsOf', placeSrc + '; return newPlace;')(autoPlace, timeKey, timePart, dayPartsOf);
@@ -153,7 +153,7 @@ try {
       && client.includes('const head = part => `<div class="part-head" data-part="${part}">${partNames[part]}</div>`;')
       && client.includes("const tappable = itineraryEditable && !sorting;") && client.includes("if (item) showItineraryDetail(item);")
       && client.includes("byId('itineraryActions').hidden = !(itineraryEditable && !sorting && !items.length);")
-      && client.includes("withPassphrase(() => openItinerary(null, null, item));") && client.includes("byId('itineraryDate').textContent = anchor ? `加在「${anchor.title}」下面` : day.date + ' · ' + day.city;")
+      && client.includes("withPassphrase(() => openItinerary(null, null, item));") && client.includes("if (place?.below) text = `会加在「${place.prev.title}」下面${time ? '' : '；写了具体时间会按时间排'}`;") && client.includes("else if (place) text = reason + placeHint(place);")
       && client.includes("const itineraryEditable = data.mode === 'online';")
       && client.includes("if (purpose === 'itinerary') byId('expenseLockWho').hidden = true;") && client.includes("const chosen = multi && forLedger ?")
       && client.includes("window.addEventListener('pointerup', end);") && client.includes("order: ordering.ids, ...(Object.keys(times).length ? { times } : {}) };")
