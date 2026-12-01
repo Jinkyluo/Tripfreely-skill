@@ -70,10 +70,10 @@ agent 不替用户注册账号、不输入密码、不经手 API 令牌。需要
    ```
 
    输出里的 `https://<name>.<子域名>.workers.dev` 就是攻略链接。这时账单还没启用，打开会提示「共享账单暂未启用」，属于正常。
-6. **设置口令和会话密钥**。口令用创建者指定的（至少 12 个字符）；没指定就随机生成一个好输入的，例如 `openssl rand -base64 12`。会话密钥随机生成，至少 32 个字符。用管道写入，不要写进任何文件：
+6. **设置口令和会话密钥**。创建者在发布目录运行下面第一条命令，并在 Wrangler 提示时亲自输入自己选的至少 12 个字符的口令。等待创建者确认已设置后继续核验。会话密钥单独随机生成，至少 32 个字符，通过管道写入。
 
    ```bash
-   printf '%s' "<口令>" | npx wrangler secret put EXPENSE_PASSPHRASE
+   npx wrangler secret put EXPENSE_PASSPHRASE
    openssl rand -hex 32 | npx wrangler secret put EXPENSE_SESSION_KEY
    ```
 
@@ -82,7 +82,7 @@ agent 不替用户注册账号、不输入密码、不经手 API 令牌。需要
    - 「旅行费用」会弹出口令框；口令错误时被拒，正确时能打开账单。
    - 只核对读取，不写测试账单。
 8. **记录**：在 `publish/cloudflare/published.json` 写 `{"url": "...", "publishedAt": "YYYY-MM-DD"}`。口令不写进任何文件。
-9. **交付**：把链接和口令交给创建者，请他转给同行人，并提醒：口令只发给同行人，不要公开发到群外。
+9. **交付**：把链接交给创建者，请他将自己设置的口令私下发给同行人，并提醒：口令只发给同行人，不要公开发到群外。
 
 ## 更新
 
@@ -91,7 +91,7 @@ agent 不替用户注册账号、不输入密码、不经手 API 令牌。需要
   2. 改 `trip.json` → 重新生成 `public-trip.json`（保留 `url` 和 `itineraryPulled`）→ 用同样的 `--cloudflare publish/cloudflare` 重建。构建会先读网页上的行程：拉回之后网页上又有人改过，就停下并提示重新拉回。
   3. 在该目录运行 `npx wrangler d1 migrations apply DB --remote`（新版本可能带新表，已经建过的会跳过），再运行 `npx wrangler deploy`。
   链接、数据库和口令都不变，账单和网页上改过的行程都保留。
-- 换口令：重新运行第 6 步的 `EXPENSE_PASSPHRASE` 那一行。已登录的同行人需要重新输入新口令，已有账单保留。
+- 换口令：请创建者重新运行第 6 步的 `EXPENSE_PASSPHRASE` 命令，并在提示时亲自输入新口令。已登录的同行人需要重新输入新口令，已有账单保留。
 - 账单按日期 ID 存储。删掉或改掉某天的日期 ID 后，那天已有的账单不再显示。改有费用记录的日期前先告诉创建者。
 - 换了 agent 也能更新：新 agent 只要能跑命令行、创建者的电脑上 wrangler 已登录，读这份流程，在原来的 `publish/cloudflare` 目录里运行即可。
 
