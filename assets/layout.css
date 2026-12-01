@@ -105,7 +105,7 @@ html.nav-pinned body::before{opacity:1}
 /* Tapping an item opens its sheet: a short summary (name, time chip and note, 导航) over four actions. */
 .itin-detail{display:none}
 .itin-sheet.is-detail .itin-detail{display:block;flex:none}
-#itineraryBackdrop .itin-sheet.is-detail .itin-form{display:none}
+.itin-sheet.is-detail .itin-form,#itineraryBackdrop .itin-sheet.is-detail .itin-form{display:none}
 .itin-view{margin-bottom:12px;padding:14px;border:var(--card-border);border-radius:16px}
 .itin-view .v-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .itin-view .v-title{min-width:0;font-size:20px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}

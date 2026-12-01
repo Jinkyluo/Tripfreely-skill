@@ -4,6 +4,13 @@
 
 ## 未发版
 
+### 2026-12-01 · Claude Code（Claude Opus 5.5）·【draft】修组件库里行程详情和新增行程两个示例
+
+- 打开组件库时发现两处显示错误，都已修好。
+  - 「行程详情」示例下面多出了新增表单：隐藏表单的样式原来只写在真实弹出层（`#itineraryBackdrop`）上，组件库里复制出来的示例不在那个容器里，样式管不到。现在 `.itin-sheet.is-detail .itin-form` 在任何地方都隐藏（`assets/layout.css`）。
+  - 「新增行程」示例的标题显示成「行程详情」：已改成「新增行程」，并带上日期（`assets/gallery.js`）。
+- 测试：`tests/build.test.mjs` 74 项通过。重新生成组件库，在浏览器里看过这两个示例。
+
 ### 2026-12-01 · Claude Code（Claude Opus 5.5）·【draft】行程表单的浅蓝提示只写「保存后，所有打开链接的人都能看到」
 
 - 用户要求。浅蓝提示不再说明位置，固定写「保存后，所有打开链接的人都能看到」，并去掉原来表单下面那行灰字（`itin-foot`）。改了 `assets/template.html`、`assets/client.js`、`assets/layout.css`、`assets/gallery.js`。

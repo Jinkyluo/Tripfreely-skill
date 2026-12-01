@@ -105,7 +105,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
     const bar=copy('#itineraryOrderBar');bar.hidden=false;
     tile(itinerary,'排序：按住手柄拖动（可以拖进别的时段），松手就保存，点完成结束','timeline.is-ordering / event-handle',[sorting,bar]);
     const title=q('#timeline .event-title')?.textContent||'行程';
-    const edit=copy('.itin-sheet');
+    const edit=copy('.itin-sheet');edit.querySelector('.expense-modal-head h3').textContent='新增行程';edit.querySelector('.expense-modal-head p').textContent=q('#dateTitle').textContent;
     const inputs=edit.querySelectorAll('.add-row input');inputs[0].value='咖啡';
     
     tile(itinerary,'新增行程：事项、时间（选填）、备注、导航二选一','itin-sheet',[edit],'wide');
