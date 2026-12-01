@@ -4,6 +4,11 @@
 
 ## 未发版
 
+### 2026-12-01 · Claude Code（Claude Opus 5.5）·【draft】这一轮试用修改收尾，打标签 `draft-4`
+
+- `tools/draft-plan.md` 的进度里补上这一轮（第 4–7 节），并列出还没验证的事。给当前提交打了标签 `draft-4`，想退回这一版时可以直接检出。
+- 没有改代码。
+
 ### 2026-12-01 · Claude Code（Claude Opus 5.5）·【draft】修组件库里多人账单的示例
 
 用户指出这块样式有问题，只影响组件库，网页本身没有这个问题。改了 `assets/client.js` 的 `sampleMulti` 和 `assets/gallery.js`。
