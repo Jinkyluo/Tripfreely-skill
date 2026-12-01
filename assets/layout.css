@@ -429,7 +429,9 @@ main{width:92vw;padding:27px 0 46px}
 .add-sheet.is-editing .expense-modal-back .line-icon{width:22px;height:22px}
 .add-sheet.is-editing .expense-modal-delete{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:0 9px;border:0;border-radius:999px;background:#FBE9E5;color:var(--error-ink,#A64032);font:inherit;font-size:14px;cursor:pointer}
 .expense-modal-delete .line-icon{width:18px;height:18px}
-#expenseDeleteText:empty{display:none}
+/* Round when it is only the icon (the empty text slot would push the icon off-centre); a pill when it asks 确认删除. */
+.expense-modal-delete span:empty{display:none}
+.add-sheet.is-editing .expense-modal-delete:not(.is-confirming){width:36px;padding:0}
 .expense-modal-delete.is-confirming{background:var(--error-ink,#A64032);color:#fff;padding:0 14px}
 .expense-modal-back:focus-visible,.expense-modal-delete:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px}
 .owner-choice input:disabled+span{opacity:.45}
