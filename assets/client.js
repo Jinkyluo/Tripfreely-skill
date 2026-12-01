@@ -160,7 +160,16 @@
   const mapApps = Array.isArray(data.trip.maps?.apps) && data.trip.maps.apps.length ? data.trip.maps.apps : ['google', 'apple'];
   const mapKey = 'travel-guide-map-v1:' + data.trip.id;
   let mapApp = mapApps.includes(readStore(mapKey)) ? readStore(mapKey) : '';
-  let activeIndex = 0;
+  function initialDayIndex(days, timeZone, now = new Date()) {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    const parts = Object.fromEntries(formatter.formatToParts(now).map(({ type, value }) => [type, value]));
+    const today = [parts.year, parts.month, parts.day].join('-');
+    const next = days.findIndex(day => day.id > today);
+    return next === -1 ? days.length - 1 : Math.max(0, next - 1);
+  }
+  let activeIndex = data.mode === 'gallery' ? 0 : initialDayIndex(days, data.trip.timeZone);
   let ledger = {};
   let mode = 'trip';
   let billMode = 'day';
@@ -2846,6 +2855,11 @@
   window.addEventListener('focus', refresh);
   if (data.mode === 'online') setInterval(refresh, 12000);
   renderItinerary();
+  if (activeIndex > 0) {
+    const button = strip.children[activeIndex];
+    const offset = button.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollLeft += offset - (strip.clientWidth - button.offsetWidth) / 2;
+  }
   refreshItinerary();
   if (data.mode === 'gallery') {
     window.renderTravelGallery({
