@@ -406,7 +406,7 @@
 :root .stay-nav>span,:root .navpin{background:var(--nav-bg);color:var(--nav-ink);border:1px solid rgba(47,149,198,.34);font-weight:500}
 :root .stay-nav>span{min-height:30px;padding:0 10px}
 :root .navpin{font-size:0!important;opacity:1;min-width:46px;height:30px;padding:0 10px;border-radius:999px}
-:root .navpin::after{content:"导航";font-size:12px}
+:root .navpin::after{content:"导航 ↗";font-size:12px}
 /* White floating cards share one inset, matching the Symmetry task card (20px 22px). */
 :root :is(.stay-card,.flight-card,.expense-day-card,.packing-group){padding:20px 22px}
 :root .day-notes ul{font-size:14px}

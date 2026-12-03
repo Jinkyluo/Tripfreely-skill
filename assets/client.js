@@ -102,8 +102,8 @@
   // this device. A one-person or local guide keeps the plain ledger.
   let members = Array.isArray(data.trip.members) ? data.trip.members : [];
   const multi = members.length >= 2 && data.mode !== 'local';
-  // split: false keeps one shared book for a family or couple: rows still note who logged them, but there are no
-  // personal rows, no 全员/个人 choice and no AA settlement.
+  // Both multi-person ledgers work the same way: each row is 全员 (on the server, noting who logged it) or 个人
+  // (only on this device). split: false (多人一本账) only drops the AA settlement and shows what each person logged.
   const splitOn = multi && data.trip.split !== false;
   const meKey = 'travel-guide-me-v1:' + data.trip.id;
   const personalKey = 'travel-guide-personal-v1:' + data.trip.id;
@@ -111,10 +111,10 @@
   const readStore = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const writeStore = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
   let me = multi && members.includes(readStore(meKey)) ? readStore(meKey) : '';
-  // Custom categories are personal: kept on this device, so only rows that never leave it may use them — every row
-  // of the local guide and personal rows on an AA trip. Shared rows keep the six presets the server accepts.
+  // Custom categories are personal: up to two per device, kept on this device. One person's ledger (local or online)
+  // may use them on every row; a multi-person ledger only on personal rows, since 全员 rows keep the six presets.
+  // A row with a custom category carries its icon, so another device can still show it.
   const customKey = 'travel-guide-categories-v1:' + data.trip.id;
-  const customOn = data.mode === 'local' || data.mode === 'gallery' || splitOn;
   const maxCustom = 8 - categories.length;
   const validCategoryName = name => name.length > 0 && name.trim() === name && [...name].length <= 4;
   // Icons a custom category can wear, and the ones a likely name picks for you (机票 → plane, 签证 → passport).
@@ -125,7 +125,6 @@
   const suggestIcon = name => iconHints.find(([pattern]) => pattern.test(name))?.[1] || '';
   // Stored as [{ name, icon }]; an older plain name gets the icon its name suggests.
   function customCategories() {
-    if (!customOn) return [];
     try {
       const list = JSON.parse(readStore(customKey) || '[]');
       if (!Array.isArray(list)) return [];
@@ -636,6 +635,166 @@
       ${timing ? `<p class="stay-timing">${html(timing)}</p>` : ''}`;
   }
 
+  // —— Itinerary editing (online only: the local file has no server) ——
+  // Each day starts as built. Days changed on the web come from /api/itinerary, which anyone can read, and are kept
+  // on this device too, so the page still shows them offline. Writing needs the trip passphrase.
+  const itineraryEditable = data.mode === 'online';
+  const itineraryKey = 'travel-guide-itinerary-v1:' + data.trip.id;
+  const unlockedKey = 'travel-guide-unlocked-v1:' + data.trip.id;
+  let webItinerary = itineraryEditable ? cachedItinerary() : {};
+  // 排序 (chosen from an item's sheet): every item gets a drag handle until 完成.
+  let itinerarySorting = false;
+  // In 排序: the day, its item IDs in the order shown and the revision they were read at. `dragging` while a row moves.
+  let ordering = null;
+  let dragging = false;
+  function cachedItinerary() {
+    try {
+      const saved = JSON.parse(readStore(itineraryKey) || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  }
+  function builtItems(day) {
+    return day.items.map(([time, title, note, place], index) => ({ id: 'd' + index, v: 1, time, title, ...(note ? { note } : {}), ...(place || place === false ? { place } : {}) }));
+  }
+  function dayItems(day) {
+    return Array.isArray(webItinerary[day.id]?.items) ? webItinerary[day.id].items : builtItems(day);
+  }
+  function storeItineraryDay(dayId, day) {
+    const conflict = webItinerary[dayId]?.conflict;
+    webItinerary = { ...webItinerary, [dayId]: { revision: day.revision, items: day.items, ...(conflict ? { conflict } : {}) } };
+    writeStore(itineraryKey, JSON.stringify(webItinerary));
+  }
+  async function refreshItinerary() {
+    if (!itineraryEditable || itinerarySheetOpen() || dragging || itinBusy) return;
+    try {
+      const result = await api('/api/itinerary');
+      if (itinerarySheetOpen() || dragging || itinBusy) return;
+      webItinerary = result.days && typeof result.days === 'object' ? result.days : {};
+      writeStore(itineraryKey, JSON.stringify(webItinerary));
+      renderItinerary();
+    } catch { /* offline or not set up: keep what this device has */ }
+  }
+  // Whether this device has entered the passphrase (the session cookie itself is HttpOnly). A 401 clears it.
+  const isUnlocked = () => readStore(unlockedKey) === '1';
+  function setUnlocked(value) {
+    try {
+      if (value) localStorage.setItem(unlockedKey, '1');
+      else localStorage.removeItem(unlockedKey);
+    } catch { /* private mode: ask again next time */ }
+  }
+
+  // The day's order is the list itself, shown in parts of the day: 凌晨 (00–06), 上午 (06–12), 下午 (12–18), 晚间 (18–24).
+  // A clock time (15:30, 14:00–16:00, 11:00 前, counted by its first time) belongs by the hour and shows as a chip; a
+  // time that only names a part (上午, 傍晚) puts the item in that part and shows no chip; anything else (抵达后, empty)
+  // stays in the part of the item before it.
+  const partNames = ['凌晨', '上午', '下午', '晚间'];
+  const partWords = { 凌晨: 0, 清晨: 1, 早上: 1, 早晨: 1, 上午: 1, 中午: 2, 下午: 2, 午后: 2, 傍晚: 3, 晚上: 3, 晚间: 3, 夜间: 3, 深夜: 3 };
+  const partOnly = text => Object.hasOwn(partWords, (text || '').trim());
+  function timeKey(text) {
+    const clock = /(\d{1,2})[:：](\d{2})/.exec(text || '');
+    return clock && Number(clock[1]) < 24 && Number(clock[2]) < 60 ? Number(clock[1]) * 60 + Number(clock[2]) : null;
+  }
+  function timePart(text) {
+    const key = timeKey(text);
+    if (key !== null) return key < 360 ? 0 : key < 720 ? 1 : key < 1080 ? 2 : 3;
+    return partOnly(text) ? partWords[text.trim()] : null;
+  }
+  function dayPartsOf(items) {
+    let current = null;
+    return items.map(item => (current = timePart(item.time) ?? current));
+  }
+  // Where a new or re-timed item goes. With a clock time: in its part, after the last item there whose time is not
+  // later, or before the first one that is later. With only a part: last in that part. A part with nothing in it yet
+  // starts after the parts before it. In a day without parts only clock times place an item. Otherwise (no time, or
+  // 午饭后) the item goes last, to be moved with 排序. Only this item moves; hand-made order elsewhere stays.
+  function autoPlace(items, time) {
+    const part = timePart(time), key = timeKey(time);
+    if (part === null) return undefined;
+    const parts = dayPartsOf(items), keys = items.map(item => timeKey(item.time));
+    const where = test => parts.map((other, at) => [other, at]).filter(([other]) => test(other)).map(([, at]) => at);
+    const timedBefore = indexes => {
+      const timed = indexes.filter(at => keys[at] !== null);
+      const before = timed.filter(at => keys[at] <= key).at(-1);
+      return before !== undefined ? before : timed.length ? timed[0] - 1 : undefined;
+    };
+    let index;
+    if (parts.every(other => other === null)) {
+      if (key === null) return undefined;
+      index = timedBefore(items.map((_, at) => at));
+      if (index === undefined) return undefined;
+    } else {
+      const inPart = where(other => other === part);
+      if (!inPart.length) index = where(other => (other ?? -1) < part).at(-1) ?? -1;
+      else index = (key === null ? undefined : timedBefore(inPart)) ?? inPart.at(-1);
+    }
+    return { after: index >= 0 ? items[index].id : null, prev: items[index], next: items[index + 1], part };
+  }
+  // Where 导航 searches for an item: its own place, else the day's keywords; false means no 导航 button.
+  function itemTarget(day, item) {
+    if (item.place === false) return '';
+    return item.place || navigationTarget(day, item.title) || '';
+  }
+  const timeChip = item => item.time && !partOnly(item.time) ? `<span class="time-chip">${html(item.time)}</span>` : '';
+  // The place in an item name, for the map search: 「A 餐厅吃午饭」→ A 餐厅,「去外滩看夜景」→ 外滩,「Lunch at Joe's」→ Joe's.
+  // Drops a leading 去 / 前往 / 参观…, a trailing meal or activity and anything in brackets; keeps the whole name when
+  // nothing is left, so a name that is already a place (Solvang 小镇) is searched as it is.
+  function placeName(title) {
+    const name = title.replace(/[（(][^）)]*[）)]/g, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/^(?:(?:lunch|dinner|breakfast|brunch|coffee|drinks)\s+(?:at|@)\s+|(?:visit|go to)\s+)/i, '')
+      .replace(/^(?:先去|再去|去|前往|到|在|逛逛|逛|参观|游览|打卡|探访)\s*/, '')
+      .replace(/\s*(?:(?:吃|享用|品尝|来顿)?(?:早饭|早餐|午饭|午餐|晚饭|晚餐|下午茶|宵夜|夜宵)|吃饭|喝咖啡|喝茶|(?:看|赏)(?:日落|日出|夜景|海景|风景|表演|演出|展览|烟花)|逛街|购物|散步|拍照|打卡|休息|观光|游览|参观|闲逛|泡温泉|徒步)$/, '')
+      .replace(/\s*(?:吃|喝|看|逛|买)$/, '').trim();
+    return name.length >= 2 ? name : title;
+  }
+  // 「排在下午，「A」之后、「B」之前」; callers put the reason in front (按时间 / 按时段).
+  function placeHint(place) {
+    const name = item => `「${item.title}」`;
+    const part = place.part === null || place.part === undefined ? '' : partNames[place.part] + '，';
+    if (!place.prev && !place.next) return '';
+    if (!place.prev) return `排在${part}${name(place.next)}之前，是当天第一条`;
+    if (!place.next) return `排在${part}${name(place.prev)}之后，是当天最后一条`;
+    return `排在${part}${name(place.prev)}之后、${name(place.next)}之前`;
+  }
+  const gripIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
+
+  // Online, tapping an item opens its sheet (修改 · 新增行程 · 排序 · 删除). 排序: each item is a card with a drag handle,
+  // and can also be dragged into another part of the day.
+  function renderTimeline(day) {
+    const items = dayItems(day);
+    const sorting = itineraryEditable && itinerarySorting;
+    if (!sorting) ordering = null;
+    else if (!dragging) ordering = { dayId: day.id, ids: items.map(item => item.id), revision: webItinerary[day.id]?.revision ?? 0 };
+    const list = sorting ? ordering.ids.map(id => items.find(item => item.id === id)).filter(Boolean) : items;
+    const tappable = itineraryEditable && !sorting;
+    const timeline = byId('timeline');
+    timeline.classList.toggle('is-ordering', sorting);
+    const row = item => {
+      const target = sorting ? '' : itemTarget(day, item);
+      const nav = target ? `<a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a>` : '';
+      const handle = sorting ? `<button class="event-handle" type="button" aria-label="移动 ${html(item.title)}：按住拖动，或用上下方向键">${gripIcon}</button>` : '';
+      return `<div class="event${tappable ? ' is-tappable' : ''}" data-item="${html(item.id)}"${tappable ? ` role="button" tabindex="0" aria-label="查看 ${html(item.title)}"` : ''}>
+      <div class="activity"><span class="event-title">${html(item.title)}</span>${nav}${handle}</div>
+      ${timeChip(item) || item.note ? `<div class="note">${timeChip(item)}${html(item.note || '')}</div>` : ''}</div>`;
+    };
+    const head = part => `<div class="part-head" data-part="${part}">${partNames[part]}</div>`;
+    const parts = dayPartsOf(list);
+    if (sorting && parts.some(part => part !== null)) {
+      // Every part a row can move into has its heading (凌晨 only when used), with its rows under it.
+      const shown = [0, 1, 2, 3].filter(part => part > 0 || parts.includes(0));
+      timeline.innerHTML = list.filter((_, at) => parts[at] === null).map(row).join('')
+        + shown.map(part => head(part) + list.filter((_, at) => parts[at] === part).map(row).join('')).join('');
+      ordering.ids = [...timeline.querySelectorAll('.event')].map(element => element.dataset.item);
+    } else {
+      timeline.innerHTML = list.map((item, at) => (parts[at] !== null && parts[at] !== parts[at - 1] ? head(parts[at]) : '') + row(item)).join('');
+    }
+    // A day with nothing yet has no item to start from, so it alone shows ＋ 新增行程.
+    byId('itineraryActions').hidden = !(itineraryEditable && !sorting && !items.length);
+    byId('itineraryOrderBar').hidden = !sorting;
+    byId('itineraryConflict').hidden = !(itineraryEditable && isUnlocked() && webItinerary[day.id]?.conflict);
+  }
+
   function renderItinerary() {
     renderMapPref();
     const day = activeDay();
@@ -654,13 +813,11 @@
     photo.hidden = !day.photo;
     photo.innerHTML = day.photo ? `<img src="${html(day.photo.src)}" alt="${html(day.photo.alt)}" decoding="async">${day.photo.caption ? `<figcaption>${html(day.photo.caption)}</figcaption>` : ''}` : '';
 
-    const stops = day.route.length ? day.route : day.items.map(item => item[1])
+    const stops = day.route.length ? day.route : dayItems(day).map(item => item.title)
       .map(label => label.replace(/^→\s*/, '').replace(/（.*?）/g, '').trim())
       .filter(label => label && !/酒店|午饭|午餐|晚餐|休息|自由活动|入住|退房/.test(label)).slice(0, 7);
     byId('route').innerHTML = stops.map(stop => `<span class="stop">${html(stop)}</span>`).join('<span class="arrow">→</span>');
-    byId('timeline').innerHTML = day.items.map(([time, label, note]) => `<div class="event">
-      <div class="time">${html(time)}</div><div class="activity">${navigationLink(day, label)}</div>
-      ${note ? `<div class="note">${html(note)}</div>` : ''}</div>`).join('');
+    renderTimeline(day);
     const notesCard = byId('dayNotes');
     notesCard.hidden = day.notes.length === 0;
     notesCard.parentElement.classList.toggle('no-notes', notesCard.hidden);
@@ -688,7 +845,7 @@
   // Rows shown for a day: the shared ledger plus, on multi-person trips, my personal rows from this device.
   function visibleRows(day) {
     const shared = ledger[day.id]?.rows || [];
-    if (!splitOn || !me) return shared;
+    if (!multi || !me) return shared;
     const personal = (personalLedger()[day.id] || []).map(row => ({ ...row, personal: true }));
     return [...shared, ...personal];
   }
@@ -697,12 +854,13 @@
   // split, not as two different people.
   function ownerLabel(row) {
     if (!multi) return '';
+    if (row.personal) return '个人';
     if (!splitOn) return members.includes(row.by) ? `${row.by} 记` : '';
-    return row.personal ? '个人' : members.includes(row.by) ? `全员 · ${row.by} 付` : '全员 · 未指定';
+    return members.includes(row.by) ? `全员 · ${row.by} 付` : '全员 · 未指定';
   }
   function ownerChip(row) {
-    if (!splitOn) return members.includes(row.by) ? (row.by === me ? '我记' : `${row.by} 记`) : '';
     if (row.personal) return '个人';
+    if (!splitOn) return members.includes(row.by) ? (row.by === me ? '我记' : `${row.by} 记`) : '';
     if (!members.includes(row.by)) return '全员 · 未指定';
     return row.by === me ? '全员 · 我付' : `全员 · ${row.by} 付`;
   }
@@ -753,15 +911,14 @@
   // Who a row belongs to, as a bill line notes it. Under 全员账单 / 个人账单 the part already says whose it is,
   // so a shared line only names the payer and a personal line needs nothing.
   function payerNote(row) {
-    if (!multi) return '';
-    if (!splitOn) return row.owner ? ' · ' + row.owner : '';
-    if (row.personal) return '';
+    if (!multi || row.personal) return '';
+    if (!splitOn) return members.includes(row.by) ? ` · ${row.by} 记` : '';
     return ' · ' + (members.includes(row.by) ? `${row.by} 付` : '未指定');
   }
-  // Part one of the bill, the line items: on an AA trip 全员账单 then 个人账单, otherwise one list. Both parts
+  // Part one of the bill, the line items: on a multi-person trip 全员账单 then 个人账单, otherwise one list. Both parts
   // are grouped the same way, so one 按日期 / 按分类 switch sorts the whole bill.
   function billParts(rows) {
-    const parts = splitOn
+    const parts = multi
       ? [{ title: '全员账单', rows: rows.filter(row => !row.personal) }, { title: '个人账单', rows: rows.filter(row => row.personal) }]
       : [{ title: '', rows }];
     const note = row => payerNote(row) + (isForeign(row) ? ' · ' + moneyIn(row.currency, row.original) : '');
@@ -777,19 +934,21 @@
   function billCategories(rows) {
     return [...new Set([...categories, ...customCategories().map(item => item.name), ...rows.map(row => row.category)])];
   }
-  // The totals at the top. An AA trip shows the shared total and my personal total apart: added together they
-  // are nobody's real spending, and each member would see a different sum.
+  // The totals at the top. A multi-person trip shows the shared total and my personal total apart: added together
+  // they are nobody's real spending, and each member would see a different sum.
   function billTotals(rows) {
-    if (!splitOn) return [{ label: '全程总金额', cents: sum(rows) }];
+    if (!multi) return [{ label: '全程总金额', cents: sum(rows) }];
     const totals = [{ label: '全员账单', cents: sum(rows.filter(row => !row.personal)) }];
     if (me) totals.push({ label: '个人账单', cents: sum(rows.filter(row => row.personal)) });
     return totals;
   }
-  // Part two, folded until someone opens it: the AA settlement, or on one shared book how much each person logged.
+  // Part two, folded until someone opens it: the AA settlement, or on one shared book how much each person logged
+  // into 全员账单 (personal rows are nobody else's business and stay out of it).
   function billSettle(rows) {
-    if (splitOn) return rows.some(row => !row.personal) ? { title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) } : null;
-    if (multi && rows.length) return { title: '按记账人 · 不分摊', lines: loggerLines(rows), transfers: [] };
-    return null;
+    const shared = rows.filter(row => !row.personal);
+    if (!multi || !shared.length) return null;
+    if (splitOn) return { title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) };
+    return { title: '各人记账合计 · 不分摊', lines: loggerLines(shared), transfers: [] };
   }
 
   function renderBill() {
@@ -1141,7 +1300,7 @@
 
   function keepExpenseFieldVisible() {
     const field = document.activeElement;
-    const fields = field?.closest('#expenseModalBackdrop .expense-form-fields');
+    const fields = field?.closest(':is(#expenseModalBackdrop,#itineraryBackdrop) .expense-form-fields');
     if (!fields || fields.scrollHeight <= fields.clientHeight) return;
     const bounds = fields.getBoundingClientRect();
     const input = field.getBoundingClientRect();
@@ -1166,7 +1325,7 @@
   window.visualViewport?.addEventListener('resize', liftSheets);
   window.visualViewport?.addEventListener('scroll', liftSheets);
   document.addEventListener('focusin', event => {
-    if (event.target.closest('#expenseModalBackdrop .expense-form-fields')) requestAnimationFrame(keepExpenseFieldVisible);
+    if (event.target.closest(':is(#expenseModalBackdrop,#itineraryBackdrop) .expense-form-fields')) requestAnimationFrame(keepExpenseFieldVisible);
   });
 
   function modal(element, open, focusTarget) {
@@ -1199,6 +1358,10 @@
     mode = next;
     updateModeTabs(modeTabs, next);
     itineraryView.classList.toggle('is-hidden', next !== 'trip');
+    if (next !== 'trip' && itinerarySorting) {
+      itinerarySorting = false;
+      renderItinerary();
+    }
     expensesView.classList.toggle('is-hidden', next !== 'expenses');
     packingView.classList.toggle('is-hidden', next !== 'packing');
     showBill(false);
@@ -1219,7 +1382,6 @@
   }
 
   async function api(path, method = 'GET', payload) {
-    if (data.mode === 'claude') return window.travelClaudeLedger(path, method, payload);
     const response = await fetch(path, {
       method,
       credentials: 'same-origin',
@@ -1230,8 +1392,9 @@
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(result.error || '账单暂时无法连接');
+      const error = new Error(result.error || '暂时无法连接，请稍后再试');
       error.status = response.status;
+      if (result.day) error.day = result.day;
       throw error;
     }
     return result;
@@ -1252,8 +1415,8 @@
       if (error.status === 401) {
         ledger = {};
         setMode('trip');
-        prepareLockWho();
-        modal(lockDialog, true, passphrase);
+        setUnlocked(false);
+        openLock('expenses');
       } else {
         showStatus('暂时无法读取共享账单，联网后会重试。');
       }
@@ -1276,9 +1439,8 @@
       else setMode('expenses');
     } catch (error) {
       if (error.status === 401) {
-        byId('expenseLockError').textContent = '';
-        prepareLockWho();
-        modal(lockDialog, true, passphrase);
+        setUnlocked(false);
+        openLock('expenses');
       } else {
         toast(error.message);
       }
@@ -1523,6 +1685,7 @@
 
   function rowPayload(row) {
     const payload = { id: row.id, name: row.name.trim(), category: row.category, cents: row.cents };
+    if (!categories.includes(row.category)) payload.icon = customIconFor(row.category, row.icon);
     if (row.by && !row.personal) payload.by = row.by;
     if (isForeign(row)) Object.assign(payload, { currency: row.currency, original: row.original, rate: row.rate });
     return payload;
@@ -1555,18 +1718,34 @@
   byId('expenseLockCancel').addEventListener('click', () => {
     if (opening) return;
     passphrase.value = '';
+    lockThen = null;
     modal(lockDialog, false);
   });
+  // One passphrase dialog for both jobs. From 旅行费用 it also asks 你是谁 on a multi-person trip and opens the
+  // ledger; from the itinerary it only unlocks, then goes back to what the person was doing (`then`).
+  let lockPurpose = 'expenses';
+  let lockThen = null;
+  function openLock(purpose, then = null) {
+    lockPurpose = purpose;
+    lockThen = then;
+    byId('expenseLockError').textContent = '';
+    if (purpose === 'itinerary') byId('expenseLockWho').hidden = true;
+    else prepareLockWho();
+    byId('expenseLockText').textContent = ledgerOn ? '输入旅行口令后可以记账和修改行程。' : '输入旅行口令后可以修改行程。';
+    byId('expenseLockSubmit').textContent = purpose === 'itinerary' ? '解锁' : '打开账单';
+    modal(lockDialog, true, passphrase);
+  }
   byId('expenseLockForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (opening) return;
     const button = event.currentTarget.querySelector('[type="submit"]');
+    const forLedger = lockPurpose === 'expenses';
     button.disabled = true;
     opening = true;
     const errorEl = byId('expenseLockError');
     errorEl.textContent = '';
-    const chosen = multi ? event.currentTarget.querySelector('#expenseLockWho input:checked')?.value : '';
-    if (multi && !chosen) {
+    const chosen = multi && forLedger ? event.currentTarget.querySelector('#expenseLockWho input:checked')?.value : '';
+    if (multi && forLedger && !chosen) {
       errorEl.textContent = '请选择你是谁';
       button.disabled = false;
       opening = false;
@@ -1574,11 +1753,21 @@
     }
     try {
       await api('/api/unlock', 'POST', { passphrase: passphrase.value });
-      ledger = (await api('/api/expenses')).ledger;
-      if (multi) setMe(chosen);
+      setUnlocked(true);
+      if (forLedger) {
+        ledger = (await api('/api/expenses')).ledger;
+        if (multi) setMe(chosen);
+      }
       modal(lockDialog, false);
-      showStatus('');
-      setMode('expenses');
+      if (forLedger) {
+        showStatus('');
+        setMode('expenses');
+      } else {
+        const then = lockThen;
+        lockThen = null;
+        renderItinerary();
+        then?.();
+      }
     } catch (error) {
       errorEl.textContent = error.message;
     } finally {
@@ -1586,6 +1775,409 @@
       button.disabled = false;
       opening = false;
     }
+  });
+
+  // —— The itinerary sheet: an item's details with 修改 · 新增行程 · 排序 · 删除, then the form for 修改 or 新增行程 ——
+  const itinBackdrop = byId('itineraryBackdrop');
+  const itinSheet = itinBackdrop.querySelector('.itin-sheet');
+  const itinFields = { title: byId('itinWhat'), time: byId('itinWhen'), note: byId('itinMemo') };
+  const itinNav = () => itinSheet.querySelector('input[name="itinNav"]:checked')?.value || 'search';
+  const itinDelete = byId('itinActDelete');
+  let itinEditing = null;
+  let itinBusy = false;
+  function itinerarySheetOpen() {
+    return !itinBackdrop.classList.contains('is-hidden');
+  }
+  function itineraryDay() {
+    return days.find(day => day.id === itinEditing?.dayId) || activeDay();
+  }
+  // Writing needs the trip passphrase: asked once on this device, then the chosen action goes on.
+  function withPassphrase(then) {
+    if (isUnlocked()) then();
+    else openLock('itinerary', then);
+  }
+  // Viewing needs nothing; the actions ask for the passphrase when chosen.
+  function showItineraryDetail(item) {
+    const day = activeDay();
+    itinEditing = { dayId: day.id, id: item.id, v: item.v, original: item, isNew: false, detail: true };
+    itinSheet.classList.add('is-detail');
+    itinSheet.classList.remove('is-editing');
+    byId('itineraryTitle').textContent = '行程详情';
+    byId('itineraryDate').textContent = day.date + ' · ' + day.city;
+    const target = itemTarget(day, item);
+    byId('itineraryView').innerHTML = `<div class="v-head"><div class="v-title">${html(item.title)}</div>${target ? `<a class="navlink event-nav" ${navAttributes(day, target)} aria-label="导航至 ${html(item.title)}"><span class="navpin">↗</span></a>` : ''}</div>
+      ${timeChip(item) || item.note ? `<div class="v-note">${timeChip(item)}${html(item.note || '')}</div>` : ''}`;
+    itinDelete.classList.remove('is-confirming');
+    byId('itinActDeleteText').textContent = '删除';
+    // Focus the sheet itself, so no action button looks chosen when it opens.
+    modal(itinBackdrop, true, itinSheet);
+  }
+  // `item` is an existing item (修改), or null for a new one; `anchor` is the item 新增行程 was chosen on. The ID of a
+  // new item is fixed when the form opens, so a retry after a failed save cannot add it twice. `focus` is the field
+  // to start in, e.g. 时间 after 改时间.
+  function openItinerary(item, focus = null, anchor = null) {
+    const day = activeDay();
+    itinEditing = { dayId: day.id, id: item?.id || makeId(), v: item?.v || 0, original: item, isNew: !item, anchor };
+    showItineraryCard(focus);
+  }
+  function showItineraryCard(focus = null) {
+    const day = itineraryDay();
+    const item = itinEditing.original;
+    itinSheet.classList.remove('is-detail');
+    itinSheet.classList.toggle('is-editing', Boolean(item));
+    byId('itineraryTitle').textContent = '新增行程';
+    byId('itineraryDate').textContent = day.date + ' · ' + day.city;
+    itinFields.title.value = item?.title || '';
+    itinFields.time.value = item?.time || '';
+    itinFields.note.value = item?.note || '';
+    // New items search their name; an existing one keeps what its 导航 button does now.
+    const nav = !item || itemTarget(day, item) ? 'search' : 'none';
+    itinSheet.querySelector(`input[name="itinNav"][value="${nav}"]`).checked = true;
+    const firstShow = !itinerarySheetOpen();
+    modal(itinBackdrop, true, focus || (item ? null : itinFields.title));
+    if (item && !focus) itinSheet.querySelector('.expense-modal-back')?.focus({ preventScroll: true });
+    else if (!firstShow && !focus && !item) itinFields.title.focus({ preventScroll: true });
+  }
+  function closeItinerary() {
+    if (itinBusy) return;
+    modal(itinBackdrop, false);
+    itinEditing = null;
+  }
+  // Where a new item goes. Without a clock time it goes right below the item 新增行程 was chosen on (a part word
+  // only moves it when that part differs); with one, by its time. A day's first item, or one without any place, last.
+  function newPlace(others, time, anchor) {
+    const auto = autoPlace(others, time);
+    const index = anchor ? others.findIndex(other => other.id === anchor.id) : -1;
+    if (index < 0 || timeKey(time) !== null) return auto;
+    const part = timePart(time);
+    if (part !== null && auto && part !== dayPartsOf(others)[index]) return auto;
+    return { after: anchor.id, prev: others[index], next: others[index + 1], below: true };
+  }
+  // What 导航 will search: the item's own place while its name is unchanged, else the day's keywords, else the place
+  // taken out of the name.
+  function navSearchTarget() {
+    const day = itineraryDay(), original = itinEditing.original, title = itinFields.title.value.trim();
+    if (original && title === original.title && typeof original.place === 'string' && original.place) return original.place;
+    return navigationTarget(day, title) || placeName(title);
+  }
+  // A failed save keeps the card and what was typed. 401: ask for the passphrase on top, then the person saves
+  // again. 409: the day changed elsewhere; show it and save again on purpose to overwrite.
+  async function sendItinerary(method, path, body, done) {
+    if (itinBusy) return;
+    itinBusy = true;
+    byId('itinerarySave').disabled = true;
+    itinDelete.disabled = true;
+    try {
+      const result = await api(path, method, body);
+      setUnlocked(true);
+      storeItineraryDay(body.dayId, result.day);
+      itinBusy = false;
+      done(result);
+    } catch (error) {
+      if (error.status === 401) {
+        setUnlocked(false);
+        openLock('itinerary');
+      } else if (error.status === 409 && error.day) {
+        storeItineraryDay(body.dayId, error.day);
+        renderItinerary();
+        const latest = error.day.items.find(item => item.id === itinEditing?.id);
+        if (latest && itinEditing) {
+          itinEditing.v = latest.v;
+          itinEditing.original = latest;
+        }
+        toast(error.message + (latest ? '你填的内容还在，确认后再保存一次。' : ''));
+      } else {
+        toast(error.status ? error.message : '网络不通，没有保存。你填的内容还在，联网后再点保存。');
+      }
+    } finally {
+      itinBusy = false;
+      byId('itinerarySave').disabled = false;
+      itinDelete.disabled = false;
+    }
+  }
+  byId('itineraryForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!itinEditing || itinBusy) return;
+    const item = Object.fromEntries(Object.entries(itinFields).map(([key, input]) => [key, input.value.trim()]));
+    if (!item.title) {
+      toast('请填写事项');
+      itinFields.title.focus();
+      return;
+    }
+    item.place = itinNav() === 'none' ? false : navSearchTarget();
+    const dayId = itinEditing.dayId;
+    const others = dayItems(itineraryDay()).filter(other => other.id !== itinEditing.id);
+    const place = itinEditing.isNew ? newPlace(others, item.time, itinEditing.anchor) : autoPlace(others, item.time);
+    let body;
+    if (itinEditing.isNew) {
+      body = { dayId, item: { id: itinEditing.id, ...item }, after: place ? place.after : others.at(-1)?.id ?? null };
+    } else {
+      body = { dayId, id: itinEditing.id, v: itinEditing.v, item };
+      if (place && item.time !== itinEditing.original.time) body.after = place.after;
+    }
+    // Where it went, said once the save is done: below the item it was added from, by its time, or last.
+    const moved = itinEditing.isNew || (place && item.time !== itinEditing.original.time);
+    const reason = timeKey(item.time) !== null ? '已按时间' : '已按时段';
+    const message = itinEditing.isNew && !place && others.length ? '已加到当天最后，可以用「排序」移动'
+      : place?.below ? `已加在「${place.prev.title}」下面` : moved && place ? reason + placeHint(place) : '已保存';
+    sendItinerary(itinEditing.isNew ? 'POST' : 'PUT', '/api/itinerary', body, () => {
+      closeItinerary();
+      renderItinerary();
+      toast(message);
+    });
+  });
+  for (const input of Object.values(itinFields)) {
+    input.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault();
+      const order = Object.values(itinFields);
+      const next = order[order.indexOf(input) + 1];
+      if (next) next.focus();
+      else byId('itineraryForm').requestSubmit();
+    });
+  }
+  byId('itinActEdit').addEventListener('click', () => {
+    const item = itinEditing?.original;
+    if (item && !itinBusy) withPassphrase(() => openItinerary(item));
+  });
+  byId('itinActAdd').addEventListener('click', () => {
+    const item = itinEditing?.original;
+    if (item && !itinBusy) withPassphrase(() => openItinerary(null, null, item));
+  });
+  byId('itinActSort').addEventListener('click', () => {
+    if (!itinEditing || itinBusy) return;
+    withPassphrase(() => {
+      closeItinerary();
+      setItinerarySorting(true);
+    });
+  });
+  // 删除 asks once more: the first tap turns it into 确认删除.
+  itinDelete.addEventListener('click', () => {
+    if (!itinEditing?.detail || itinBusy) return;
+    if (!itinDelete.classList.contains('is-confirming')) {
+      withPassphrase(() => {
+        itinDelete.classList.add('is-confirming');
+        byId('itinActDeleteText').textContent = '确认删除';
+      });
+      return;
+    }
+    sendItinerary('PUT', '/api/itinerary', { dayId: itinEditing.dayId, id: itinEditing.id, v: itinEditing.v, delete: true }, () => {
+      closeItinerary();
+      renderItinerary();
+      toast('已删除');
+    });
+  });
+  byId('itineraryClose').addEventListener('click', closeItinerary);
+  // ‹ in 修改 goes back to the item's details without saving.
+  byId('itineraryBack').addEventListener('click', () => {
+    const item = itinEditing?.original;
+    if (itinBusy) return;
+    const latest = item && dayItems(itineraryDay()).find(other => other.id === item.id);
+    if (latest) showItineraryDetail(latest);
+    else closeItinerary();
+  });
+  function setItinerarySorting(on) {
+    itinerarySorting = on;
+    renderItinerary();
+    if (on) byId('timeline').querySelector('.event-handle')?.focus({ preventScroll: true });
+  }
+  byId('itineraryOrderDone').addEventListener('click', () => setItinerarySorting(false));
+  byId('itineraryAdd').addEventListener('click', () => {
+    if (!dragging) withPassphrase(() => openItinerary(null));
+  });
+  const timelineEl = byId('timeline');
+  timelineEl.addEventListener('click', event => {
+    const row = event.target.closest('.event.is-tappable');
+    if (!row || event.target.closest('a, button')) return;
+    const item = dayItems(activeDay()).find(other => other.id === row.dataset.item);
+    if (item) showItineraryDetail(item);
+  });
+  timelineEl.addEventListener('keydown', event => {
+    const row = event.target.closest?.('.event.is-tappable');
+    if (row && event.target === row && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      row.click();
+    }
+  });
+
+  // —— 排序: drag a row by its handle (or move it with the arrow keys); each drop saves the day's order ——
+  // A row without a clock time takes the part it was moved under, saved as that word (上午, 下午…).
+  function orderTimes(day) {
+    const items = dayItems(day), times = {};
+    const first = timelineEl.querySelector('.part-head');
+    let part = null, current = null;
+    for (const element of timelineEl.children) {
+      if (element.classList.contains('part-head')) {
+        part = Number(element.dataset.part);
+        continue;
+      }
+      const item = items.find(other => other.id === element.dataset.item);
+      if (!item) continue;
+      const text = (item.time || '').trim(), own = timePart(text);
+      if (part === null) {
+        // Above the first heading: a row that names a part joins the first one; rows without one stay as they are.
+        if (first && own !== null && timeKey(text) === null && own !== Number(first.dataset.part)) times[item.id] = partNames[first.dataset.part];
+        continue;
+      }
+      if (timeKey(text) !== null || (text && own === null)) {
+        current = own ?? current;
+        continue;
+      }
+      if (own !== part && !(own === null && current === part)) times[item.id] = partNames[part];
+      current = part;
+    }
+    return times;
+  }
+  // Saves the order (and parts) after a drop: 'same' when nothing moved, true when saved, false when it failed (the
+  // day is then shown as saved before).
+  async function saveOrder() {
+    const day = days.find(item => item.id === ordering.dayId);
+    const times = orderTimes(day);
+    const moved = JSON.stringify(ordering.ids) !== JSON.stringify(dayItems(day).map(item => item.id));
+    if (!moved && !Object.keys(times).length) return 'same';
+    itinBusy = true;
+    try {
+      const body = { dayId: ordering.dayId, revision: ordering.revision, order: ordering.ids, ...(Object.keys(times).length ? { times } : {}) };
+      const result = await api('/api/itinerary/order', 'PUT', body);
+      setUnlocked(true);
+      storeItineraryDay(ordering.dayId, result.day);
+      return true;
+    } catch (error) {
+      if (error.status === 401) {
+        setUnlocked(false);
+        openLock('itinerary');
+      } else if (error.status === 409 && error.day) {
+        storeItineraryDay(ordering.dayId, error.day);
+        toast(error.message);
+      } else {
+        toast(error.status ? error.message : '网络不通，顺序没有保存。联网后再拖一次。');
+      }
+      return false;
+    } finally {
+      itinBusy = false;
+    }
+  }
+  async function dropped(row, home) {
+    syncOrder();
+    checkDrop(row, home);
+    const saved = await saveOrder();
+    renderItinerary();
+    if (saved === true) toast('顺序已保存');
+  }
+  // 改时间 from a row sent back: open the row with 时间 ready; saving re-places it.
+  function retime(id) {
+    if (!ordering || itinBusy) return;
+    const item = dayItems(days.find(day => day.id === ordering.dayId)).find(other => other.id === id);
+    if (item) openItinerary(item, itinFields.time);
+  }
+  // A row with a clock time stays where its time puts it. Dropped in another part or past an earlier or later timed
+  // row, it goes back there, and the toast offers 改时间.
+  function rowItem(element) {
+    return ordering && dayItems(days.find(day => day.id === ordering.dayId)).find(item => item.id === element?.dataset.item);
+  }
+  function rowPart(element) {
+    for (let at = element.previousElementSibling; at; at = at.previousElementSibling) {
+      if (at.classList.contains('part-head')) return Number(at.dataset.part);
+    }
+    return null;
+  }
+  function timedNeighbour(element, step) {
+    for (let at = element[step]; at; at = at[step]) {
+      const key = at.classList.contains('event') ? timeKey(rowItem(at)?.time) : null;
+      if (key !== null) return key;
+    }
+    return null;
+  }
+  function fitsTime(row, key, part) {
+    const headed = Boolean(timelineEl.querySelector('.part-head'));
+    const before = timedNeighbour(row, 'previousElementSibling'), after = timedNeighbour(row, 'nextElementSibling');
+    return (!headed || rowPart(row) === part) && (before === null || before <= key) && (after === null || after >= key);
+  }
+  // `home` is the row before it when the move started (null: it was first).
+  function checkDrop(row, home) {
+    const item = rowItem(row), key = timeKey(item?.time);
+    if (key === null) return;
+    const part = timePart(item.time), headed = Boolean(timelineEl.querySelector('.part-head'));
+    if (fitsTime(row, key, part)) return;
+    // Back where it was when that fits; otherwise among the rows of its part, after the last timed one not later,
+    // else before the first later one, else last in the part.
+    if (home === null) timelineEl.prepend(row);
+    else if (home?.isConnected) home.after(row);
+    if (home !== undefined && fitsTime(row, key, part)) {
+      syncOrder();
+      toast(`这一条是 ${item.time}，已放回原位`, { label: '改时间', run: () => retime(item.id) });
+      return;
+    }
+    const others = [...timelineEl.children].filter(element => element !== row);
+    let current = null;
+    const inPart = others.filter(element => {
+      if (element.classList.contains('part-head')) current = Number(element.dataset.part);
+      return !headed || current === part;
+    });
+    const timed = inPart.filter(element => element.classList.contains('event') && timeKey(rowItem(element)?.time) !== null);
+    const earlier = timed.filter(element => timeKey(rowItem(element).time) <= key).at(-1);
+    const spot = earlier || (timed.length ? others[others.indexOf(timed[0]) - 1] : inPart.at(-1));
+    if (spot) spot.after(row);
+    else timelineEl.prepend(row);
+    syncOrder();
+    toast(`这一条是 ${item.time}，已按时间放回`, { label: '改时间', run: () => retime(item.id) });
+  }
+  function syncOrder() {
+    if (ordering) ordering.ids = [...timelineEl.querySelectorAll('.event')].map(row => row.dataset.item);
+  }
+  timelineEl.addEventListener('pointerdown', event => {
+    const handle = event.target.closest('.event-handle');
+    if (!handle || !ordering || itinBusy) return;
+    event.preventDefault();
+    const row = handle.closest('.event');
+    try { handle.setPointerCapture(event.pointerId); } catch { /* window listeners below still follow the pointer */ }
+    let origin = event.clientY;
+    const home = row.previousElementSibling;
+    dragging = true;
+    row.classList.add('is-dragging');
+    // Listen on the window: the release may land outside the handle. The order is recorded at every swap.
+    const move = moved => {
+      if (moved.pointerId !== event.pointerId) return;
+      const prev = row.previousElementSibling, next = row.nextElementSibling;
+      const offset = moved.clientY - origin, top = row.offsetTop;
+      if (next && offset > next.offsetHeight / 2) {
+        next.after(row);
+        origin += row.offsetTop - top;
+        syncOrder();
+      } else if (prev && offset < -prev.offsetHeight / 2) {
+        prev.before(row);
+        origin += row.offsetTop - top;
+        syncOrder();
+      }
+      row.style.transform = `translateY(${moved.clientY - origin}px)`;
+    };
+    const end = ended => {
+      if (ended.pointerId !== event.pointerId) return;
+      row.classList.remove('is-dragging');
+      row.style.transform = '';
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      dragging = false;
+      dropped(row, home);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  });
+  timelineEl.addEventListener('keydown', event => {
+    const handle = event.target.closest?.('.event-handle');
+    if (!handle || !ordering || itinBusy || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    const row = handle.closest('.event');
+    const home = row.previousElementSibling;
+    if (event.key === 'ArrowUp') row.previousElementSibling?.before(row);
+    else row.nextElementSibling?.after(row);
+    const id = row.dataset.item;
+    dropped(row, home).then(() => timelineEl.querySelector(`.event[data-item="${CSS.escape(id)}"] .event-handle`)?.focus());
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && itinerarySheetOpen() && lockDialog.classList.contains('is-hidden')) closeItinerary();
   });
 
   // First 导航 tap without a chosen map asks which app to use, then opens the place in it.
@@ -1657,8 +2249,8 @@
     pendingAdd = null;
     byId('expenseModalDate').textContent = activeDay().date + ' · ' + activeDay().city;
     const ownerField = byId('expenseOwnerField');
-    ownerField.hidden = !(splitOn && me);
-    if (splitOn && me) {
+    ownerField.hidden = !(multi && me);
+    if (multi && me) {
       const owner = readStore(ownerKey) === 'me' ? 'me' : 'shared';
       byId('expenseAddForm').elements.expenseOwner.value = owner;
     }
@@ -1784,9 +2376,10 @@
     const dayId = activeDay().id;
     const key = JSON.stringify({ dayId, name, category, cents, entryCurrency });
     if (pendingAdd?.key !== key) pendingAdd = { id: makeId(), key };
-    const row = { id: pendingAdd.id, name, category, ...amountFields(cents) };
+    const icon = customIconFor(category);
+    const row = { id: pendingAdd.id, name, category, ...(icon ? { icon } : {}), ...amountFields(cents) };
     if (dualCurrency) writeStore(currencyKey, entryCurrency);
-    const personal = splitOn && me && event.currentTarget.elements.expenseOwner.value === 'me';
+    const personal = multi && me && event.currentTarget.elements.expenseOwner.value === 'me';
     if (multi && me) {
       row.by = me;
       writeStore(ownerKey, personal ? 'me' : 'shared');
@@ -1901,15 +2494,15 @@
     const form = byId('expenseAddForm');
     form.reset();
     pendingAdd = null;
-    editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '', currency: isForeign(row) ? row.currency : '', rate: row.rate };
+    editing = { id: row.id, personal: Boolean(row.personal), by: row.by || '', icon: row.icon || '', currency: isForeign(row) ? row.currency : '', rate: row.rate };
     byId('expenseItem').value = row.name === row.category ? '' : row.name;
     const ownerField = byId('expenseOwnerField');
-    ownerField.hidden = !(splitOn && me);
+    ownerField.hidden = !(multi && me);
     // Someone else's shared row can be corrected but not moved into my personal rows.
     const othersShared = !row.personal && row.by && row.by !== me;
     form.querySelectorAll('input[name="expenseOwner"]').forEach(input => { input.disabled = Boolean(othersShared); });
-    if (splitOn && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
-    renderCustomTiles(row.category);
+    if (multi && me) form.elements.expenseOwner.value = row.personal ? 'me' : 'shared';
+    renderCustomTiles(row.category, row.icon);
     const pick = [...form.querySelectorAll('input[name="expenseNewCategory"]')].find(input => input.value === row.category);
     if (pick) pick.checked = true;
     entryCurrency = isForeign(row) ? row.currency : settleCurrency;
@@ -1946,22 +2539,30 @@
   const customInput = byId('customCategoryText');
   const plusIcon = '<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
   let renaming = '';
-  // On an AA trip the rule matters at the moment of naming, so it sits by the title as a red tag. A local guide has
-  // no shared rows, so it needs no tag.
-  byId('customCategoryTag').hidden = !splitOn;
-  // Whether the row in the sheet may take a custom category: the local guide, or a personal row on an AA trip.
+  // On a multi-person trip the rule matters at the moment of naming, so it sits by the title as a red tag. One
+  // person's ledger has no 全员 rows, so it needs no tag.
+  byId('customCategoryTag').hidden = !multi;
+  // 多人一本账 does not split, so its 全员 choice reads 全员账本 rather than 全员均摊.
+  if (multi && !splitOn) byId('expenseShareEach').previousSibling.nodeValue = '全员账本';
+  // Whether the row in the sheet may take a custom category: any row of one person's ledger, or a personal row.
   function customAllowed() {
-    if (data.mode === 'local' || data.mode === 'gallery') return true;
-    return Boolean(splitOn && me && byId('expenseAddForm').elements.expenseOwner.value === 'me');
+    if (!multi) return true;
+    return Boolean(me && byId('expenseAddForm').elements.expenseOwner.value === 'me');
+  }
+  // The icon a custom category row carries: this device's choice, else what the row had, else what its name suggests.
+  function customIconFor(category, fallback = '') {
+    if (categories.includes(category)) return '';
+    const own = customCategories().find(item => item.name === category)?.icon;
+    return own || (customIcons.includes(fallback) ? fallback : '') || suggestIcon(category) || 'pin';
   }
   // Custom tiles follow the presets, then a dashed 添加 tile until there are eight. `keep` is a category a row being
   // edited still carries after its custom category was deleted, so the row can be saved unchanged.
-  function renderCustomTiles(keep = '') {
+  function renderCustomTiles(keep = '', keepIcon = '') {
     categoryGrid.querySelectorAll('.is-custom, .cat-add').forEach(el => el.remove());
     const list = customCategories();
-    const extra = keep && !categories.includes(keep) && !list.some(item => item.name === keep) ? [{ name: keep, icon: suggestIcon(keep) || 'pin' }] : [];
+    const extra = keep && !categories.includes(keep) && !list.some(item => item.name === keep) ? [{ name: keep, icon: customIconFor(keep, keepIcon) }] : [];
     categoryGrid.insertAdjacentHTML('beforeend', [...list, ...extra].map(item => `<label class="is-custom"><input type="radio" name="expenseNewCategory" value="${html(item.name)}"><span class="cat-tile"><span class="cat-icon" aria-hidden="true">${lineIcon(item.icon)}</span>${html(item.name)}</span></label>`).join('')
-      + (customOn && list.length < maxCustom ? `<button class="cat-add" type="button"><span class="cat-icon">${plusIcon}</span>添加</button>` : ''));
+      + (list.length < maxCustom ? `<button class="cat-add" type="button"><span class="cat-icon">${plusIcon}</span>添加</button>` : ''));
     syncCustomTiles(false);
   }
   // The icon choices in the 添加分类 card. Until the person taps one, the icon follows what the name suggests.
@@ -2005,13 +2606,19 @@
     modal(customDialog, false);
     (categoryGrid.querySelector('input:checked') || categoryGrid.querySelector('.cat-add'))?.focus({ preventScroll: true });
   }
-  // Renaming carries this device's rows along; another member's personal rows are not on this device to touch.
-  function renameCategoryRows(from, to) {
-    const move = rows => rows.map(row => row.category === from ? { ...row, category: to, ...(row.name === from ? { name: to } : {}) } : row);
+  // Renaming (or changing the icon) carries the rows that used the category along: every row of one person's
+  // ledger — on the server too, one day at a time — or this device's personal rows. Other members' rows never
+  // carry a custom category, so there is nothing of theirs to touch.
+  async function renameCategoryRows(from, to, icon) {
+    const move = rows => rows.map(row => row.category === from ? { ...row, category: to, icon, ...(row.name === from ? { name: to } : {}) } : row);
     if (data.mode === 'local') {
       writeLocal(Object.fromEntries(Object.entries(localLedger()).map(([day, value]) => [day, { ...value, rows: move(value?.rows || []) }])));
-    } else if (splitOn && me) {
-      writePersonal(Object.fromEntries(Object.entries(personalLedger()).map(([day, rows]) => [day, move(Array.isArray(rows) ? rows : [])])));
+    } else if (multi) {
+      if (me) writePersonal(Object.fromEntries(Object.entries(personalLedger()).map(([day, rows]) => [day, move(Array.isArray(rows) ? rows : [])])));
+    } else {
+      for (const dayId of Object.keys(ledger)) {
+        if (ledger[dayId]?.rows?.some(row => row.category === from)) await writeSharedDay(dayId, move);
+      }
     }
   }
   let pressTimer = 0;
@@ -2067,11 +2674,12 @@
     if (!icon) return toast('请选一个图标');
     const checked = categoryGrid.querySelector('input:checked')?.value || '';
     const next = renaming ? list.map(item => item.name === renaming ? { name, icon } : item) : [...list, { name, icon }].slice(0, maxCustom);
+    const before = list.find(item => item.name === renaming);
+    if (renaming && busy && (renaming !== name || before?.icon !== icon)) return toast('正在保存账单，请稍后再改');
     if (!writeStore(customKey, JSON.stringify(next))) return toast('这台设备无法保存自定义分类。');
-    try {
-      if (renaming && renaming !== name) renameCategoryRows(renaming, name);
-    } catch {
-      toast('分类已改名，但已记的账没能一起改');
+    if (renaming && (renaming !== name || before?.icon !== icon)) {
+      runLedgerChange(() => renameCategoryRows(renaming, name, icon))
+        .then(done => { if (done === false) toast('分类已改名，但已记的账没能一起改'); });
     }
     const select = renaming ? (checked === renaming ? name : checked) : (customAllowed() ? name : checked);
     renderCustomTiles(select);
@@ -2126,8 +2734,9 @@
     }
     const dayId = activeDay().id;
     const { id, personal: wasPersonal, by } = editing;
-    const toPersonal = Boolean(splitOn && me && form.elements.expenseOwner.value === 'me');
-    const row = { id, name, category, ...amountFields(cents), ...(by ? { by } : multi && me ? { by: me } : {}) };
+    const toPersonal = Boolean(multi && me && form.elements.expenseOwner.value === 'me');
+    const icon = customIconFor(category, editing.icon);
+    const row = { id, name, category, ...(icon ? { icon } : {}), ...amountFields(cents), ...(by ? { by } : multi && me ? { by: me } : {}) };
     const replace = rows => rows.map(item => item.id === id ? { ...row } : item);
     const done = await runLedgerChange(async () => {
       if (wasPersonal && toPersonal) writePersonalDay(dayId, replace);
@@ -2241,14 +2850,17 @@
     if (toggle) toggleSettle(toggle.closest('.bill-settle'));
   });
   window.addEventListener('online', refresh);
+  window.addEventListener('online', refreshItinerary);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshItinerary(); });
   window.addEventListener('focus', refresh);
-  if (data.mode === 'online' || data.mode === 'claude') setInterval(refresh, 12000);
+  if (data.mode === 'online') setInterval(refresh, 12000);
   renderItinerary();
   if (activeIndex > 0) {
     const button = strip.children[activeIndex];
     const offset = button.getBoundingClientRect().left - strip.getBoundingClientRect().left;
     strip.scrollLeft += offset - (strip.clientWidth - button.offsetWidth) / 2;
   }
+  refreshItinerary();
   if (data.mode === 'gallery') {
     window.renderTravelGallery({
       days, updateModeTabs, billPng, renderFlight,
@@ -2275,16 +2887,19 @@
           { name: '门票', category: '其他', cents: 20000, by: 'Jack' },
           { name: '按摩', category: '其他', cents: 8000, personal: true },
         ].map(row => ({ ...row, day }));
-        const list = rows.map(row => `<div class="expense-row"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
-          <span class="expense-category">${html(row.category)}</span><span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(ownerChip(row))}</span></div>
-          <div class="expense-cost">${html(money(row.cents))}</div></div>`).join('');
+        // Same markup as the real day list; the chip follows the demo's book (AA: 全员 · X 付, one shared book: X 记).
+        const chip = (row, split) => row.personal ? '个人' : split ? (row.by === me ? '全员 · 我付' : `全员 · ${row.by} 付`) : (row.by === me ? '我记' : `${row.by} 记`);
+        const listOf = split => rows.map(row => `<div class="expense-row"><div class="expense-row-main"><div class="expense-name-wrap"><div class="expense-name">${html(row.name)}</div>
+          <span class="expense-category" data-category="${html(row.category)}">${html(row.category)}</span><span class="expense-owner${row.personal ? ' is-personal' : ''}">${html(chip(row, split))}</span></div>
+          <div class="expense-cost">${html(money(row.cents))}</div></div></div>`).join('');
+        const list = listOf(true), bookList = listOf(false);
         const open = settleOpen;
         settleOpen = true;
         const settle = settleHtml({ title: `全员结算 · ${members.length} 人均摊`, ...settlementLines(rows) });
         const loggerRows = rows.filter(row => !row.personal);
-        const logger = settleHtml({ title: '按记账人 · 不分摊', lines: loggerLines(loggerRows), transfers: [] });
+        const logger = settleHtml({ title: '各人记账合计 · 不分摊', lines: loggerLines(loggerRows), transfers: [] });
         settleOpen = open;
-        return { list, settle, logger };
+        return { list, bookList, settle, logger };
       }
     });
   } else {

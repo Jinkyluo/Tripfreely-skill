@@ -40,7 +40,7 @@
       "accent": "#ae7864",
       "items": [
         ["上午", "取车并前往市区", "预留取车和车辆检查时间"],
-        ["下午", "Griffith Observatory", "安排日落前抵达"]
+        ["17:30 前到", "Griffith Observatory", "安排日落前抵达"]
       ],
       "navigation": {"Griffith Observatory": "Griffith Observatory, Los Angeles"},
       "notes": [

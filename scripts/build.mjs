@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir, copyFile, readdir } from 'node:fs/promises'
 import { resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { createHash } from 'node:crypto';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { positionals, values } = parseArgs({
@@ -10,7 +11,6 @@ const { positionals, values } = parseArgs({
     local: { type: 'string' },
     gallery: { type: 'string' },
     site: { type: 'string' },
-    claude: { type: 'string' },
     cloudflare: { type: 'string' },
     cover: { type: 'string' },
     icon: { type: 'string' },
@@ -160,8 +160,11 @@ function normalizeDay(day, index) {
     ])),
     items: list(day.items ?? [], field + '.items', 40).map((item, itemIndex) => {
       const at = `${field}.items[${itemIndex}]`;
-      list(item, at, 3);
-      return [string(item[0], at + ' 时间', 45), string(item[1], at + ' 项目', 125), string(item[2], at + ' 备注', 240, true)];
+      list(item, at, 4);
+      // 时间 is optional: a clock time shows as a chip, a part of the day (上午, 下午) only files the item under that part.
+      // 导航地点: a place to search, or false for no 导航 button.
+      return [string(item[0] ?? '', at + ' 时间', 45, true), string(item[1], at + ' 项目', 125), string(item[2], at + ' 备注', 240, true),
+        item[3] === false ? false : string(item[3], at + ' 导航地点', 220, true)];
     }),
     notes: normalizeNotes(day, field),
     flight: readFlight(day.flight, field + '.flight'),
@@ -182,6 +185,81 @@ function normalizePacking(raw = {}) {
 }
 
 // Optional multi-person ledger: 2–12 short, distinct names. Shared expenses record who logged (and paid) them.
+// Copies every D1 migration into a publish directory, keeping files already there. With a journal (the Sites
+// packager reads drizzle/meta/_journal.json) new entries are merged in, so an older site also gets new tables.
+async function copyMigrations(target, journal = false) {
+  const source = resolve(root, 'assets/migrations');
+  await mkdir(journal ? resolve(target, 'meta') : target, { recursive: true });
+  for (const name of (await readdir(source)).filter(name => name.endsWith('.sql')).sort()) {
+    await copyFile(resolve(source, name), resolve(target, name), 1).catch(error => { if (error.code !== 'EEXIST') throw error; });
+  }
+  if (!journal) return;
+  const wanted = JSON.parse(await readFile(resolve(source, 'meta/_journal.json'), 'utf8'));
+  const path = resolve(target, 'meta/_journal.json');
+  const current = await readFile(path, 'utf8').then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+  const tags = new Set((current?.entries || []).map(entry => entry.tag));
+  const merged = current ? { ...current, entries: [...current.entries, ...wanted.entries.filter(entry => !tags.has(entry.tag))] } : wanted;
+  await writeFile(path, JSON.stringify(merged, null, 2) + '\n');
+}
+
+// The fingerprint of a day's itinerary as built: the Worker stores it when the day is first edited online, so a
+// later rebuild can tell whether the trip file and the web page both changed that day. site-worker.mjs hashes
+// the same text with crypto.subtle.
+function itineraryHash(items) {
+  return createHash('sha256').update(JSON.stringify(items.map(item => [item.time, item.title, item.note || '', item.place === false ? false : item.place || '']))).digest('hex');
+}
+// Each built day as the online itinerary starts from: items get stable IDs d0, d1… by position. `pulled` is the web
+// revision of that day the trip file last took in (pull-itinerary.mjs); the Worker lets the built day replace a web
+// version that is not newer.
+function builtItinerary(trip, pulled = {}) {
+  return Object.fromEntries(trip.days.map(day => {
+    const items = day.items.map(([time, title, note, place], index) => ({ id: 'd' + index, v: 1, time, title, ...(note ? { note } : {}), ...(place || place === false ? { place } : {}) }));
+    return [day.id, { hash: itineraryHash(items), items, ...(pulled[day.id] ? { pulled: pulled[day.id] } : {}) }];
+  }));
+}
+// itineraryPulled in the trip file: { "YYYY-MM-DD": web revision taken in }, written by pull-itinerary.mjs.
+function normalizePulled(value, days) {
+  if (value == null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) throw new Error('itineraryPulled 必须是对象（由 pull-itinerary.mjs 写入）');
+  return Object.fromEntries(Object.entries(value).filter(([id]) => days.some(day => day.id === id)).map(([id, revision]) => {
+    if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('itineraryPulled 的版本号无效：' + id);
+    return [id, revision];
+  }));
+}
+// Before an online build: the web page must not have itinerary changes the trip file has not taken in, or this
+// publish would be built on stale days. Only for a guide that is already online: its link is in the trip file's url
+// (pull-itinerary.mjs writes it) or, for Cloudflare, in published.json.
+async function checkPulled(url, pulled, days, tripPath) {
+  let response;
+  try {
+    response = await fetch(new URL('/api/itinerary', url), { headers: { Accept: 'application/json' } });
+  } catch (error) {
+    throw new Error(`读不到网页上的行程（${error.message}）。确认联网、链接 ${url} 正确后再构建。`);
+  }
+  if (!response.ok) throw new Error(`读不到网页上的行程（${response.status}）。确认链接 ${url} 是这趟旅行的在线攻略后再构建。`);
+  const web = (await response.json()).days || {};
+  const behind = Object.entries(web).filter(([id, day]) => days.some(other => other.id === id) && day.revision > (pulled[id] || 0)).map(([id]) => id);
+  if (behind.length) {
+    throw new Error(`网页上 ${behind.join('、')} 的行程有新的修改，资料里还没拉回。先运行：\n`
+      + `node "${resolve(root, 'scripts/pull-itinerary.mjs')}" ${url} <trip.json>\n`
+      + `把网页上的修改写回资料、和用户核对后，再生成公开资料（保留 itineraryPulled）并重新构建。（本次构建用的是 ${tripPath}）`);
+  }
+}
+function siteUrl(value) {
+  if (value == null || value === '') return '';
+  let url;
+  try { url = new URL(string(value, 'url', 300)); } catch { throw new Error('url 必须是在线攻略的完整链接'); }
+  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) throw new Error('url 要以 https:// 开头');
+  return url.origin + '/';
+}
+// The online Worker: the page, the trip's day IDs, whether one person keeps the ledger (then custom categories
+// may reach the server) and the built itinerary, followed by assets/site-worker.mjs.
+function workerSource(page, ids, runtime, pulled) {
+  return `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n`
+    + `const tripSolo = ${page.trip.members.length < 2};\nconst tripItinerary = ${JSON.stringify(builtItinerary(page.trip, pulled))};\n${runtime}`;
+}
+
 function normalizeMembers(value) {
   if (value == null) return [];
   const members = list(value, 'members', 12).map(name => string(name, 'members', 16));
@@ -349,8 +427,8 @@ function render({ template, client, layout, theme, trip, mode, cover, icon }) {
 }
 
 async function main() {
-  if (positionals.length !== 1 || (!values.local && !values.site && !values.gallery && !values.claude && !values.cloudflare)) {
-    throw new Error('用法：node build.mjs trip.json [--local guide.html] [--gallery components.html] [--site site-directory] [--claude claude-guide.html] [--cloudflare cloudflare-directory] [--cover cover.jpg] [--icon icon.png] [--theme plush-note]');
+  if (positionals.length !== 1 || (!values.local && !values.site && !values.gallery && !values.cloudflare)) {
+    throw new Error('用法：node build.mjs trip.json [--local guide.html] [--gallery components.html] [--site site-directory] [--cloudflare cloudflare-directory] [--cover cover.jpg] [--icon icon.png] [--theme plush-note]');
   }
 
   const [raw, template, client, layout, cover, icon] = await Promise.all([
@@ -373,10 +451,12 @@ async function main() {
     const caption = string(photo.caption, 'days[].photo.caption', 100, true);
     day.photo = { src: await imageData(resolve(dirname(resolve(positionals[0])), path), 350 * 1024), alt, caption };
   }));
-  if (!trip.ledger && (values.site || values.cloudflare || values.claude)) {
-    console.warn('提示：这趟攻略没有账单（ledger: false），在线发布只用来分享链接，不需要设置账单口令和数据库。');
+  if (!trip.ledger && (values.site || values.cloudflare)) {
+    console.warn('提示：这趟攻略没有账单（ledger: false），在线发布照样要设置旅行口令和数据库，同行人用口令在网页上修改行程。');
   }
   const page = { template, client, layout, theme, trip, cover, icon };
+  const pulled = normalizePulled(raw.itineraryPulled, trip.days);
+  const url = siteUrl(raw.url);
   if (values.gallery) {
     const target = resolve(values.gallery);
     const gallery = await readFile(resolve(root, 'assets/gallery.js'), 'utf8');
@@ -391,17 +471,14 @@ async function main() {
     await writeFile(target, render({ ...page, mode: 'local' }));
     console.log(target);
   }
-  if (values.claude) {
-    // Claude Artifact 版：账单读写走 Artifact db（发布时声明 capabilities: {db: {}}）。
-    const target = resolve(values.claude);
-    const adapter = await readFile(resolve(root, 'assets/claude-ledger.js'), 'utf8');
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, render({ ...page, mode: 'claude', client: adapter + '\n' + client }));
-    console.log(target);
-  }
   if (values.cloudflare) {
     // 用户自己的 Cloudflare 账号：与 Sites 版同一个 Worker 和 D1 账单，用 wrangler 部署，任何能跑命令行的 agent 都能接手。
     const directory = resolve(values.cloudflare);
+    // Already online: the link is in the trip file or in published.json (step 8 of the first publish).
+    const published = await readFile(resolve(directory, 'published.json'), 'utf8').then(JSON.parse).catch(() => ({}));
+    const live = url || siteUrl(published.url);
+    if (live) await checkPulled(live, pulled, trip.days, positionals[0]);
+    else console.warn('提示：资料里没有 url，也没有 published.json，按首次发布处理。已经上线的攻略，请先记下链接，构建会先检查网页上改过的行程有没有拉回。');
     const runtime = await readFile(resolve(root, 'assets/site-worker.mjs'), 'utf8');
     const ids = trip.days.map(day => day.id);
     await mkdir(resolve(directory, 'worker'), { recursive: true });
@@ -414,13 +491,8 @@ async function main() {
         throw new Error('发布目录已有另一趟旅行，请使用新的目录');
       }
     }
-    await writeFile(resolve(directory, 'worker/index.js'), `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n${runtime}`);
-    await mkdir(resolve(directory, 'migrations'), { recursive: true });
-    try {
-      await copyFile(resolve(root, 'assets/migrations/0000_expense_days.sql'), resolve(directory, 'migrations/0000_expense_days.sql'), 1);
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-    }
+    await writeFile(resolve(directory, 'worker/index.js'), workerSource(page, ids, runtime, pulled));
+    await copyMigrations(resolve(directory, 'migrations'));
     const configPath = resolve(directory, 'wrangler.json');
     const existing = await readFile(configPath, 'utf8').then(JSON.parse).catch(error => {
       if (error.code === 'ENOENT') return {};
@@ -454,6 +526,9 @@ async function main() {
     if (config.static || config.d1 && config.d1 !== 'DB') {
       throw new Error('该目录已用于另一种发布配置，请为此行程使用独立发布目录');
     }
+    // A Site that already exists must say where it is, so the build can check the web's itinerary changes first.
+    if (url) await checkPulled(url, pulled, trip.days, positionals[0]);
+    else console.warn('提示：资料里没有 url，按首次发布处理。已经上线的攻略，请把链接写进资料的 url，构建会先检查网页上改过的行程有没有拉回。');
     await mkdir(dirname(worker), { recursive: true });
     const identityPath = resolve(directory, 'travel-id.txt');
     try {
@@ -464,15 +539,8 @@ async function main() {
         throw new Error('发布目录已有另一趟旅行，请使用新的目录');
       }
     }
-    await writeFile(worker, `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n${runtime}`);
-    await mkdir(resolve(directory, 'drizzle/meta'), { recursive: true });
-    for (const name of ['0000_expense_days.sql', 'meta/_journal.json']) {
-      try {
-        await copyFile(resolve(root, 'assets/migrations', name), resolve(directory, 'drizzle', name), 1);
-      } catch (error) {
-        if (error.code !== 'EEXIST') throw error;
-      }
-    }
+    await writeFile(worker, workerSource(page, ids, runtime, pulled));
+    await copyMigrations(resolve(directory, 'drizzle'), true);
     await mkdir(configDirectory, { recursive: true });
     await copyFile(resolve(root, 'assets/build-site.mjs'), resolve(directory, 'build.mjs'));
     await writeFile(resolve(directory, 'package.json'), '{"private":true,"type":"module","scripts":{"build":"node build.mjs"}}\n', { flag: 'wx' }).catch(error => {

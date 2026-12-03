@@ -91,6 +91,25 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   }
   tile(itinerary,'住宿卡片与状态','stay-card',lodgingNodes);
   select(d=>d.items.length>1&&Object.keys(d.navigation).length);const heading=copy('.head > div:first-child');heading.classList.add('head');tile(itinerary,'日期、路线与时间轴','head / timeline',[heading,copy('#timeline')]);
+  {
+    // 在线版：点一条弹出详情和「修改 · 新增行程 · 排序 · 删除」；排序时每条带拖动手柄（演示，不保存）
+    const online=copy('#timeline');online.querySelectorAll('.event').forEach(row=>row.classList.add('is-tappable'));
+    tile(itinerary,'在线版时间轴：点一条弹出详情','event.is-tappable',[online]);
+    const firstRow=q('#timeline .event');
+    const detail=copy('.itin-sheet');detail.classList.add('is-detail');
+    detail.querySelector('.itin-view').innerHTML=`<div class="v-head"><div class="v-title">${firstRow?.querySelector('.event-title')?.textContent||'行程'}</div></div>${firstRow?.querySelector('.note')?`<div class="v-note">${firstRow.querySelector('.note').innerHTML}</div>`:''}`;
+    detail.querySelector('.expense-modal-head p').textContent=q('#dateTitle').textContent;
+    tile(itinerary,'行程详情：修改 · 新增行程 · 排序 · 删除（删除要点两次）','itin-sheet.is-detail / itin-acts',[detail],'wide');
+    const sorting=copy('#timeline');sorting.classList.add('is-ordering');sorting.querySelectorAll('.event-nav').forEach(n=>n.remove());
+    sorting.querySelectorAll('.activity').forEach(a=>{const h=el('button','event-handle');h.type='button';h.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';a.append(h)});
+    const bar=copy('#itineraryOrderBar');bar.hidden=false;
+    tile(itinerary,'排序：按住手柄拖动（可以拖进别的时段），松手就保存，点完成结束','timeline.is-ordering / event-handle',[sorting,bar]);
+    const title=q('#timeline .event-title')?.textContent||'行程';
+    const edit=copy('.itin-sheet');edit.querySelector('.expense-modal-head h3').textContent='新增行程';edit.querySelector('.expense-modal-head p').textContent=q('#dateTitle').textContent;
+    const inputs=edit.querySelectorAll('.add-row input');inputs[0].value='咖啡';
+    
+    tile(itinerary,'新增行程：事项、时间（选填）、备注、导航二选一','itin-sheet',[edit],'wide');
+  }
   if(found(d=>d.photo)){select(d=>d.photo);tile(itinerary,'可选风景照片','day-photo',[copy('#dayPhoto')]);}
   select(d=>d.notes.length>1);if(q('#dayNotesList').children.length)tile(itinerary,'当日提示 / 线性图标','day-notes',[copy('#dayNotes')]);
 
@@ -140,9 +159,10 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
     const demo=sampleMulti();
     const owner=el('div','expense-day-card');owner.innerHTML=`<div class="expense-list">${demo.list}</div><p class="expense-me">记账人 <strong>Ron</strong> ·<button type="button">切换</button></p>`;
     const settle=el('div','bill-receipt');settle.innerHTML=demo.settle;
-    tile(expenses,'多人账单：归属、记账人与结算（第二部分，可展开收起）','expense-owner / bill-settle',[owner,settle],'wide');
+    tile(expenses,'多人 AA：归属、记账人与结算（第二部分，可展开收起）','expense-owner / bill-settle',[owner,settle],'wide');
+    const book=el('div','expense-day-card');book.innerHTML=`<div class="expense-list">${demo.bookList}</div><p class="expense-me">记账人 <strong>Ron</strong> ·<button type="button">切换</button></p>`;
     const logger=el('div','bill-receipt');logger.innerHTML=demo.logger;
-    tile(expenses,'一本账：按记账人合计（不分摊）','bill-settle',[logger]);
+    tile(expenses,'多人一本账：「X 记」与各人记账合计（不分摊，第二部分）','expense-owner / bill-settle',[book,logger],'wide');
   }
   tile(expenses,'悬浮返回与导出菜单','bill-fab / bill-export-menu',[fab]);
   const pngStage=tile(expenses,'导出的 PNG 长图','canvas → png',[pngImage]);
@@ -165,7 +185,7 @@ window.renderTravelGallery = function({days, selectDay, sampleExpenses, sampleBi
   inlineForm.querySelector('form').addEventListener('submit',e=>{e.preventDefault();showToast()});
   inlineForm.querySelector('.expense-modal-close').addEventListener('click',()=>inlineForm.querySelector('form').reset());
   const demoButtons=el('div','gallery-demo-actions');
-  for(const [name,fn] of [['记一笔',()=>openDialog(addModal)],['账单口令',()=>openDialog(lockModal)],['提示消息',showToast]]){
+  for(const [name,fn] of [['记一笔',()=>openDialog(addModal)],['旅行口令',()=>openDialog(lockModal)],['提示消息',showToast]]){
     const button=el('button','expense-btn'+(name==='记一笔'?' primary':''),name);button.type='button';button.addEventListener('click',fn);demoButtons.append(button);
   }
   dayCard.querySelector('#expenseAddBtn').addEventListener('click',()=>openDialog(addModal));
