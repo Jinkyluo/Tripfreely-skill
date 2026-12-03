@@ -4,6 +4,16 @@
 
 ## 未发版
 
+### 2026-12-03 · Claude Code（Claude Opus 5.5）·【draft】把 main 合进 draft
+
+- 用户要求。`main` 上 Codex 的提交 `211d0c5`（正式版按旅行日期选中当天）和 `draft` 上的 `cc382ee` 是同一个功能，分别做在两个分支上，代码逐行一样，只差测试里一个空行。合并时 5 个文件冲突：`CHANGELOG.md`、`SKILL.md`、`assets/client.js`、`references/trip-format.md`、`tests/build.test.mjs`。都保留 `draft` 这边：
+  - `SKILL.md` 和 `references/trip-format.md` 的冲突在相邻行：草稿版的交付说明（在线发布、旅行口令、网页改行程），`main` 还是旧说法。
+  - `assets/client.js` 保留草稿版打开页面时的 `refreshItinerary()`。
+  - `CHANGELOG.md` 保留草稿版这条记录；`main` 上那条写的是「移植到正式版分支」。
+- 合并后的文件和合并前的 `draft` 完全一样，只多了这条记录。以后把 `draft` 合回 `main` 时，这几处不会再冲突。
+- 测试：构建 76 项、封面 10 项、行程 31 项，都通过。
+- 没有改代码，所以不需要另外验证。
+
 ### 2026-12-01 · Codex · 打开攻略默认看旅行当天
 
 - 打开或刷新按目的地时区选日期，旧资料以设备时区为准。行程前后分别看首尾，页面打开后由用户自行切换。
