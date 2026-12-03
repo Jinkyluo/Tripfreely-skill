@@ -4,6 +4,17 @@
 
 ## 未发版
 
+### 2026-12-03 · Claude Code（Claude Opus 5.5）· 草稿版合进 main，准备发 v2.0 给内测用户
+
+- 用户要求先备份当前版本，再打包合并后的版本给内测用户试用。
+- 备份：
+  - 上一级目录复制了一份 `travel-guide-backup-v1.1.zip`，和原来的 v1.1 用户版一模一样。发版脚本只清理 `travel-guide-release-*` 的旧 zip，不会删它。
+  - 标签 `backup-main-before-v2.0` 指向合并前的 `main`（v1.1 之后还有没发版的改动），`backup-draft-before-v2.0` 指向合并前的 `draft`。
+- `draft` 合进 `main`，保留合并提交，没有冲突，合并后两边内容一样。
+- 版本号定为 v2.0：去掉了 Claude Artifact 交付，所有在线攻略都要旅行口令，数据库多了行程表，属于不兼容的大改。
+- 测试：发版脚本里跑测试和预打包检查。
+- 未验证：iPhone 真机、真实的 Cloudflare 和 Sites 部署（包括发布前的拉回检查）、电脑宽度。内测用户会是第一批真实部署。
+
 ### 2026-12-03 · Claude Code（Claude Opus 5.5）·【draft】把 main 合进 draft
 
 - 用户要求。`main` 上 Codex 的提交 `211d0c5`（正式版按旅行日期选中当天）和 `draft` 上的 `cc382ee` 是同一个功能，分别做在两个分支上，代码逐行一样，只差测试里一个空行。合并时 5 个文件冲突：`CHANGELOG.md`、`SKILL.md`、`assets/client.js`、`references/trip-format.md`、`tests/build.test.mjs`。都保留 `draft` 这边：
