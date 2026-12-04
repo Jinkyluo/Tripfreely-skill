@@ -4,6 +4,19 @@
 
 ## 未发版
 
+### 2026-12-04 · Claude Code（Claude Opus 5.5）· README 加上产品介绍
+
+- 用户要求：仓库公开后，README 要能介绍这个 skill。
+- 前半部分是新写的介绍，给想用的人看，包括：适合什么时候用（附示例说法）、规划的四步、攻略网页里有什么、分享给同行人和旅行口令、在网页上改行程、四种记账方式、安装（Claude Code 用 `git clone` 到 `~/.claude/skills/travel-guide`）、数据和隐私，以及 v2.0 还没验证的事。标题用仓库名 Tripfreely，注明 skill 名是 `travel-guide`。
+- 后半部分「开发说明」沿用原来的内容，改了几处过时的说法：
+  - 发版脚本跑的是三组测试，原来写成两组；
+  - Claude Artifact 是在 v2.0 去掉的，原来写的是「在 draft 分支去掉」；
+  - 上一级目录里会有用户手动留的备份；
+  - 行程测试需要 Node 22.5 以上；
+  - 「已知未验证」补上 Sites 部署、iPhone 真机和电脑宽屏。
+- 介绍里的功能说法逐条对照过 SKILL.md 和代码，例如 2 个自定义分类、90 天口令有效期、口令至少 12 个字符。
+- 测试：三组测试都通过。没有在 GitHub 页面上看过实际排版。
+
 ### 2026-12-04 · Claude Code（Claude Opus 5.5）· 仓库放到 GitHub 公开仓库 `Jinkyluo/Tripfreely-skill`
 
 - 用户要求：清掉原来的 `Jinkyluo/tripy`（9 月 1 日的 Next.js 项目，3 条提交），换成现在的产品。用户在 GitHub 网页上把仓库改名为 `Tripfreely-skill`，决定保持公开。
