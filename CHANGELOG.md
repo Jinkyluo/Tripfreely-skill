@@ -4,6 +4,21 @@
 
 ## 未发版
 
+### 2026-12-04 · Claude Code（Claude Opus 5.5）· 介绍改成推荐 Codex 和 ChatGPT，Claude Code 作为支持
+
+- 用户要求：这个 skill 在 Codex 和 Claude Code 里通用，推荐用 Codex 或 ChatGPT（工作模式），Claude Code 作为支持项，介绍里不要只写 Claude。
+- `README.md`：
+  - 开头写明推荐 Codex 或 ChatGPT，并新增「在哪里用」表：Codex、ChatGPT 推荐，Claude Code、Cursor 等支持，每种环境写清怎么发布。
+  - 发布方式表先列 ChatGPT Sites，再列 Cloudflare，不再把 Cloudflare 标成推荐。
+  - 安装按 Codex、ChatGPT、Claude Code、其他 agent 分开写：
+    - Codex：`git clone` 到 `~/.codex/skills/travel-guide`；新版 Codex 文档写的是 `~/.agents/skills/`，装好后找不到时改放那里。
+    - ChatGPT：下载 GitHub 的 zip，在 Skills → Create → Upload from your computer 上传。这个 zip 只有一个顶层文件夹和一个 SKILL.md，40 个文件，约 1 MB，符合 OpenAI 帮助文档的要求。
+  - 数据和隐私补上 ChatGPT 里行程资料要自己下载保存。
+  - 开发说明：试用开发版的链接方式写上 Codex；发版命令里的 `--agent` 改成占位写法。
+- `SKILL.md` 和 `references/planning-workflow.md`：举例的 agent 改成 Codex 在前。没法发布时的提示，原来只举 Claude Code 和 Claude 桌面版，现在写成「能用 ChatGPT Sites 或能运行命令行的 agent，例如 ChatGPT、Codex 或 Claude Code」。
+- 测试：三组测试都通过。
+- 未验证：没有在 Codex 和 ChatGPT 里实际按 README 安装一遍；Codex 用哪个目录要看版本，这台电脑上 `~/.codex/skills/` 里有别的 skill。
+
 ### 2026-12-04 · Claude Code（Claude Opus 5.5）· 交付时提醒添加到主屏幕、旅行结束前导出账单
 
 - 起因：个人清单和多人账单里的个人开销只存在本机。换手机、清除浏览器数据，或者 Safari 长时间没打开时自动清理，都会丢。用户和我讨论过「每人设个人密码、个人账本放到云端」，决定先不改代码，等内测反馈再定。

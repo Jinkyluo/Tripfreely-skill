@@ -2,7 +2,7 @@
 
 **和 AI 聊着规划自由行，自动做成一份手机上用的旅行攻略。发一个链接给同行人，大家一起看行程、改行程、记账。**
 
-Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `travel-guide`）。装好以后，在 Claude Code、Claude 桌面版、Codex、Cursor 或 ChatGPT 里，像和旅行伙伴聊天一样说出你的计划，agent 会：
+Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `travel-guide`）。**推荐在 Codex 或 ChatGPT（工作模式）里使用，Claude Code 也同样支持。** 装好以后，像和旅行伙伴聊天一样说出你的计划，agent 会：
 
 1. 帮你把路线、每天的安排、交通、住宿理顺，并查证开放时间、预约和路况；
 2. 把确定下来的行程存成一份资料，以后随时接着改；
@@ -10,6 +10,21 @@ Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `travel
 
 - 当前版本：见 [VERSION.txt](VERSION.txt)
 - 改动记录：见 [CHANGELOG.md](CHANGELOG.md)
+
+---
+
+## 在哪里用
+
+同一份 skill，在下面这些环境里都能用，做出来的攻略网页完全一样，只是发布方式不同。
+
+| 环境 | 推荐 | 怎么发布给同行人 |
+|---|---|---|
+| **Codex**（App 或 CLI） | ★ 推荐 | 发布到你自己的免费 Cloudflare 账号 |
+| **ChatGPT**（工作模式，能用 Sites） | ★ 推荐 | 用 ChatGPT Sites 发布，不用另外注册账号 |
+| **Claude Code / Claude 桌面版** | 支持 | 发布到你自己的免费 Cloudflare 账号 |
+| Cursor 等其他能运行命令行的 agent | 支持 | 发布到你自己的免费 Cloudflare 账号 |
+
+用 Cloudflare 发布的攻略不绑定 agent：今天在 Codex 里发布，以后换成 Claude Code 也能接着更新同一个链接。用 ChatGPT Sites 发布的，以后要回到 ChatGPT 里更新。
 
 ---
 
@@ -67,16 +82,18 @@ agent 会用四步进度告诉你走到哪一步了：
 
 攻略通过在线链接交给同行人。**看攻略不需要口令；记账和修改行程需要输入「旅行口令」。**
 
-| 发布方式 | 你需要 | 同行人需要 | 哪些 agent 能做 |
+| 发布方式 | 你需要 | 同行人需要 | 在哪里用 |
 |---|---|---|---|
-| **自己的 Cloudflare**（推荐） | 免费 Cloudflare 账号，第一次登录授权一次 | 链接 + 口令，不用注册 | 能运行命令行的 agent：Claude Code、Claude 桌面版、Codex CLI、Cursor 等 |
-| **ChatGPT Sites** | ChatGPT 账号，并有 Sites 权限 | 链接 + 口令，不用注册 | 只有 ChatGPT 里有 Sites 工具时 |
-| 本地文件 | 无 | 不交给同行人 | 所有 agent，只用于电脑预览和备份 |
+| **ChatGPT Sites** | ChatGPT 账号，并有 Sites 权限 | 链接 + 口令，不用注册 | ChatGPT 里有 Sites 工具时 |
+| **自己的 Cloudflare** | 免费 Cloudflare 账号，第一次登录授权一次 | 链接 + 口令，不用注册 | 能运行命令行的 agent：Codex、Claude Code、Claude 桌面版、Cursor 等 |
+| 本地文件 | 无 | 不交给同行人 | 所有环境，只用于电脑预览和备份 |
+
+agent 会自动判断当前环境能用哪种，只把能用的列给你选。
 
 - **旅行口令由你自己设。** 第一次发布时，agent 会引导你在平台的密钥设置里亲自输入一个至少 12 个字符的口令。口令不会出现在聊天里，也不会写进任何文件。你再私下把口令发给需要一起改行程或记账的人。
 - **每台设备输一次口令就行。** 之后 90 天内，只要用过就会自动续期。
 - **链接一直不变。** 以后更新攻略沿用原来的链接和数据，不会新建。
-- 在没有命令行的环境（例如网页版聊天）里，agent 照样能做规划和生成本地文件，但要发给同行人，需要到能运行命令行的 agent 里发布。
+- 在既没有 Sites、也不能运行命令行的环境（例如普通的网页聊天）里，agent 照样能做规划和生成本地文件。要发给同行人，需要换到上面推荐的环境里发布。
 
 ### 在网页上改行程
 
@@ -108,12 +125,37 @@ agent 会用四步进度告诉你走到哪一步了：
 
 ## 安装
 
-需要：
-- 一个支持 skill 的 AI agent；
-- 电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本，用来生成网页；
-- 发布在线版时，需要一个免费的 Cloudflare 账号；在 ChatGPT 里用 Sites 发布时不需要。
+### Codex（推荐）
 
-**Claude Code**：把这个仓库放进 skills 目录，文件夹名用 `travel-guide`。
+需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本；发布在线版时，需要一个免费的 Cloudflare 账号。
+
+把这个仓库放进 Codex 的 skills 目录，文件夹名用 `travel-guide`：
+
+```bash
+git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.codex/skills/travel-guide
+```
+
+新版 Codex 的文档把个人 skill 的位置写成 `~/.agents/skills/`。如果装好后找不到这个 skill，换成放在 `~/.agents/skills/travel-guide`，再重启 Codex。
+
+以后更新：
+
+```bash
+git -C ~/.codex/skills/travel-guide pull
+```
+
+### ChatGPT（推荐）
+
+1. 在这个仓库页面点 **Code → Download ZIP**，下载压缩包（不用解压）。
+2. 在 ChatGPT 里打开 **Skills**，选 **Create → Upload from your computer**，上传这个压缩包。
+3. 等 ChatGPT 检查完，skill 就能用了。
+
+在 ChatGPT 里不用在自己电脑上装 Node.js。要发布给同行人，需要能使用 Sites。企业或教育版工作区，可能需要管理员先允许上传 skill。
+
+以后更新：重新下载压缩包，再上传一次。
+
+### Claude Code / Claude 桌面版
+
+需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本；发布在线版时，需要一个免费的 Cloudflare 账号。
 
 ```bash
 git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.claude/skills/travel-guide
@@ -125,13 +167,15 @@ git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.claude/skills/trav
 git -C ~/.claude/skills/travel-guide pull
 ```
 
-**其他 agent**：把 `SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/` 放进一个叫 `travel-guide` 的文件夹，再按该 agent 加载 skill 的方式放到对应位置。运行只需要这几样，其余文件都是开发用的。
+### 其他 agent
+
+把 `SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/` 放进一个叫 `travel-guide` 的文件夹，再按该 agent 加载 skill 的方式放到对应位置。运行只需要这几样，其余文件都是开发用的。
 
 装好后，新开一个对话，直接说出你的旅行计划就行。
 
 ## 数据和隐私
 
-- **行程资料**存在你电脑上的旅行目录里（默认 `~/Documents/Trips/`），不放进 skill 目录。
+- **行程资料**在 Codex、Claude Code 里存在你电脑上的旅行目录（默认 `~/Documents/Trips/`），不放进 skill 目录。在 ChatGPT 里，agent 会提醒你把 `trip.json` 和网页下载保存，下次发回来就能接着改。
 - **在线攻略**部署在你自己的 Cloudflare 账号（或你的 ChatGPT Sites）里，链接和数据都归你。
 - **旅行口令**由你亲自在平台的密钥设置里输入，不经过聊天，也不写进文件。
 - **个人清单和个人开销**只存在各自的设备上，不上传。
@@ -149,7 +193,7 @@ v2.0 是内测版。以下几项还没有完整验证，欢迎反馈：
 
 # 开发说明
 
-下面给开发者和参与开发的 agent 看。skill 运行时读的是 `SKILL.md`，这份 README 不影响 skill 的行为。参与开发前先读 [AGENTS.md](AGENTS.md)（Claude Code 通过 [CLAUDE.md](CLAUDE.md) 读到同一份）。
+下面给开发者和参与开发的 agent 看。skill 运行时读的是 `SKILL.md`，这份 README 不影响 skill 的行为。参与开发前先读 [AGENTS.md](AGENTS.md)：Codex 直接读它，Claude Code 通过 [CLAUDE.md](CLAUDE.md) 读到同一份。
 
 ## 目录
 
@@ -192,7 +236,7 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 
 ## 开发流程
 
-1. 直接改这个目录。`~/.claude/skills/travel-guide` 是指向这里的链接，新开的 Claude 会话会立即用上改动。其他 agent 按各自的方式指向这个目录。
+1. 直接改这个目录。要在本机试用开发版，就把 agent 的 skills 目录里的 `travel-guide` 链接到这里，例如 `~/.codex/skills/travel-guide` 或 `~/.claude/skills/travel-guide`，新开的会话会立即用上改动。这台电脑目前链接的是 `~/.claude/skills/travel-guide`。
 2. 跑测试（`tests/itinerary.test.mjs` 用到 Node 自带的 `node:sqlite`，需要 Node 22.5 以上）：
 
    ```bash
@@ -239,13 +283,13 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 先预检，这一步什么都不改：
 
 ```bash
-node tools/release.mjs v1.0 --agent "Claude Code" --dry-run
+node tools/release.mjs v1.0 --agent "<你是谁>" --dry-run
 ```
 
 通过后正式发版：
 
 ```bash
-node tools/release.mjs v1.0 --agent "Claude Code"
+node tools/release.mjs v1.0 --agent "<你是谁>"
 ```
 
 脚本会依次做这些事，任何一步失败都会停下：

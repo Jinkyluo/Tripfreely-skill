@@ -99,7 +99,7 @@ description: 从零规划自由行、根据已有机票酒店整理行程，或�
 
 | 方式 | 创建者需要 | 同行人需要 | 账单 | 哪些 agent 能做 |
 |---|---|---|---|---|
-| **自己的 Cloudflare** `--cloudflare`，[流程](references/publishing-cloudflare.md) | 免费 Cloudflare 账号，首次登录授权一次 | **链接 + 口令，免注册** | 共享 | 能运行命令行并联网的 agent（Claude Code、Claude 桌面版、Codex CLI、Cursor 等） |
+| **自己的 Cloudflare** `--cloudflare`，[流程](references/publishing-cloudflare.md) | 免费 Cloudflare 账号，首次登录授权一次 | **链接 + 口令，免注册** | 共享 | 能运行命令行并联网的 agent（Codex、Claude Code、Claude 桌面版、Cursor 等） |
 | **ChatGPT Sites** `--site`，[流程](references/publishing.md) | ChatGPT 账号并有 Sites 权限 | **链接 + 口令，免注册** | 共享 | 只有 ChatGPT 里有 Sites 工具时 |
 | **本地文件** `--local` | 无 | 不交给同行人，只在电脑上预览和备份 | 存在打开它的浏览器里 | 所有 |
 
@@ -110,14 +110,14 @@ description: 从零规划自由行、根据已有机票酒店整理行程，或�
 - 有 ChatGPT Sites 发布工具 → Sites 可用。
 - 能执行命令行 → 运行 `node -v` 与 `npx wrangler whoami`：Node 20 以上且 wrangler 能运行，Cloudflare 就可用；`whoami` 显示未登录时，选项里注明「需要你先登录一次 Cloudflare」。
 - 本地文件始终可用。
-- 两种在线方式都不可用（例如没有命令行的网页聊天）→ 照样生成攻略资料和本地文件，并告诉用户：「要发给同行人用，请到能运行命令行的 agent 里发布，例如 Claude Code 或 Claude 桌面版。」不提供其他替代方式。
+- 两种在线方式都不可用（例如没有命令行的网页聊天）→ 照样生成攻略资料和本地文件，并告诉用户：「要发给同行人用，请到能用 ChatGPT Sites 或能运行命令行的 agent 里发布，例如 ChatGPT、Codex 或 Claude Code。」不提供其他替代方式。
 
 ### 第二步：让用户选
 
 用户想分享或发布时，用普通对话列出可用方式。每项一句话说明同行人需要什么，标出推荐项。推荐规则：
 
 0. 不管开不开账单，在线发布都设旅行口令：看攻略不用口令，记账和修改行程要口令。
-1. 能跑命令行的 agent（Claude Code、Claude 桌面版、Codex CLI、Cursor 等）→ 推荐 Cloudflare，链接归创建者自己，以后换 agent 也能更新。
+1. 能跑命令行的 agent（Codex、Claude Code、Claude 桌面版、Cursor 等）→ 推荐 Cloudflare，链接归创建者自己，以后换 agent 也能更新。
 2. 在 ChatGPT 里有 Sites 工具 → 用 Sites，创建者无需额外注册。
 3. 用户只要自己在电脑上看 → 本地文件即可，不必发布；说明 iPhone 上用不了。
 
