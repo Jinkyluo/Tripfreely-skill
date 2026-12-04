@@ -4,12 +4,12 @@
 
 ## 未发版
 
-### 2026-12-04 · Claude Code（Claude Opus 5.5）· 仓库放到 GitHub 私有仓库 `Jinkyluo/Tripfreely-skill`
+### 2026-12-04 · Claude Code（Claude Opus 5.5）· 仓库放到 GitHub 公开仓库 `Jinkyluo/Tripfreely-skill`
 
-- 用户要求：清掉原来的 `Jinkyluo/tripy`（9 月 1 日的 Next.js 项目，3 条提交），改名为 `Tripfreely-skill`、改成私有，换成现在的产品。改名和改私有由用户在 GitHub 网页上操作。
+- 用户要求：清掉原来的 `Jinkyluo/tripy`（9 月 1 日的 Next.js 项目，3 条提交），换成现在的产品。用户在 GitHub 网页上把仓库改名为 `Tripfreely-skill`，决定保持公开。
 - 覆盖前，把旧仓库完整备份到上一级目录的 `tripy-old-backup.bundle`。要找回旧代码，运行 `git clone tripy-old-backup.bundle tripy-old`。
-- `AGENTS.md`：git 一节写明远程 `origin` 的地址，并新增推送规则：只在用户要求时推送，推送前确认仓库仍是私有的。
-- 推送前扫过全部 100 条提交，没有发现密钥、邮箱或本机路径。
+- `AGENTS.md`：git 一节写明远程 `origin` 的地址，并新增推送规则：只在用户要求时推送，仓库是公开的，推送前检查没有密钥和个人信息。
+- 推送前扫过全部 100 条提交，没有发现密钥、邮箱或本机路径。用本地的 `main` 覆盖了 GitHub 上旧的 `main`，再推上 `draft` 和所有标签。
 - 测试：三组测试都通过。
 
 ## v2.0（2026-12-03）

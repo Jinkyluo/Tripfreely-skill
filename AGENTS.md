@@ -37,12 +37,12 @@
 
 ## git
 
-这个目录是 git 仓库，远程 `origin` 是 GitHub 私有仓库 `Jinkyluo/Tripfreely-skill`（SSH 地址 `git@github.com:Jinkyluo/Tripfreely-skill.git`），线上保存 `main`、`draft` 和所有标签。提交身份已经写在仓库配置里，统一为 `Ron`。所有 agent 都代表同一个用户，不要修改 `user.name` 和 `user.email`。
+这个目录是 git 仓库，远程 `origin` 是 GitHub 公开仓库 `Jinkyluo/Tripfreely-skill`（SSH 地址 `git@github.com:Jinkyluo/Tripfreely-skill.git`），线上保存 `main`、`draft` 和所有标签。**仓库是公开的，提交进来的一切任何人都能看到。**提交身份已经写在仓库配置里，统一为 `Ron`。所有 agent 都代表同一个用户，不要修改 `user.name` 和 `user.email`。
 
 - **开始前**：`git status` 和 `git log --oneline -10`，看清当前状态和最近的改动。
 - **完成一件事就提交一次**：测试通过、CHANGELOG 记好之后提交。提交说明用中文写清改了什么；最后一行写 `Agent: <你是谁>`，例如 `Agent: Codex`、`Agent: Cursor`。所在平台要求加 `Co-Authored-By` 之类的署名行时，照样加上。
 - **只提交自己的改动**：用 `git add <具体文件>`，不要把别人没提交的东西一起提交。
 - **切换和合并分支**：可以用 `git switch` 和 `git merge`，合并时保留合并提交。
 - **不改写历史**：不用 `git commit --amend` 改别人的提交，不 `rebase`、`reset --hard`，不 `push --force`。要撤销就用 `git revert`。
-- **推送**：只在用户要求时推送，用 `git push origin main draft --tags`。推送前先确认仓库仍是私有的，并跑过测试。
+- **推送**：只在用户要求时推送，用 `git push origin main draft --tags`。推送前跑过测试，并检查要推的提交里没有密钥、口令、邮箱、本机路径和真实行程资料。
 - **不提交密钥**：`.gitignore` 已经排除了 `.wrangler/`、`.dev.vars*` 等；提交前看一眼 `git diff --cached`。
