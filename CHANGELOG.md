@@ -4,6 +4,17 @@
 
 ## 未发版
 
+### 2026-12-04 · Claude Code（Claude Opus 5.5）· 有 Sites 时先推荐 Sites
+
+- 用户要求。只改了 `SKILL.md`「交付方式与运行环境」：
+  - 推荐规则：有 Sites 发布工具（ChatGPT、Codex）就推荐 Sites，创建者不用另外注册。同时能跑命令行时，把 Cloudflare 列为备选，并说明它要注册账号，好处是以后换 agent 也能更新。没有 Sites、只能跑命令行时（Claude Code、Cursor 等），才推荐 Cloudflare。
+  - 方式表里 Sites 挪到第一行。
+  - 用户说「直接发布」但没指定方式时，有 Sites 就用 Sites。
+- 已经发布过的攻略不受影响，仍沿用原来的方式更新。
+- `references/publishing.md` 和 `publishing-cloudflare.md` 没有改。
+- 测试：三组测试都通过。
+- 未验证：没有在 Codex 里实际跑一遍发布，看它会不会先推荐 Sites。
+
 ### 2026-12-04 · Claude Code（Claude Opus 5.5）· README 写明 Codex / ChatGPT 和 Claude 的区别
 
 - 用户说明：Codex 能用 ChatGPT Sites 直接发布，也能生成图片；Claude 只能发布到 Cloudflare，要注册 Cloudflare 账号，也不能生成封面图。

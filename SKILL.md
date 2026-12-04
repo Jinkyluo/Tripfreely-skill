@@ -99,8 +99,8 @@ description: 从零规划自由行、根据已有机票酒店整理行程，或�
 
 | 方式 | 创建者需要 | 同行人需要 | 账单 | 哪些 agent 能做 |
 |---|---|---|---|---|
-| **自己的 Cloudflare** `--cloudflare`，[流程](references/publishing-cloudflare.md) | 免费 Cloudflare 账号，首次登录授权一次 | **链接 + 口令，免注册** | 共享 | 能运行命令行并联网的 agent（Codex、Claude Code、Claude 桌面版、Cursor 等） |
 | **ChatGPT Sites** `--site`，[流程](references/publishing.md) | ChatGPT 账号并有 Sites 权限 | **链接 + 口令，免注册** | 共享 | 有 ChatGPT Sites 发布工具时（ChatGPT、Codex） |
+| **自己的 Cloudflare** `--cloudflare`，[流程](references/publishing-cloudflare.md) | 免费 Cloudflare 账号，首次登录授权一次 | **链接 + 口令，免注册** | 共享 | 能运行命令行并联网的 agent（Codex、Claude Code、Claude 桌面版、Cursor 等） |
 | **本地文件** `--local` | 无 | 不交给同行人，只在电脑上预览和备份 | 存在打开它的浏览器里 | 所有 |
 
 ### 第一步：静默探测能力
@@ -117,8 +117,8 @@ description: 从零规划自由行、根据已有机票酒店整理行程，或�
 用户想分享或发布时，用普通对话列出可用方式。每项一句话说明同行人需要什么，标出推荐项。推荐规则：
 
 0. 不管开不开账单，在线发布都设旅行口令：看攻略不用口令，记账和修改行程要口令。
-1. 能跑命令行的 agent（Codex、Claude Code、Claude 桌面版、Cursor 等）→ 推荐 Cloudflare，链接归创建者自己，以后换 agent 也能更新。
-2. 有 Sites 发布工具（ChatGPT、Codex）→ 用 Sites，创建者无需额外注册。
+1. 有 Sites 发布工具（ChatGPT、Codex）→ 推荐 Sites，创建者无需额外注册。同时能跑命令行时，也把 Cloudflare 列为备选，说明它要注册 Cloudflare 账号，好处是以后换任何能跑命令行的 agent 都能更新。
+2. 没有 Sites 工具、但能跑命令行的 agent（Claude Code、Claude 桌面版、Cursor 等）→ 推荐 Cloudflare，链接归创建者自己，以后换 agent 也能更新。
 3. 用户只要自己在电脑上看 → 本地文件即可，不必发布；说明 iPhone 上用不了。
 
 ### 第三步：创建者自定义旅行口令
@@ -131,7 +131,7 @@ description: 从零规划自由行、根据已有机票酒店整理行程，或�
 
 - 导航按地区提供地图：海外给 Google 和 Apple，中国大陆给高德、百度、Apple、Google，港澳台四个都给，写在 `trip.json` 的 `maps.region`。每台设备第一次点「导航」时选一个地图，之后默认用它，在每日行程底部可以「更换」。导航关键词的写法按地区不同，见[旅行攻略对话流程](references/planning-workflow.md)的「导航关键词规则」。
 - 交付在线链接时可以告诉同行人：iPhone 上在 Safari 里点「分享 → 添加到主屏幕」，之后从桌面图标打开会全屏显示，封面照片铺到状态栏后面，像一个 App。开启账单时，账单在服务器上，桌面和浏览器看到的是同一份；口令和个人清单存在本机，桌面图标和浏览器各存一份，所以从桌面第一次打开要再输一次口令，个人清单的勾选也不会从浏览器带过去。
-- 用户已经说「做好直接发布」但没指定方式：优先选平台已就绪的方式（如 ChatGPT 里的 Sites、wrangler 已登录的 Cloudflare），直接准备构建，并在首次上线前完成上面的口令设置步骤；需要用户先注册或登录的，先说明要做什么，再让用户选。
+- 用户已经说「做好直接发布」但没指定方式：有 Sites 发布工具就用 Sites；没有时选已就绪的 Cloudflare（wrangler 已登录），直接准备构建，并在首次上线前完成上面的口令设置步骤；需要用户先注册或登录的，先说明要做什么，再让用户选。
 - 选定后记住：之后的更新沿用同一方式，不再重复询问。
 
 ### 给用户的发布前后说明
