@@ -232,10 +232,12 @@ try {
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');
   const totalCard = local.match(/<div class="trip-total-card">[\s\S]*?<div class="trip-total-details" id="ledgerStorageDetails" hidden><\/div>\s*<\/div>/)?.[0] ?? '';
   check(/id="expenseBillOpenBtn"[^>]*>完整账单<\/button>[\s\S]*?id="ledgerStorageHelp"[^>]*aria-controls="ledgerStorageDetails" aria-expanded="false"/.test(totalCard)
-    && /key: 'cloud', name: '云端账单'[\s\S]*?key: 'offline', name: '同步暂不可用'[\s\S]*?key: 'local', name: '仅此浏览器'/.test(client)
+    && /key: 'cloud', name: '云端账单'[\s\S]*?note: `离线时：[\s\S]*?key: 'local', name: '仅此浏览器'/.test(client) && !client.includes('同步暂不可用')
+    && client.includes("state === 'offline' ? label + ' · 离线' : label") && client.includes("state === 'offline' ? '当前 · 离线' : '当前'")
     && client.includes("renderStorage({ online: 'cloud', local: 'local' }[data.mode] || '')") && client.includes("renderStorage(message ? 'offline' : 'cloud')")
-    && client.includes('<span class="storage-current">当前</span>') && client.includes('个人开销只存在当前浏览器'), '完整账单入口有存储状态，问号展开三种状态的对比并标出当前');
-  check(/\.trip-total-help span\{display:grid;place-items:center;width:14px;height:14px;[^}]*font-size:10px/.test(local) && /\.trip-total-help\{[^}]*width:32px;height:32px;margin:-8px 0/.test(local), '存储说明的问号缩小到 14px，点按区域不撑高这一行');
+    && client.includes('个人开销只存在当前浏览器'), '完整账单入口有存储状态，问号展开云端和本机两种的对比，离线算云端账单的一种情况');
+  check(/\.trip-total-help span\{display:grid;place-items:center;width:14px;height:14px;[^}]*font-size:10px/.test(local) && /\.trip-total-help\{[^}]*width:32px;height:32px;margin:-8px 0 -8px -6px;[^}]*color:var\(--muted\)/.test(local)
+    && !local.includes('.trip-total-help[aria-expanded="true"]'), '存储说明的问号 14px，和文字同色、贴近文字，点按区域不撑高这一行');
   const gallery = await readFile(join(out, 'gallery.html'), 'utf8');
   check(gallery.includes("copy('.bill-print',true)") && gallery.includes('重新出票') && gallery.includes("copy('.bill-fab')") && gallery.includes('billPng().then'), '组件库展示出票口、悬浮按钮和 PNG 长图');
   // Excel 导出：在 Node 里跑浏览器端的 xlsx 生成代码，检查 zip 结构、CRC、转义和合计行

@@ -116,18 +116,25 @@
   const ledgerStorage = byId('ledgerStorage');
   const storageHelp = byId('ledgerStorageHelp');
   const storageDetails = byId('ledgerStorageDetails');
-  // The line under 完整账单 names where this ledger lives. The ? opens a side-by-side of all three states,
-  // with the one this page is in marked 当前, so people see what the others would mean.
+  // The line under 完整账单 names where this ledger lives. The ? opens a side-by-side of the two kinds, with the
+  // one this page uses marked 当前. Offline is not a third kind: it is the cloud ledger while the server can't be reached.
   const storageStates = [
     { key: 'cloud', name: '云端账单', text: multi
       ? '存在服务器上。换手机、换浏览器，用同一个链接和旅行口令就能看到。全员账目同行人共享；个人开销只存在当前浏览器。'
-      : '存在服务器上。换手机、换浏览器，用同一个链接和旅行口令就能看到。' },
-    { key: 'offline', name: '同步暂不可用', text: `暂时连不上服务器，显示的是上次读到的账。这时${multi ? '新记的全员账目' : '新记的账'}存不进去，联网后会自动重新读取。` },
+      : '存在服务器上。换手机、换浏览器，用同一个链接和旅行口令就能看到。',
+      note: `离线时：显示上次读到的账，${multi ? '新记的全员账目' : '新记的账'}暂时存不进去，联网后会自动重新读取。` },
     { key: 'local', name: '仅此浏览器', text: '账只存在当前浏览器。换手机、换浏览器都看不到，同行人看到的是各自的账。可以在完整账单里导出长图或 Excel 备份。' },
   ];
+  // state: 'cloud', 'offline' (the cloud ledger, unreachable for now), 'local', or '' in the gallery.
   function renderStorage(state) {
-    ledgerStorage.textContent = storageStates.find(item => item.key === state)?.name || '演示账单';
-    storageDetails.innerHTML = `<dl class="storage-states">${storageStates.map(item => `<div class="storage-state${item.key === state ? ' is-current' : ''}"><dt>${html(item.name)}${item.key === state ? '<span class="storage-current">当前</span>' : ''}</dt><dd>${html(item.text)}</dd></div>`).join('')}</dl>`;
+    const kind = state === 'offline' ? 'cloud' : state;
+    const label = storageStates.find(item => item.key === kind)?.name || '演示账单';
+    ledgerStorage.textContent = state === 'offline' ? label + ' · 离线' : label;
+    storageDetails.innerHTML = `<dl class="storage-states">${storageStates.map(item => {
+      const current = item.key === kind ? `<span class="storage-current">${state === 'offline' ? '当前 · 离线' : '当前'}</span>` : '';
+      const note = item.note ? `<dd class="storage-note">${html(item.note)}</dd>` : '';
+      return `<div class="storage-state${current ? ' is-current' : ''}"><dt>${html(item.name)}${current}</dt><dd>${html(item.text)}</dd>${note}</div>`;
+    }).join('')}</dl>`;
   }
   renderStorage({ online: 'cloud', local: 'local' }[data.mode] || '');
   storageHelp.addEventListener('click', () => {
