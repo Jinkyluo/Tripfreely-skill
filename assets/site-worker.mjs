@@ -386,7 +386,16 @@ export default {
         return failure(500, '暂时无法保存，请重试。');
       }
     }
-    if (url.pathname !== '/' || !['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 });
+    if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 });
+    if (url.pathname === homeScreenIcon.path) {
+      const body = request.method === 'HEAD' ? null : decode(homeScreenIcon.base64);
+      return new Response(body, { headers: {
+        'Content-Type': homeScreenIcon.type,
+        'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
+      } });
+    }
+    if (url.pathname !== '/') return new Response(null, { status: 404 });
     return new Response(request.method === 'HEAD' ? null : page, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',

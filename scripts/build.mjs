@@ -256,8 +256,11 @@ function siteUrl(value) {
 // The online Worker: the page, the trip's day IDs, whether one person keeps the ledger (then custom categories
 // may reach the server) and the built itinerary, followed by assets/site-worker.mjs.
 function workerSource(page, ids, runtime, pulled) {
-  return `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n`
-    + `const tripSolo = ${page.trip.members.length < 2};\nconst tripItinerary = ${JSON.stringify(builtItinerary(page.trip, pulled))};\n${runtime}`;
+  const [header, base64] = page.icon.split(',');
+  const type = header.slice('data:'.length, -';base64'.length);
+  const icon = { path: '/apple-touch-icon.' + type.split('/')[1], type, base64 };
+  return `const page = ${JSON.stringify(render({ ...page, mode: 'online', icon: icon.path }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n`
+    + `const homeScreenIcon = ${JSON.stringify(icon)};\nconst tripSolo = ${page.trip.members.length < 2};\nconst tripItinerary = ${JSON.stringify(builtItinerary(page.trip, pulled))};\n${runtime}`;
 }
 
 function normalizeMembers(value) {
@@ -356,6 +359,18 @@ async function imageData(file, limit) {
   return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
+async function loadGuideIcon(tripPath, override) {
+  const limit = 80 * 1024;
+  if (override) return imageData(override, limit);
+  const adjacent = resolve(dirname(resolve(tripPath)), 'icon.png');
+  try {
+    return await imageData(adjacent, limit);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return imageData(resolve(root, 'assets/stamp-icons/globe.png'), limit);
+  }
+}
+
 const DEFAULT_THEME = 'plush-note';
 
 async function loadTheme(name, ancestors = new Set()) {
@@ -437,7 +452,7 @@ async function main() {
     readFile(resolve(root, 'assets/client.js'), 'utf8'),
     readFile(resolve(root, 'assets/layout.css'), 'utf8'),
     imageData(values.cover, 750 * 1024),
-    imageData(values.icon, 80 * 1024),
+    loadGuideIcon(positionals[0], values.icon),
   ]);
   const theme = await loadTheme(values.theme ?? raw.theme ?? DEFAULT_THEME);
   const trip = { ...normalizeTrip(raw), theme: theme.key };

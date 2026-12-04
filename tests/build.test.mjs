@@ -32,6 +32,35 @@ try {
   await writeFile(configPath, JSON.stringify(config));
   build('--cloudflare', join(out, 'cf'));
   check((await readFile(configPath, 'utf8')).includes('keep-me'), 'Cloudflare 重建保留 database_id');
+  // The actual icon bytes must be available to an unauthenticated iOS Home Screen request.
+  {
+    const globe = await readFile(join(root, 'assets/stamp-icons/globe.png'));
+    const fallbackLocal = await readFile(join(out, 'local.html'), 'utf8');
+    check(fallbackLocal.includes('rel="apple-touch-icon" href="data:image/png;base64,' + globe.toString('base64')), '缺少行程图标时，本地版内嵌地球图标');
+    const tripDir = await mkdtemp(join(out, 'stamp-'));
+    const raw = JSON.parse(await readFile(join(root, 'references/example.json'), 'utf8'));
+    for (const day of raw.days) delete day.photo;
+    const tripFile = join(tripDir, 'trip.json');
+    const automaticIcon = await readFile(join(root, 'assets/stamp-icons/hong-kong.png'));
+    const overridePath = join(root, 'assets/stamp-icons/tokyo.png');
+    const overrideIcon = await readFile(overridePath);
+    await writeFile(tripFile, JSON.stringify(raw));
+    await writeFile(join(tripDir, 'icon.png'), automaticIcon);
+    const site = join(tripDir, 'site');
+    const cloudflare = join(tripDir, 'cloudflare');
+    execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), tripFile, '--site', site], { stdio: 'pipe' });
+    execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), tripFile, '--cloudflare', cloudflare, '--icon', overridePath], { stdio: 'pipe' });
+    for (const [directory, expected, label] of [[site, automaticIcon, 'Sites 自动使用 icon.png'], [cloudflare, overrideIcon, 'Cloudflare 优先使用 --icon']]) {
+      const { default: worker } = await import(join(directory, 'worker/index.js'));
+      const rootPage = await worker.fetch(new Request('https://trip.test/'), {});
+      const html = await rootPage.text();
+      const url = new URL(html.match(/rel="apple-touch-icon" href="([^"]+)"/)?.[1], 'https://trip.test/');
+      const response = await worker.fetch(new Request(url), {});
+      const head = await worker.fetch(new Request(url, { method: 'HEAD' }), {});
+      check(url.pathname === '/apple-touch-icon.png' && response.status === 200 && response.headers.get('content-type') === 'image/png'
+        && Buffer.from(await response.arrayBuffer()).equals(expected) && head.status === 200 && await head.text() === '', label + '，公开提供图标 PNG');
+    }
+  }
   // 旅行口令：90 天有效，使用时滑动续期（一天最多续一次），改口令后旧登录失效
   {
     const worker = (await import(join(out, 'cf/worker/index.js') + '?t=' + Date.now())).default;
