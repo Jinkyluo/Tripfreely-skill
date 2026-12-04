@@ -255,9 +255,14 @@ function siteUrl(value) {
 }
 // The online Worker: the page, the trip's day IDs, whether one person keeps the ledger (then custom categories
 // may reach the server) and the built itinerary, followed by assets/site-worker.mjs.
-function workerSource(page, ids, runtime, pulled) {
-  return `const page = ${JSON.stringify(render({ ...page, mode: 'online' }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n`
-    + `const tripSolo = ${page.trip.members.length < 2};\nconst tripItinerary = ${JSON.stringify(builtItinerary(page.trip, pulled))};\n${runtime}`;
+function workerSource(page, runtime, pulled, guidePng) {
+  const [header, base64] = page.icon.split(',');
+  const type = header.slice('data:'.length, -';base64'.length);
+  const ids = page.trip.days.map(day => day.id);
+  const guide = { path: '/home-screen-guide.png', type: 'image/png', base64: guidePng };
+  const icon = { path: '/apple-touch-icon.' + type.split('/')[1], type, base64 };
+  return `const page = ${JSON.stringify(render({ ...page, mode: 'online', icon: icon.path }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n`
+    + `const homeScreenIcon = ${JSON.stringify(icon)};\nconst homeScreenGuide = ${JSON.stringify(guide)};\nconst tripSolo = ${page.trip.members.length < 2};\nconst tripItinerary = ${JSON.stringify(builtItinerary(page.trip, pulled))};\n${runtime}`;
 }
 
 function normalizeMembers(value) {
@@ -356,6 +361,18 @@ async function imageData(file, limit) {
   return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
+async function loadGuideIcon(tripPath, override) {
+  const limit = 80 * 1024;
+  if (override) return imageData(override, limit);
+  const adjacent = resolve(dirname(resolve(tripPath)), 'icon.png');
+  try {
+    return await imageData(adjacent, limit);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return imageData(resolve(root, 'assets/stamp-icons/horizon.png'), limit);
+  }
+}
+
 const DEFAULT_THEME = 'plush-note';
 
 async function loadTheme(name, ancestors = new Set()) {
@@ -437,7 +454,7 @@ async function main() {
     readFile(resolve(root, 'assets/client.js'), 'utf8'),
     readFile(resolve(root, 'assets/layout.css'), 'utf8'),
     imageData(values.cover, 750 * 1024),
-    imageData(values.icon, 80 * 1024),
+    loadGuideIcon(positionals[0], values.icon),
   ]);
   const theme = await loadTheme(values.theme ?? raw.theme ?? DEFAULT_THEME);
   const trip = { ...normalizeTrip(raw), theme: theme.key };
@@ -471,6 +488,14 @@ async function main() {
     await writeFile(target, render({ ...page, mode: 'local' }));
     console.log(target);
   }
+  let onlineWorker;
+  if (values.cloudflare || values.site) {
+    const [runtime, guidePng] = await Promise.all([
+      readFile(resolve(root, 'assets/site-worker.mjs'), 'utf8'),
+      readFile(resolve(root, 'assets/home-screen-guide.png'), 'base64'),
+    ]);
+    onlineWorker = workerSource(page, runtime, pulled, guidePng);
+  }
   if (values.cloudflare) {
     // 用户自己的 Cloudflare 账号：与 Sites 版同一个 Worker 和 D1 账单，用 wrangler 部署，任何能跑命令行的 agent 都能接手。
     const directory = resolve(values.cloudflare);
@@ -479,8 +504,6 @@ async function main() {
     const live = url || siteUrl(published.url);
     if (live) await checkPulled(live, pulled, trip.days, positionals[0]);
     else console.warn('提示：资料里没有 url，也没有 published.json，按首次发布处理。已经上线的攻略，请先记下链接，构建会先检查网页上改过的行程有没有拉回。');
-    const runtime = await readFile(resolve(root, 'assets/site-worker.mjs'), 'utf8');
-    const ids = trip.days.map(day => day.id);
     await mkdir(resolve(directory, 'worker'), { recursive: true });
     const identityPath = resolve(directory, 'travel-id.txt');
     try {
@@ -491,7 +514,7 @@ async function main() {
         throw new Error('发布目录已有另一趟旅行，请使用新的目录');
       }
     }
-    await writeFile(resolve(directory, 'worker/index.js'), workerSource(page, ids, runtime, pulled));
+    await writeFile(resolve(directory, 'worker/index.js'), onlineWorker);
     await copyMigrations(resolve(directory, 'migrations'));
     const configPath = resolve(directory, 'wrangler.json');
     const existing = await readFile(configPath, 'utf8').then(JSON.parse).catch(error => {
@@ -515,8 +538,6 @@ async function main() {
   if (values.site) {
     const directory = resolve(values.site);
     const worker = resolve(directory, 'worker/index.js');
-    const runtime = await readFile(resolve(root, 'assets/site-worker.mjs'), 'utf8');
-    const ids = trip.days.map(day => day.id);
     const configDirectory = resolve(directory, '.openai');
     const configPath = resolve(configDirectory, 'hosting.json');
     const config = await readFile(configPath, 'utf8').then(JSON.parse).catch(error => {
@@ -539,7 +560,7 @@ async function main() {
         throw new Error('发布目录已有另一趟旅行，请使用新的目录');
       }
     }
-    await writeFile(worker, workerSource(page, ids, runtime, pulled));
+    await writeFile(worker, onlineWorker);
     await copyMigrations(resolve(directory, 'drizzle'), true);
     await mkdir(configDirectory, { recursive: true });
     await copyFile(resolve(root, 'assets/build-site.mjs'), resolve(directory, 'build.mjs'));
