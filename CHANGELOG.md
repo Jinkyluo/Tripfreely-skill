@@ -4,6 +4,14 @@
 
 ## 未发版
 
+### 2026-12-04 · Claude Code（Claude Opus 5.5）· README 写明 Codex / ChatGPT 和 Claude 的区别
+
+- 用户说明：Codex 能用 ChatGPT Sites 直接发布，也能生成图片；Claude 只能发布到 Cloudflare，要注册 Cloudflare 账号，也不能生成封面图。
+- `README.md`：「在哪里用」改成对比表，按发布方式、封面图、以后在哪里更新三项比较两类环境。发布方式表、Codex 和 Claude 的安装要求、隐私一节的封面图说明也一起改了。
+- `SKILL.md`：Sites 的适用范围从「只有 ChatGPT」改成「有 ChatGPT Sites 发布工具时（ChatGPT、Codex）」。推荐顺序没改：能跑命令行时仍先推荐 Cloudflare。
+- 测试：三组测试都通过。
+- 未验证：Codex 里的 Sites 发布和图片生成是按用户的说法写的，没有实际试过。
+
 ### 2026-12-04 · Claude Code（Claude Opus 5.5）· 介绍改成推荐 Codex 和 ChatGPT，Claude Code 作为支持
 
 - 用户要求：这个 skill 在 Codex 和 Claude Code 里通用，推荐用 Codex 或 ChatGPT（工作模式），Claude Code 作为支持项，介绍里不要只写 Claude。

@@ -100,7 +100,7 @@ description: 从零规划自由行、根据已有机票酒店整理行程，或�
 | 方式 | 创建者需要 | 同行人需要 | 账单 | 哪些 agent 能做 |
 |---|---|---|---|---|
 | **自己的 Cloudflare** `--cloudflare`，[流程](references/publishing-cloudflare.md) | 免费 Cloudflare 账号，首次登录授权一次 | **链接 + 口令，免注册** | 共享 | 能运行命令行并联网的 agent（Codex、Claude Code、Claude 桌面版、Cursor 等） |
-| **ChatGPT Sites** `--site`，[流程](references/publishing.md) | ChatGPT 账号并有 Sites 权限 | **链接 + 口令，免注册** | 共享 | 只有 ChatGPT 里有 Sites 工具时 |
+| **ChatGPT Sites** `--site`，[流程](references/publishing.md) | ChatGPT 账号并有 Sites 权限 | **链接 + 口令，免注册** | 共享 | 有 ChatGPT Sites 发布工具时（ChatGPT、Codex） |
 | **本地文件** `--local` | 无 | 不交给同行人，只在电脑上预览和备份 | 存在打开它的浏览器里 | 所有 |
 
 ### 第一步：静默探测能力
@@ -118,7 +118,7 @@ description: 从零规划自由行、根据已有机票酒店整理行程，或�
 
 0. 不管开不开账单，在线发布都设旅行口令：看攻略不用口令，记账和修改行程要口令。
 1. 能跑命令行的 agent（Codex、Claude Code、Claude 桌面版、Cursor 等）→ 推荐 Cloudflare，链接归创建者自己，以后换 agent 也能更新。
-2. 在 ChatGPT 里有 Sites 工具 → 用 Sites，创建者无需额外注册。
+2. 有 Sites 发布工具（ChatGPT、Codex）→ 用 Sites，创建者无需额外注册。
 3. 用户只要自己在电脑上看 → 本地文件即可，不必发布；说明 iPhone 上用不了。
 
 ### 第三步：创建者自定义旅行口令

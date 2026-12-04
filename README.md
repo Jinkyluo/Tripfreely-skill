@@ -15,16 +15,15 @@ Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `travel
 
 ## 在哪里用
 
-同一份 skill，在下面这些环境里都能用，做出来的攻略网页完全一样，只是发布方式不同。
+同一份 skill，在下面这些环境里都能用，做出来的攻略网页完全一样。区别在于怎么发布，以及能不能生成封面图。
 
-| 环境 | 推荐 | 怎么发布给同行人 |
+| | Codex / ChatGPT（★ 推荐） | Claude Code / Claude 桌面版（支持） |
 |---|---|---|
-| **Codex**（App 或 CLI） | ★ 推荐 | 发布到你自己的免费 Cloudflare 账号 |
-| **ChatGPT**（工作模式，能用 Sites） | ★ 推荐 | 用 ChatGPT Sites 发布，不用另外注册账号 |
-| **Claude Code / Claude 桌面版** | 支持 | 发布到你自己的免费 Cloudflare 账号 |
-| Cursor 等其他能运行命令行的 agent | 支持 | 发布到你自己的免费 Cloudflare 账号 |
+| 发布给同行人 | 用 ChatGPT Sites 直接发布，不用另外注册账号 | 只能发布到 Cloudflare，要先注册一个免费的 Cloudflare 账号，第一次登录授权一次 |
+| 封面图 | 能按目的地生成封面图 | 不能生成。用你发来的照片，或者从维基百科找一张目的地图片 |
+| 以后更新攻略 | 回到 Codex 或 ChatGPT 里更新 | 任何能运行命令行的 agent 都能接着更新同一个链接 |
 
-用 Cloudflare 发布的攻略不绑定 agent：今天在 Codex 里发布，以后换成 Claude Code 也能接着更新同一个链接。用 ChatGPT Sites 发布的，以后要回到 ChatGPT 里更新。
+Cursor 等其他能运行命令行的 agent，和 Claude 一样，发布到 Cloudflare。
 
 ---
 
@@ -84,8 +83,8 @@ agent 会用四步进度告诉你走到哪一步了：
 
 | 发布方式 | 你需要 | 同行人需要 | 在哪里用 |
 |---|---|---|---|
-| **ChatGPT Sites** | ChatGPT 账号，并有 Sites 权限 | 链接 + 口令，不用注册 | ChatGPT 里有 Sites 工具时 |
-| **自己的 Cloudflare** | 免费 Cloudflare 账号，第一次登录授权一次 | 链接 + 口令，不用注册 | 能运行命令行的 agent：Codex、Claude Code、Claude 桌面版、Cursor 等 |
+| **ChatGPT Sites** | ChatGPT 账号，并有 Sites 权限 | 链接 + 口令，不用注册 | Codex、ChatGPT 里有 Sites 工具时 |
+| **自己的 Cloudflare** | 免费 Cloudflare 账号，第一次登录授权一次 | 链接 + 口令，不用注册 | 能运行命令行的 agent：Claude Code、Claude 桌面版、Cursor 等，Codex 也可以 |
 | 本地文件 | 无 | 不交给同行人 | 所有环境，只用于电脑预览和备份 |
 
 agent 会自动判断当前环境能用哪种，只把能用的列给你选。
@@ -127,7 +126,7 @@ agent 会自动判断当前环境能用哪种，只把能用的列给你选。
 
 ### Codex（推荐）
 
-需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本；发布在线版时，需要一个免费的 Cloudflare 账号。
+需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本。用 Sites 发布不用另外注册账号；想发布到 Cloudflare 时，才需要一个免费的 Cloudflare 账号。
 
 把这个仓库放进 Codex 的 skills 目录，文件夹名用 `travel-guide`：
 
@@ -155,7 +154,7 @@ git -C ~/.codex/skills/travel-guide pull
 
 ### Claude Code / Claude 桌面版
 
-需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本；发布在线版时，需要一个免费的 Cloudflare 账号。
+需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本；发布在线版时，需要先注册一个免费的 Cloudflare 账号。封面图不能生成，可以发一张你自己的照片，或者让 agent 从维基百科找。
 
 ```bash
 git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.claude/skills/travel-guide
@@ -179,7 +178,7 @@ git -C ~/.claude/skills/travel-guide pull
 - **在线攻略**部署在你自己的 Cloudflare 账号（或你的 ChatGPT Sites）里，链接和数据都归你。
 - **旅行口令**由你亲自在平台的密钥设置里输入，不经过聊天，也不写进文件。
 - **个人清单和个人开销**只存在各自的设备上，不上传。
-- **封面图**优先用你提供的照片；用维基百科图片时，会在封面上注明作者和授权。
+- **封面图**优先用你提供的照片；其次在 Codex、ChatGPT 里按目的地生成；都不行时用维基百科图片，并在封面上注明作者和授权。
 
 ## 现在的状态
 
