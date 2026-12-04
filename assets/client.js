@@ -81,6 +81,14 @@
   const itineraryView = document.querySelector('.shell');
   const packingView = byId('packingView');
   const expensesView = byId('expenseView');
+  const homeScreenOpen = byId('homeScreenOpen');
+  const homeScreenGuide = byId('homeScreenGuide');
+  if (data.mode !== 'gallery' && ['http:', 'https:'].includes(location.protocol)
+      && !navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches
+      && typeof homeScreenGuide.showModal === 'function') {
+    homeScreenOpen.hidden = false;
+    homeScreenOpen.addEventListener('click', () => homeScreenGuide.showModal());
+  }
   const bill = byId('billView');
   const rowsEl = byId('expenseList');
   const addDialog = byId('expenseModalBackdrop');
@@ -105,6 +113,34 @@
   // Both multi-person ledgers work the same way: each row is 全员 (on the server, noting who logged it) or 个人
   // (only on this device). split: false (多人一本账) only drops the AA settlement and shows what each person logged.
   const splitOn = multi && data.trip.split !== false;
+  const ledgerStorage = byId('ledgerStorage');
+  const storageHelp = byId('ledgerStorageHelp');
+  const storageDetails = byId('ledgerStorageDetails');
+  // The line under 完整账单 names where this ledger lives. The ? opens a side-by-side of the two kinds, with the
+  // one this page uses marked 当前. Offline is not a third kind: it is the cloud ledger while the server can't be reached.
+  const storageStates = [
+    { key: 'cloud', name: '云端账单', text: multi
+      ? '存在服务器上。换手机、换浏览器，用同一个链接和旅行口令就能看到。全员账目同行人共享；个人开销只存在当前浏览器。'
+      : '存在服务器上。换手机、换浏览器，用同一个链接和旅行口令就能看到。',
+      note: `离线时：显示上次读到的账，${multi ? '新记的全员账目' : '新记的账'}暂时存不进去，联网后会自动重新读取。` },
+    { key: 'local', name: '仅此浏览器', text: '账只存在当前浏览器。换手机、换浏览器都看不到，同行人看到的是各自的账。可以在完整账单里导出长图或 Excel 备份。' },
+  ];
+  // state: 'cloud', 'offline' (the cloud ledger, unreachable for now), 'local', or '' in the gallery.
+  function renderStorage(state) {
+    const kind = state === 'offline' ? 'cloud' : state;
+    const label = storageStates.find(item => item.key === kind)?.name || '演示账单';
+    ledgerStorage.textContent = state === 'offline' ? label + ' · 离线' : label;
+    storageDetails.innerHTML = `<dl class="storage-states">${storageStates.map(item => {
+      const current = item.key === kind ? `<span class="storage-current">${state === 'offline' ? '当前 · 离线' : '当前'}</span>` : '';
+      const note = item.note ? `<dd class="storage-note">${html(item.note)}</dd>` : '';
+      return `<div class="storage-state${current ? ' is-current' : ''}"><dt>${html(item.name)}${current}</dt><dd>${html(item.text)}</dd>${note}</div>`;
+    }).join('')}</dl>`;
+  }
+  renderStorage({ online: 'cloud', local: 'local' }[data.mode] || '');
+  storageHelp.addEventListener('click', () => {
+    storageDetails.hidden = !storageDetails.hidden;
+    storageHelp.setAttribute('aria-expanded', String(!storageDetails.hidden));
+  });
   const meKey = 'travel-guide-me-v1:' + data.trip.id;
   const personalKey = 'travel-guide-personal-v1:' + data.trip.id;
   const ownerKey = 'travel-guide-owner-v1:' + data.trip.id;
@@ -1339,6 +1375,7 @@
   function showStatus(message) {
     status.hidden = !message;
     status.textContent = message;
+    if (data.mode === 'online') renderStorage(message ? 'offline' : 'cloud');
   }
 
   function updateModeTabs(tabs, selected) {
