@@ -116,18 +116,20 @@
   const ledgerStorage = byId('ledgerStorage');
   const storageHelp = byId('ledgerStorageHelp');
   const storageDetails = byId('ledgerStorageDetails');
-  if (data.mode === 'online') {
-    ledgerStorage.textContent = '云端账单';
-    storageDetails.textContent = multi
-      ? '全员账目保存在服务器，同行人用同一链接和旅行口令查看同一本账。个人开销只保存在当前浏览器。'
-      : '账目保存在服务器。用同一攻略链接和旅行口令，即可在不同设备上查看同一本账。';
-  } else if (data.mode === 'local') {
-    ledgerStorage.textContent = '仅此浏览器';
-    storageDetails.textContent = '账单只保存在当前浏览器。同伴打开同一链接会看到各自的账单，换设备或浏览器也不会同步。可在完整账单里导出长图或 Excel 备份。';
-  } else {
-    ledgerStorage.textContent = '演示账单';
-    storageDetails.textContent = '这里展示示例费用。';
+  // The line under 完整账单 names where this ledger lives. The ? opens a side-by-side of all three states,
+  // with the one this page is in marked 当前, so people see what the others would mean.
+  const storageStates = [
+    { key: 'cloud', name: '云端账单', text: multi
+      ? '存在服务器上。换手机、换浏览器，用同一个链接和旅行口令就能看到。全员账目同行人共享；个人开销只存在当前浏览器。'
+      : '存在服务器上。换手机、换浏览器，用同一个链接和旅行口令就能看到。' },
+    { key: 'offline', name: '同步暂不可用', text: `暂时连不上服务器，显示的是上次读到的账。这时${multi ? '新记的全员账目' : '新记的账'}存不进去，联网后会自动重新读取。` },
+    { key: 'local', name: '仅此浏览器', text: '账只存在当前浏览器。换手机、换浏览器都看不到，同行人看到的是各自的账。可以在完整账单里导出长图或 Excel 备份。' },
+  ];
+  function renderStorage(state) {
+    ledgerStorage.textContent = storageStates.find(item => item.key === state)?.name || '演示账单';
+    storageDetails.innerHTML = `<dl class="storage-states">${storageStates.map(item => `<div class="storage-state${item.key === state ? ' is-current' : ''}"><dt>${html(item.name)}${item.key === state ? '<span class="storage-current">当前</span>' : ''}</dt><dd>${html(item.text)}</dd></div>`).join('')}</dl>`;
   }
+  renderStorage({ online: 'cloud', local: 'local' }[data.mode] || '');
   storageHelp.addEventListener('click', () => {
     storageDetails.hidden = !storageDetails.hidden;
     storageHelp.setAttribute('aria-expanded', String(!storageDetails.hidden));
@@ -1366,7 +1368,7 @@
   function showStatus(message) {
     status.hidden = !message;
     status.textContent = message;
-    if (data.mode === 'online') ledgerStorage.textContent = message ? '同步暂不可用' : '云端账单';
+    if (data.mode === 'online') renderStorage(message ? 'offline' : 'cloud');
   }
 
   function updateModeTabs(tabs, selected) {
