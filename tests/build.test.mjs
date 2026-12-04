@@ -37,6 +37,8 @@ try {
     const horizon = await readFile(join(root, 'assets/stamp-icons/horizon.png'));
     const homeScreenGuide = await readFile(join(root, 'assets/home-screen-guide.png'));
     const fallbackLocal = await readFile(join(out, 'local.html'), 'utf8');
+    check(fallbackLocal.includes('id="homeScreenOpen" type="button" aria-haspopup="dialog"')
+      && fallbackLocal.includes('src="data:image/png;base64,' + homeScreenGuide.toString('base64')), '静态版内嵌主屏幕指引图卡');
     check(fallbackLocal.includes('rel="apple-touch-icon" href="data:image/png;base64,' + horizon.toString('base64')), '缺少行程图标时，本地版内嵌通用地平线邮戳');
     const tripDir = await mkdtemp(join(out, 'stamp-'));
     const raw = JSON.parse(await readFile(join(root, 'references/example.json'), 'utf8'));
@@ -60,10 +62,10 @@ try {
       const head = await worker.fetch(new Request(url, { method: 'HEAD' }), {});
       check(url.pathname === '/apple-touch-icon.png' && response.status === 200 && response.headers.get('content-type') === 'image/png'
         && Buffer.from(await response.arrayBuffer()).equals(expected) && head.status === 200 && await head.text() === '', label + '，公开提供图标 PNG');
-      const guideUrl = new URL('/home-screen-guide.png', url);
+      const guideUrl = new URL(html.match(/id="homeScreenGuide"[\s\S]*?<img src="([^"]+)"/)?.[1], url);
       const guide = await worker.fetch(new Request(guideUrl), {});
       const guideHead = await worker.fetch(new Request(guideUrl, { method: 'HEAD' }), {});
-      check(guide.status === 200 && guide.headers.get('content-type') === 'image/png'
+      check(guideUrl.pathname === '/home-screen-guide.png' && guide.status === 200 && guide.headers.get('content-type') === 'image/png'
         && Buffer.from(await guide.arrayBuffer()).equals(homeScreenGuide) && guideHead.status === 200
         && await guideHead.text() === '', label + '，公开提供添加到主屏幕图卡');
     }
@@ -226,8 +228,12 @@ try {
   check(/\.packing-item\{display:flex;align-items:center;justify-content:space-between;gap:8px\}/.test(local) && /\.packing-add\{padding-top:12px\}/.test(local)
     && /\.packing-empty\{min-height:48px;display:flex;align-items:center\}/.test(local) && /min-width:0;min-height:48px;padding:6px 0;cursor:pointer\}/.test(local), '个人清单不画分隔线，每行高 48px');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
-  check(!local.includes('trip-total-arrow') && !local.includes('expenseTripTotal') && local.includes('<div class="trip-total-title">完整账单</div>') && local.includes('<span class="trip-total-go" aria-hidden="true"></span></button>') && local.includes('<div class="bill-print"><div class="bill-slot"')
+  check(!local.includes('trip-total-arrow') && !local.includes('expenseTripTotal') && local.includes('<button class="trip-total-title" id="expenseBillOpenBtn" type="button">完整账单</button>') && local.includes('<span class="trip-total-go" aria-hidden="true"></span>') && local.includes('<div class="bill-print"><div class="bill-slot"')
     && /<div class="bill-fab">[\s\S]*?data-export="png"[\s\S]*?data-export="xlsx"[\s\S]*?id="billBackBtn"[\s\S]*?id="billExportBtn"/.test(local), '账单出票口、右下悬浮返回与导出');
+  const totalCard = local.match(/<div class="trip-total-card">[\s\S]*?<p class="trip-total-details" id="ledgerStorageDetails" hidden><\/p>\s*<\/div>/)?.[0] ?? '';
+  check(/id="expenseBillOpenBtn"[^>]*>完整账单<\/button>[\s\S]*?id="ledgerStorageHelp"[^>]*aria-controls="ledgerStorageDetails" aria-expanded="false"/.test(totalCard)
+    && client.includes("ledgerStorage.textContent = '仅此浏览器'") && client.includes("ledgerStorage.textContent = '云端账单'")
+    && client.includes('个人开销只保存在当前浏览器'), '完整账单入口有独立的存储状态和说明按钮');
   const gallery = await readFile(join(out, 'gallery.html'), 'utf8');
   check(gallery.includes("copy('.bill-print',true)") && gallery.includes('重新出票') && gallery.includes("copy('.bill-fab')") && gallery.includes('billPng().then'), '组件库展示出票口、悬浮按钮和 PNG 长图');
   // Excel 导出：在 Node 里跑浏览器端的 xlsx 生成代码，检查 zip 结构、CRC、转义和合计行

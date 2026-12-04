@@ -16,6 +16,14 @@ h1{font-size:clamp(46px,7vw,78px);line-height:.95;letter-spacing:-.052em;margin:
 .sub{font-size:17px;line-height:1.55;max-width:760px;opacity:.92}
 .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
 .pill{font-size:12px;padding:8px 11px;border:1px solid var(--cover-pill-border);border-radius:999px;background:var(--cover-pill-bg)}
+.home-screen-open{margin-top:10px;padding:0 12px;min-height:40px;border:1px solid var(--cover-pill-border);border-radius:999px;background:var(--cover-pill-bg);color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.home-screen-open:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.home-screen-guide{width:min(460px,calc(100% - 28px));max-height:calc(100dvh - 36px);padding:0;border:var(--card-border);border-radius:20px;background:var(--paper);color:var(--ink);box-shadow:var(--modal-shadow);overflow:auto}
+.home-screen-guide::backdrop{background:rgba(46,41,38,.48)}
+.home-screen-guide-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 14px;position:sticky;top:0;background:var(--paper);border-bottom:1px solid var(--line)}
+.home-screen-guide-head h2{margin:0;font-size:16px;font-weight:650}
+.home-screen-guide-head button{min-height:44px;padding:0 10px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.home-screen-guide img{display:block;width:100%;height:auto}
 .content-sheet{position:relative;margin-top:calc(0px - var(--sheet-overlap));border-radius:var(--sheet-radius) var(--sheet-radius) 0 0;background:var(--bg)}
 main{width:min(1160px,92vw);margin:auto;padding:36px 0 60px}
 .kicker{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:700}
@@ -275,12 +283,21 @@ main{width:92vw;padding:27px 0 46px}
 .expense-empty{padding:30px 0;text-align:center;color:var(--muted);font-size:13px}
 .expense-day-total{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:17px;margin-top:6px;color:var(--muted);font-size:14px}
 .expense-day-total strong{font-size:27px;color:var(--ink);font-variant-numeric:tabular-nums}
-.trip-total-card{width:100%;margin-top:17px;background:var(--paper);border:var(--card-border);border-radius:var(--large-card-radius);padding:19px 20px;display:flex;justify-content:space-between;align-items:center;gap:18px;color:inherit;text-align:left;font:inherit;cursor:pointer;box-shadow:var(--card-shadow)}
+.trip-total-card{width:100%;margin-top:17px;background:var(--paper);border:var(--card-border);border-radius:var(--large-card-radius);color:inherit;text-align:left;box-shadow:var(--card-shadow)}
+.trip-total-summary{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:19px 20px}
 .trip-total-card:hover{border-color:var(--hover-border);background:var(--soft-hover)}
 .trip-total-left{display:flex;align-items:center;gap:13px;min-width:0}
 .trip-total-icon{width:46px;height:46px;border-radius:50%;background:var(--total-bg);color:var(--total-ink);display:grid;place-items:center;font-size:20px;flex:0 0 auto}
-.trip-total-title{font-size:16px;font-weight:700}
-.trip-total-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.trip-total-title{display:block;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.trip-total-title::after{content:"";position:absolute;inset:0;border-radius:var(--large-card-radius)}
+.trip-total-title:focus-visible{outline:0}
+.trip-total-title:focus-visible::after{outline:2px solid var(--ink);outline-offset:-2px}
+.trip-total-storage{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.trip-total-sub{font-size:13px;color:var(--muted)}
+.trip-total-help{position:relative;z-index:1;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font:inherit;cursor:pointer}
+.trip-total-help span{display:grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:50%;font-size:12px;font-weight:650;line-height:1}
+.trip-total-help[aria-expanded="true"]{color:var(--ink)}
+.trip-total-details{margin:0 20px 16px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;line-height:1.6}
 /* The entry to the full bill shows no amount (on an AA trip shared + personal is nobody's real total); › opens it. */
 .trip-total-go{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:var(--field-bg);border:var(--control-border);display:grid;place-items:center;color:var(--muted)}
 .trip-total-go::after{content:"";width:7px;height:7px;border-top:1.75px solid currentColor;border-right:1.75px solid currentColor;transform:translateX(-1.5px) rotate(45deg)}
@@ -533,7 +550,8 @@ main{width:92vw;padding:27px 0 46px}
 .expense-day-card h2{font-size:30px}
   .expense-row.editing{grid-template-columns:28px minmax(0,1fr) 86px 88px 32px;gap:7px}
 .expense-row.editing .expense-input{font-size:14px;padding:9px 8px}
-  .trip-total-card{padding:17px}
+  .trip-total-summary{padding:17px}
+  .trip-total-details{margin-inline:17px}
 .bill-receipt{padding:28px 17px 32px}
 .bill-total-line strong{font-size:29px}
 .bill-line{gap:10px}

@@ -13,7 +13,7 @@
 
 ## 添加到主屏幕指引
 
-在线攻略在 `/home-screen-guide.png` 提供[可转发图卡](../assets/home-screen-guide.png)，交付时与攻略链接一起发送。图卡的浏览器步骤来自 [Apple Safari 指南](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/27/ios/27)和 [Google Chrome 指南](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=zh-hans)。
+攻略封面上的「添加到主屏幕」会打开[可转发图卡](../assets/home-screen-guide.png)。在线构建在 `/home-screen-guide.png` 提供图片地址。静态 HTML 直接内嵌同一张图卡。发布或更新成功时，把图卡和添加提醒与攻略链接一起交付。图卡的浏览器步骤来自 [Apple Safari 指南](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/27/ios/27)和 [Google Chrome 指南](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=zh-hans)。
 
 ## 图稿规则
 

@@ -253,13 +253,15 @@ function siteUrl(value) {
   if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) throw new Error('url 要以 https:// 开头');
   return url.origin + '/';
 }
+const HOME_SCREEN_GUIDE_PATH = '/home-screen-guide.png';
+
 // The online Worker: the page, the trip's day IDs, whether one person keeps the ledger (then custom categories
 // may reach the server) and the built itinerary, followed by assets/site-worker.mjs.
-function workerSource(page, runtime, pulled, guidePng) {
+function workerSource(page, runtime, pulled) {
   const [header, base64] = page.icon.split(',');
   const type = header.slice('data:'.length, -';base64'.length);
   const ids = page.trip.days.map(day => day.id);
-  const guide = { path: '/home-screen-guide.png', type: 'image/png', base64: guidePng };
+  const guide = { path: HOME_SCREEN_GUIDE_PATH, type: 'image/png', base64: page.guidePng };
   const icon = { path: '/apple-touch-icon.' + type.split('/')[1], type, base64 };
   return `const page = ${JSON.stringify(render({ ...page, mode: 'online', icon: icon.path }))};\nconst tripDayIds = new Set(${JSON.stringify(ids)});\n`
     + `const homeScreenIcon = ${JSON.stringify(icon)};\nconst homeScreenGuide = ${JSON.stringify(guide)};\nconst tripSolo = ${page.trip.members.length < 2};\nconst tripItinerary = ${JSON.stringify(builtItinerary(page.trip, pulled))};\n${runtime}`;
@@ -416,7 +418,7 @@ async function loadTheme(name, ancestors = new Set()) {
   return { key, css, color, coverColor: lastHex('dark') || color, fallbackColor: lastHex('cover-fallback') || color };
 }
 
-function render({ template, client, layout, theme, trip, mode, cover, icon }) {
+function render({ template, client, layout, theme, trip, mode, cover, icon, guidePng }) {
   const { localeCurrency, ...publicTrip } = trip;
   const data = JSON.stringify({ mode, trip: { ...publicTrip, currency: localeCurrency } })
     .replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026');
@@ -431,6 +433,7 @@ function render({ template, client, layout, theme, trip, mode, cover, icon }) {
     DATES: html(trip.dates),
     PILLS: [trip.dates, trip.days.length + ' DAYS', trip.style].filter(Boolean)
       .map(value => `<span class="pill">${html(value)}</span>`).join(''),
+    HOMESCREENGUIDE: mode === 'online' ? HOME_SCREEN_GUIDE_PATH : 'data:image/png;base64,' + guidePng,
     ICON: icon ? `<link rel="icon" href="${icon}"><link rel="apple-touch-icon" href="${icon}">` : '',
     COVER: `:root{--status-tint:${cover ? theme.coverColor : theme.fallbackColor}}` + (cover ? `:root{--cover:url("${cover}")}` : ''),
     CREDIT: trip.coverCredit ? `<div class="cover-credit">${html(trip.coverCredit)}</div>` : '',
@@ -448,13 +451,14 @@ async function main() {
     throw new Error('用法：node build.mjs trip.json [--local guide.html] [--gallery components.html] [--site site-directory] [--cloudflare cloudflare-directory] [--cover cover.jpg] [--icon icon.png] [--theme plush-note]');
   }
 
-  const [raw, template, client, layout, cover, icon] = await Promise.all([
+  const [raw, template, client, layout, cover, icon, guidePng] = await Promise.all([
     readFile(positionals[0], 'utf8').then(JSON.parse),
     readFile(resolve(root, 'assets/template.html'), 'utf8'),
     readFile(resolve(root, 'assets/client.js'), 'utf8'),
     readFile(resolve(root, 'assets/layout.css'), 'utf8'),
     imageData(values.cover, 750 * 1024),
     loadGuideIcon(positionals[0], values.icon),
+    readFile(resolve(root, 'assets/home-screen-guide.png'), 'base64'),
   ]);
   const theme = await loadTheme(values.theme ?? raw.theme ?? DEFAULT_THEME);
   const trip = { ...normalizeTrip(raw), theme: theme.key };
@@ -471,7 +475,7 @@ async function main() {
   if (!trip.ledger && (values.site || values.cloudflare)) {
     console.warn('提示：这趟攻略没有账单（ledger: false），在线发布照样要设置旅行口令和数据库，同行人用口令在网页上修改行程。');
   }
-  const page = { template, client, layout, theme, trip, cover, icon };
+  const page = { template, client, layout, theme, trip, cover, icon, guidePng };
   const pulled = normalizePulled(raw.itineraryPulled, trip.days);
   const url = siteUrl(raw.url);
   if (values.gallery) {
@@ -490,11 +494,8 @@ async function main() {
   }
   let onlineWorker;
   if (values.cloudflare || values.site) {
-    const [runtime, guidePng] = await Promise.all([
-      readFile(resolve(root, 'assets/site-worker.mjs'), 'utf8'),
-      readFile(resolve(root, 'assets/home-screen-guide.png'), 'base64'),
-    ]);
-    onlineWorker = workerSource(page, runtime, pulled, guidePng);
+    const runtime = await readFile(resolve(root, 'assets/site-worker.mjs'), 'utf8');
+    onlineWorker = workerSource(page, runtime, pulled);
   }
   if (values.cloudflare) {
     // 用户自己的 Cloudflare 账号：与 Sites 版同一个 Worker 和 D1 账单，用 wrangler 部署，任何能跑命令行的 agent 都能接手。

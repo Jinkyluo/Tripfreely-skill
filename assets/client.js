@@ -81,6 +81,14 @@
   const itineraryView = document.querySelector('.shell');
   const packingView = byId('packingView');
   const expensesView = byId('expenseView');
+  const homeScreenOpen = byId('homeScreenOpen');
+  const homeScreenGuide = byId('homeScreenGuide');
+  if (data.mode !== 'gallery' && ['http:', 'https:'].includes(location.protocol)
+      && !navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches
+      && typeof homeScreenGuide.showModal === 'function') {
+    homeScreenOpen.hidden = false;
+    homeScreenOpen.addEventListener('click', () => homeScreenGuide.showModal());
+  }
   const bill = byId('billView');
   const rowsEl = byId('expenseList');
   const addDialog = byId('expenseModalBackdrop');
@@ -105,6 +113,25 @@
   // Both multi-person ledgers work the same way: each row is 全员 (on the server, noting who logged it) or 个人
   // (only on this device). split: false (多人一本账) only drops the AA settlement and shows what each person logged.
   const splitOn = multi && data.trip.split !== false;
+  const ledgerStorage = byId('ledgerStorage');
+  const storageHelp = byId('ledgerStorageHelp');
+  const storageDetails = byId('ledgerStorageDetails');
+  if (data.mode === 'online') {
+    ledgerStorage.textContent = '云端账单';
+    storageDetails.textContent = multi
+      ? '全员账目保存在服务器，同行人用同一链接和旅行口令查看同一本账。个人开销只保存在当前浏览器。'
+      : '账目保存在服务器。用同一攻略链接和旅行口令，即可在不同设备上查看同一本账。';
+  } else if (data.mode === 'local') {
+    ledgerStorage.textContent = '仅此浏览器';
+    storageDetails.textContent = '账单只保存在当前浏览器。同伴打开同一链接会看到各自的账单，换设备或浏览器也不会同步。可在完整账单里导出长图或 Excel 备份。';
+  } else {
+    ledgerStorage.textContent = '演示账单';
+    storageDetails.textContent = '这里展示示例费用。';
+  }
+  storageHelp.addEventListener('click', () => {
+    storageDetails.hidden = !storageDetails.hidden;
+    storageHelp.setAttribute('aria-expanded', String(!storageDetails.hidden));
+  });
   const meKey = 'travel-guide-me-v1:' + data.trip.id;
   const personalKey = 'travel-guide-personal-v1:' + data.trip.id;
   const ownerKey = 'travel-guide-owner-v1:' + data.trip.id;
@@ -1339,6 +1366,7 @@
   function showStatus(message) {
     status.hidden = !message;
     status.textContent = message;
+    if (data.mode === 'online') ledgerStorage.textContent = message ? '同步暂不可用' : '云端账单';
   }
 
   function updateModeTabs(tabs, selected) {
