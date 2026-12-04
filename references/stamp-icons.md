@@ -7,7 +7,7 @@
 1. 查找与传给构建器的行程 JSON 同目录的 `icon.png`。更新已有攻略时沿用它，用户明确要求换图时再重做。用户指定了图标时，优先使用并按下面的规格导出。
 2. 缺少图标时，选最能代表这趟旅行的目的地。单城用城市名和典型地标；多城用旅行主题对应的区域或主要一站。有生图能力时，直接调用该环境的生图工具制作一枚邮戳，可和封面并行。用城市试样作为风格参考，替换地标和城市名。
 3. 缩到约 60 px 检查地标和文字。将已选图稿导出为不透明、正方形的 `180 × 180` PNG，大小不超过 80 KB，命名为 `icon.png`。macOS 可用 `sips -z 180 180 -s format png source.png --out icon.png`；其他环境使用已有的图片缩放工具。
-4. 没有生图能力时，如果目的地正好有下列试样，就把对应 PNG 复制成行程的 `icon.png`。其他目的地由构建器自动使用通用地球图标，近黑底上只露出单色蓝色球体的上方约三分之一，绿色轨道从左上往右下，底部保留蓝色 TRIP 字带。
+4. 没有生图能力时，如果目的地正好有下列试样，就把对应 PNG 复制成行程的 `icon.png`。其他目的地由构建器自动使用通用地平线邮戳。上方是米白天空、远山、湖面和小帆船，底部是通栏蓝底和米白 TRIP 字样。
 
 本地 HTML 内嵌图标；Sites 和 Cloudflare 版用 `apple-touch-icon` 指向同源图标路径，PNG 默认是 `/apple-touch-icon.png`。构建器优先用显式 `--icon`，其次用行程目录的 `icon.png`。在线发布后检查图标地址无需旅行口令即可读取，并返回对应的图片类型。
 
@@ -21,6 +21,6 @@
 
 | 香港 | 东京 | 巴黎 | 纽约 | 通用 |
 | --- | --- | --- | --- | --- |
-| ![香港](../assets/stamp-icons/hong-kong.png) | ![东京](../assets/stamp-icons/tokyo.png) | ![巴黎](../assets/stamp-icons/paris.png) | ![纽约](../assets/stamp-icons/new-york.png) | ![地球](../assets/stamp-icons/globe.png) |
+| ![香港](../assets/stamp-icons/hong-kong.png) | ![东京](../assets/stamp-icons/tokyo.png) | ![巴黎](../assets/stamp-icons/paris.png) | ![纽约](../assets/stamp-icons/new-york.png) | ![地平线](../assets/stamp-icons/horizon.png) |
 
 [Apple 图标形状指南](https://developer.apple.com/design/human-interface-guidelines/app-icons/) · [Apple 网页主屏幕图标说明](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html)

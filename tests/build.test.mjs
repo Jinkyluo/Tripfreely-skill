@@ -34,9 +34,9 @@ try {
   check((await readFile(configPath, 'utf8')).includes('keep-me'), 'Cloudflare 重建保留 database_id');
   // The actual icon bytes must be available to an unauthenticated iOS Home Screen request.
   {
-    const globe = await readFile(join(root, 'assets/stamp-icons/globe.png'));
+    const horizon = await readFile(join(root, 'assets/stamp-icons/horizon.png'));
     const fallbackLocal = await readFile(join(out, 'local.html'), 'utf8');
-    check(fallbackLocal.includes('rel="apple-touch-icon" href="data:image/png;base64,' + globe.toString('base64')), '缺少行程图标时，本地版内嵌地球图标');
+    check(fallbackLocal.includes('rel="apple-touch-icon" href="data:image/png;base64,' + horizon.toString('base64')), '缺少行程图标时，本地版内嵌通用地平线邮戳');
     const tripDir = await mkdtemp(join(out, 'stamp-'));
     const raw = JSON.parse(await readFile(join(root, 'references/example.json'), 'utf8'));
     for (const day of raw.days) delete day.photo;

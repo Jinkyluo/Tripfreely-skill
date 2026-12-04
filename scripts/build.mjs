@@ -367,7 +367,7 @@ async function loadGuideIcon(tripPath, override) {
     return await imageData(adjacent, limit);
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    return imageData(resolve(root, 'assets/stamp-icons/globe.png'), limit);
+    return imageData(resolve(root, 'assets/stamp-icons/horizon.png'), limit);
   }
 }
 
