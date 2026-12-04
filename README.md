@@ -125,7 +125,17 @@ agent 会先查当前环境的原生直发能力，再核实 Cloudflare 和其�
 
 ## 安装
 
-### Codex（推荐）
+### 一行命令安装
+
+在终端运行这条命令，即可给 Codex 安装 v2.1。安装工具需要 Node.js 22.20 或以上版本。[Vercel Skills CLI](https://github.com/vercel-labs/skills)
+
+```bash
+npx skills add Jinkyluo/Tripfreely-skill@v2.1 --skill travel-guide -g -a codex
+```
+
+用 Claude Code 时把 `codex` 换成 `claude-code`，用 Cursor 时换成 `cursor`。`-g` 让 Skill 在该 Agent 的各个项目中可用。要装其他已发布版本，把 `@v2.1` 换成对应标签。安装后开一个新对话，就可以用 `travel-guide` 规划行程。
+
+### Codex 手动安装
 
 需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本。用 Sites 发布不用另外注册账号；想发布到 Cloudflare 时，才需要一个免费的 Cloudflare 账号。
 
