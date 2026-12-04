@@ -325,7 +325,12 @@ try {
     let bad = '';
     try { await buildTrip('bad-ledger', { ...noPhotos, ledger: 'no' }); } catch (error) { bad = String(error.stderr); }
     const skill = await readFile(join(root, 'SKILL.md'), 'utf8');
-    check(/ledger 只能是 true 或 false/.test(bad) && skill.includes('## 账单模块（可选）') && skill.includes('### 账单问卷') && skill.includes('**确认账单模块**') && skill.includes('A. 只有我自己记') && skill.includes('B. 同行人一起记一本账，每人也能记自己的个人开销，不算谁该给谁多少') && skill.includes('4. 选了 3B 或 3C 的话，请提供全部成员的称呼（包括你自己）') && skill.includes('`"split": false`'), 'ledger 只接受布尔值，SKILL 有独立的账单模块和问卷');
+    const ledgerStep = skill.split('### 账单问卷')[1]?.split('### 写进行程资料')[0] || '';
+    const modeQuestion = ledgerStep.split('**你想怎么记账？**')[1]?.split('**账单最后用什么货币结算？**')[0] || '';
+    check(/ledger 只能是 true 或 false/.test(bad) && ledgerStep.includes('**要在攻略里记账吗？**')
+      && ledgerStep.includes('B. 不用，只要行程和清单') && modeQuestion.includes('A. 只有我自己记')
+      && modeQuestion.includes('B. 同行人一起记一本账，不做 AA') && modeQuestion.includes('C. 同行人一起记，自动 AA 结算')
+      && ledgerStep.includes('**参与记账的成员怎么称呼？**') && skill.includes('`"split": false`'), '账单开关和三种记法分开提问，账单字段只接受布尔值');
   }
   {
     const oneBook = await buildTrip('one-book', { ...noPhotos, members: ['Ron', 'Alice'], split: false });
