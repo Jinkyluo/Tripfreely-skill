@@ -32,9 +32,10 @@ try {
   await writeFile(configPath, JSON.stringify(config));
   build('--cloudflare', join(out, 'cf'));
   check((await readFile(configPath, 'utf8')).includes('keep-me'), 'Cloudflare 重建保留 database_id');
-  // The actual icon bytes must be available to an unauthenticated iOS Home Screen request.
+  // The icon and visual guide must be available without a trip passphrase.
   {
     const horizon = await readFile(join(root, 'assets/stamp-icons/horizon.png'));
+    const homeScreenGuide = await readFile(join(root, 'assets/home-screen-guide.png'));
     const fallbackLocal = await readFile(join(out, 'local.html'), 'utf8');
     check(fallbackLocal.includes('rel="apple-touch-icon" href="data:image/png;base64,' + horizon.toString('base64')), '缺少行程图标时，本地版内嵌通用地平线邮戳');
     const tripDir = await mkdtemp(join(out, 'stamp-'));
@@ -59,6 +60,12 @@ try {
       const head = await worker.fetch(new Request(url, { method: 'HEAD' }), {});
       check(url.pathname === '/apple-touch-icon.png' && response.status === 200 && response.headers.get('content-type') === 'image/png'
         && Buffer.from(await response.arrayBuffer()).equals(expected) && head.status === 200 && await head.text() === '', label + '，公开提供图标 PNG');
+      const guideUrl = new URL('/home-screen-guide.png', url);
+      const guide = await worker.fetch(new Request(guideUrl), {});
+      const guideHead = await worker.fetch(new Request(guideUrl, { method: 'HEAD' }), {});
+      check(guide.status === 200 && guide.headers.get('content-type') === 'image/png'
+        && Buffer.from(await guide.arrayBuffer()).equals(homeScreenGuide) && guideHead.status === 200
+        && await guideHead.text() === '', label + '，公开提供添加到主屏幕图卡');
     }
   }
   // 旅行口令：90 天有效，使用时滑动续期（一天最多续一次），改口令后旧登录失效

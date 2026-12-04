@@ -387,10 +387,11 @@ export default {
       }
     }
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 });
-    if (url.pathname === homeScreenIcon.path) {
-      const body = request.method === 'HEAD' ? null : decode(homeScreenIcon.base64);
+    const image = [homeScreenIcon, homeScreenGuide].find(asset => asset.path === url.pathname);
+    if (image) {
+      const body = request.method === 'HEAD' ? null : decode(image.base64);
       return new Response(body, { headers: {
-        'Content-Type': homeScreenIcon.type,
+        'Content-Type': image.type,
         'Cache-Control': 'no-cache',
         'X-Content-Type-Options': 'nosniff',
       } });

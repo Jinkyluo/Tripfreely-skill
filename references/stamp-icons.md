@@ -11,6 +11,10 @@
 
 本地 HTML 内嵌图标；Sites 和 Cloudflare 版用 `apple-touch-icon` 指向同源图标路径，PNG 默认是 `/apple-touch-icon.png`。构建器优先用显式 `--icon`，其次用行程目录的 `icon.png`。在线发布后检查图标地址无需旅行口令即可读取，并返回对应的图片类型。
 
+## 添加到主屏幕指引
+
+在线攻略在 `/home-screen-guide.png` 提供[可转发图卡](../assets/home-screen-guide.png)，交付时与攻略链接一起发送。图卡的浏览器步骤来自 [Apple Safari 指南](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/27/ios/27)和 [Google Chrome 指南](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=zh-hans)。
+
 ## 图稿规则
 
 - 画布为铺满的正方形，四个直角都有实色，iPhone 会裁出系统圆角。不要在图内再做一层圆角外框、外留白或透明角。重要图案和城市名往里收，尤其是靠近上下四角的部分。
