@@ -1,26 +1,167 @@
-# travel-guide 开发说明
+# Tripfreely · 旅行攻略 skill
 
-这是 travel-guide skill 的源码目录，给开发者和参与开发的 agent 看。skill 运行时读的是 `SKILL.md`；这份 README 不影响 skill 的行为。
+**和 AI 聊着规划自由行，自动做成一份手机上用的旅行攻略。发一个链接给同行人，大家一起看行程、改行程、记账。**
+
+Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `travel-guide`）。装好以后，在 Claude Code、Claude 桌面版、Codex、Cursor 或 ChatGPT 里，像和旅行伙伴聊天一样说出你的计划，agent 会：
+
+1. 帮你把路线、每天的安排、交通、住宿理顺，并查证开放时间、预约和路况；
+2. 把确定下来的行程存成一份资料，以后随时接着改；
+3. 生成一个手机版攻略网页，发布成在线链接，交给同行人一起用。
 
 - 当前版本：见 [VERSION.txt](VERSION.txt)
 - 改动记录：见 [CHANGELOG.md](CHANGELOG.md)
-- agent 协作规则：见 [AGENTS.md](AGENTS.md)（Claude Code 通过 [CLAUDE.md](CLAUDE.md) 读到同一份）
 
-## 它做什么
+---
 
-帮用户规划自由行，把行程整理成 `trip.json`，再生成手机版攻略网页。网页里有每日行程、多人记账和个人清单。攻略发布成在线链接（Cloudflare 或 ChatGPT Sites），同行人凭链接和口令一起用；本地文件只用于电脑预览和备份。
+## 适合什么时候用
+
+| 你的情况 | 可以这样说 |
+|---|---|
+| 从零开始规划 | 「1 月想和朋友去曼谷玩 5 天，节奏轻松一点，帮我规划一下」 |
+| 机票酒店已经订好，要整理成攻略 | 「这是我的机票和酒店订单（附截图），帮我整理成每天的行程」 |
+| 继续改已有的攻略 | 「第三天下午改成去 X，晚饭换到 Y 附近」 |
+| 出发前复核 | 「帮我把这趟行程再检查一遍，看看有没有赶不上或者没预约的」 |
+| 做成手机攻略分享出去 | 「行程差不多了，做成网页发给同行的人」 |
+
+不用填表，也不用懂 JSON。agent 会先问你有没有初步方案；没有的话，问几句想去哪、和谁去、想要什么节奏，然后一步步往下排。
+
+## 规划是怎么进行的
+
+agent 会用四步进度告诉你走到哪一步了：
+
+1. **了解需求**：已有方案、出行时间、同行人和偏好。
+2. **安排行程**：先定骨架（每晚住哪、跨城顺序、交通方式），再细化每天的时间轴、用餐和弹性时间。
+3. **确认方案**：处理关键调整和待定事项。你可以选「先保存草稿」，以后再继续；也可以直接「生成手机版网页」。
+4. **生成攻略**：制作并检查手机网页，你同意后发布成在线链接。
+
+几个原则：
+
+- **已订的和建议的分开写。** 没订的酒店、门票标为「待确认」，不会编造航班号或订单。
+- **每趟旅行一份资料。** 行程存在 `~/Documents/Trips/<旅行 ID>/trip.json`（也可以指定别的位置），同一趟旅行一直沿用它，不会重复新建。
+- **说「先记下来」就只记不改。** 等你说「统一更新」时，再一起改，并检查相关的日期、住宿、导航有没有留着旧信息。
+
+## 攻略网页里有什么
+
+网页按手机设计，只有一个主题「笔记风格」：暖色纸张底、票根样式的交通卡、白色住宿卡、蓝色虚线路线。旅行期间打开，会按目的地时区自动选中当天。
+
+**每日行程**
+- 顶部是目的地封面和日期切换，往下滑时栏目和日期固定在顶部。
+- 时间轴按凌晨、上午、下午、晚间分段。写了具体时间的显示成胶囊，例如「17:30 前到」。
+- 航班、高铁、轮船、大巴都用票根式卡片，显示出发到达时间、站点、时长和「建议 08:30 到机场」。
+- 住宿卡写清当晚住处，以及入住、退房时间。
+- 「当日提示」把当天要注意的事集中在一张卡里，每条配一个图标。
+- 一键导航：海外用 Google、Apple 地图，中国大陆另有高德、百度，港澳台四个都有。每台设备第一次点时选一个，之后默认用它。
+
+**旅行费用**（可选，见下面的「记账」）
+- 「＋ 记一笔」用自带的数字键盘输入，金额可以连加。分类有住宿、交通、餐饮、玩乐、购物、其他，每台设备还能自己加 2 个分类（多人记账时只能用在个人开销上）。
+- 支持结账货币和当地货币两种，外币账按记账时的汇率折算。
+- 「完整账单」像小票一样打印出来，可以导出 PNG 长图或 Excel 表格，都在手机上生成，不联网。
+
+**个人清单**
+- 按行程预填「必备事项」和「建议事项」，例如证件、入境手续、待确认的预订、要带的东西。
+- 可以勾选、新增、改名、删除。清单只存在自己的手机上，同行人之间互不影响。
+
+在 iPhone 的 Safari 里「分享 → 添加到主屏幕」后，从桌面图标打开会全屏显示，像一个 App。
+
+## 分享给同行人
+
+攻略通过在线链接交给同行人。**看攻略不需要口令；记账和修改行程需要输入「旅行口令」。**
+
+| 发布方式 | 你需要 | 同行人需要 | 哪些 agent 能做 |
+|---|---|---|---|
+| **自己的 Cloudflare**（推荐） | 免费 Cloudflare 账号，第一次登录授权一次 | 链接 + 口令，不用注册 | 能运行命令行的 agent：Claude Code、Claude 桌面版、Codex CLI、Cursor 等 |
+| **ChatGPT Sites** | ChatGPT 账号，并有 Sites 权限 | 链接 + 口令，不用注册 | 只有 ChatGPT 里有 Sites 工具时 |
+| 本地文件 | 无 | 不交给同行人 | 所有 agent，只用于电脑预览和备份 |
+
+- **旅行口令由你自己设。** 第一次发布时，agent 会引导你在平台的密钥设置里亲自输入一个至少 12 个字符的口令。口令不会出现在聊天里，也不会写进任何文件。你再私下把口令发给需要一起改行程或记账的人。
+- **每台设备输一次口令就行。** 之后 90 天内，只要用过就会自动续期。
+- **链接一直不变。** 以后更新攻略沿用原来的链接和数据，不会新建。
+- 在没有命令行的环境（例如网页版聊天）里，agent 照样能做规划和生成本地文件，但要发给同行人，需要到能运行命令行的 agent 里发布。
+
+### 在网页上改行程
+
+旅途中的小调整，同行人可以直接在网页上改：点时间轴上的任意一条，底部弹出详情和四个操作。
+
+- **修改**：改事项、时间、备注和导航方式。
+- **新增行程**：没写具体时间的，加在点的那一条下面；写了具体时间的，自动按时间排进对应时段。
+- **排序**：拖动手柄调整顺序，松手就保存。
+- **删除**：要点两次确认。
+
+保存后，其他人刷新链接就能看到。机票、酒店这类大变动，还是回到对话里告诉 agent，它会一起检查受影响的安排。
+
+改资料、重新发布之前，agent 会先把网页上的改动拉回行程资料，再在上面修改，不会把同行人改过的内容覆盖掉。
+
+## 记账（可选）
+
+生成网页前，agent 会问一次要不要记账。
+
+| 记账方式 | 适合 | 怎么记 |
+|---|---|---|
+| 不记账 | 只要行程和清单 | 网页只有「每日行程」和「个人清单」 |
+| 只有我自己记 | 一个人出行，或只有自己管账 | 一本账，在手机上打开链接记 |
+| 多人一本账 | 夫妻、家人，不需要算谁欠谁 | 每笔选「全员账本」或「个人开销」，最后按人列出各记了多少 |
+| 多人 AA | 朋友结伴，最后要结算 | 每笔选「全员均摊」或「个人开销」，自动算出每人应收应付和转账建议 |
+
+- 多人记账要写上每个人的称呼（2–12 人）。每台设备第一次打开账单时，选一次「你是谁」。
+- 约定谁付钱谁记账。全员的账存在服务器上，所有人共享；个人开销只存在自己的手机上，别人看不到，也不参与均摊。
+- 账单存在你自己的 Cloudflare 账号（或你的 ChatGPT Sites）里，这个项目没有自己的服务器。
+
+## 安装
+
+需要：
+- 一个支持 skill 的 AI agent；
+- 电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本，用来生成网页；
+- 发布在线版时，需要一个免费的 Cloudflare 账号；在 ChatGPT 里用 Sites 发布时不需要。
+
+**Claude Code**：把这个仓库放进 skills 目录，文件夹名用 `travel-guide`。
+
+```bash
+git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.claude/skills/travel-guide
+```
+
+以后更新：
+
+```bash
+git -C ~/.claude/skills/travel-guide pull
+```
+
+**其他 agent**：把 `SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/` 放进一个叫 `travel-guide` 的文件夹，再按该 agent 加载 skill 的方式放到对应位置。运行只需要这几样，其余文件都是开发用的。
+
+装好后，新开一个对话，直接说出你的旅行计划就行。
+
+## 数据和隐私
+
+- **行程资料**存在你电脑上的旅行目录里（默认 `~/Documents/Trips/`），不放进 skill 目录。
+- **在线攻略**部署在你自己的 Cloudflare 账号（或你的 ChatGPT Sites）里，链接和数据都归你。
+- **旅行口令**由你亲自在平台的密钥设置里输入，不经过聊天，也不写进文件。
+- **个人清单和个人开销**只存在各自的设备上，不上传。
+- **封面图**优先用你提供的照片；用维基百科图片时，会在封面上注明作者和授权。
+
+## 现在的状态
+
+v2.0 是内测版。以下几项还没有完整验证，欢迎反馈：
+
+- 真实的 Cloudflare 和 ChatGPT Sites 部署，包括第一次发布和发布前把网页改动拉回的检查；
+- iPhone 真机上的拖动排序和键盘弹出时的表现；
+- 电脑宽屏下的显示效果。
+
+---
+
+# 开发说明
+
+下面给开发者和参与开发的 agent 看。skill 运行时读的是 `SKILL.md`，这份 README 不影响 skill 的行为。参与开发前先读 [AGENTS.md](AGENTS.md)（Claude Code 通过 [CLAUDE.md](CLAUDE.md) 读到同一份）。
 
 ## 目录
 
 ```
 SKILL.md                    skill 入口：agent 的执行规则（运行时加载）
 VERSION.txt                 版本号与发版状态
-README.md / CHANGELOG.md    开发说明与改动记录（不影响运行）
-.gitignore                  本地 git 仓库的忽略规则
+README.md / CHANGELOG.md    介绍、开发说明与改动记录（不影响运行）
+.gitignore                  git 的忽略规则
 AGENTS.md / CLAUDE.md       给参与开发的 agent 的协作规则
 references/                 SKILL.md 按需读取的详细流程
   planning-workflow.md        规划对话流程
-  trip-format.md              trip.json 格式；example.json 是示例行程
+  trip-format.md              trip.json 格式；example.json 是示例行程（加州到纽约，13 天）
   themes.md / note-theme.md   网页主题（只有笔记风格一个）
   publishing.md               发布到 ChatGPT Sites
   publishing-cloudflare.md    发布到创建者自己的 Cloudflare（通用）
@@ -45,14 +186,14 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 | `--site dir` | Sites 发布目录（`.openai/hosting.json`） | ChatGPT Sites 的 D1 | 链接 + 口令，免注册 |
 | `--local guide.html` | 自包含 HTML，只用于电脑预览和备份 | 打开它的浏览器的 localStorage | 不交给同行人 |
 
-另有 `--gallery file.html`，生成组件预览页，用来检查主题。Claude Artifact 版（`--claude`）已在 draft 分支去掉。
+另有 `--gallery file.html`，生成组件预览页，用来检查主题。Claude Artifact 版（`--claude`）在 v2.0 去掉了。
 
 所有模式共用同一个 `client.js`，用 `data.mode` 区分：`local`、`online`（Sites 和 Cloudflare）、`gallery`。在线版的账单请求都经过 `client.js` 里的 `api()`，由 `site-worker.mjs` 处理：revision 冲突返回 409，重复提交同一笔是幂等的。
 
 ## 开发流程
 
 1. 直接改这个目录。`~/.claude/skills/travel-guide` 是指向这里的链接，新开的 Claude 会话会立即用上改动。其他 agent 按各自的方式指向这个目录。
-2. 跑测试：
+2. 跑测试（`tests/itinerary.test.mjs` 用到 Node 自带的 `node:sqlite`，需要 Node 22.5 以上）：
 
    ```bash
    node tests/build.test.mjs
@@ -79,9 +220,10 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 
 ### 规则
 
-- **命名**：上一级目录 `Documents/Skills/travel-guide-skill/` 里只有两样东西——
+- **命名**：上一级目录 `Documents/Skills/travel-guide-skill/` 里放这几样东西——
   - 用户版：`travel-guide-release-vX.Y.zip`，版本号随发版变化，由发版脚本自动命名；
-  - 开发版：`travel-guide-dev/` 文件夹，名字固定不变，不带版本号（它的路径被 `~/.claude/skills/travel-guide` 链接和各 agent 引用）。
+  - 开发版：`travel-guide-dev/` 文件夹，名字固定不变，不带版本号（它的路径被 `~/.claude/skills/travel-guide` 链接和各 agent 引用）；
+  - 用户手动留的备份，例如 `travel-guide-backup-v1.1.zip`、`tripy-old-backup.bundle`，发版脚本不会动它们。
   - 文件夹和 zip 的名字都只用英文、数字和连字符，不用中文、空格和括号，避免 agent 在命令行里转义出错。开发版当前基于哪个版本看 `VERSION.txt`，之后的改动看 CHANGELOG「未发版」。
   - zip 里面的文件夹始终叫 `travel-guide/`，和 SKILL.md 的 `name` 一致，安装时不用改名。
 - **用户版只给最新版本。** 发版后脚本会删掉旧版本的用户版 zip，只留最新一个。旧版本靠 git 标签找回，比如：`git archive --format=zip --prefix=travel-guide/ -o travel-guide-release-v1.0.zip v1.0 SKILL.md VERSION.txt assets references scripts`。
@@ -108,7 +250,7 @@ node tools/release.mjs v1.0 --agent "Claude Code"
 
 脚本会依次做这些事，任何一步失败都会停下：
 1. 检查工作区干净、标签不重复。
-2. 跑两组测试。
+2. 跑三组测试。
 3. 预打包，在解压出来的副本上检查文件白名单，并用包里的示例行程试构建一次。
 4. 把 CHANGELOG「未发版」下的条目归到新版本号下，并改写 `VERSION.txt`。
 5. 提交 `发版 vX.Y`，打标签。
@@ -117,3 +259,5 @@ node tools/release.mjs v1.0 --agent "Claude Code"
 ## 已知未验证
 
 - Cloudflare 版只在 `wrangler dev --local` 里测过，还没在真实账号上部署过。没验证的有：`d1 create --update-config` 能否写回 `wrangler.json`、首次部署要选 `workers.dev` 子域名。
+- ChatGPT Sites 版没有在真实的 Sites 上部署过 v2.0，包括合并后的建库脚本清单。
+- iPhone 真机、电脑宽屏下的行程编辑。
