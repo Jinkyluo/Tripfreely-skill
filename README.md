@@ -19,11 +19,11 @@ Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `travel
 
 | | Codex / ChatGPT（★ 推荐） | Claude Code / Claude 桌面版（支持） |
 |---|---|---|
-| 发布给同行人 | 用 ChatGPT Sites 直接发布，不用另外注册账号 | 只能发布到 Cloudflare，要先注册一个免费的 Cloudflare 账号，第一次登录授权一次 |
+| 发布给同行人 | 用 ChatGPT Sites 直接发布，不用另外注册账号 | 先检查当前环境可用的直发工具，也可用 Cloudflare，首次需登录授权 |
 | 封面图 | 能按目的地生成封面图 | 不能生成。用你发来的照片，或者从维基百科找一张目的地图片 |
-| 以后更新攻略 | 回到 Codex 或 ChatGPT 里更新 | 任何能运行命令行的 agent 都能接着更新同一个链接 |
+| 以后更新攻略 | 用有原站权限的 Sites 工具更新 | 用有原平台部署权限的工具更新 |
 
-Cursor 等其他能运行命令行的 agent，和 Claude 一样，发布到 Cloudflare。
+Cursor 等其他 agent 也按实际能力选择平台。优先检查是否有类似 Sites 的集成发布工具，其次考虑 Cloudflare 或其他兼容云平台。
 
 ---
 
@@ -85,14 +85,15 @@ agent 会用四步进度告诉你走到哪一步了：
 |---|---|---|---|
 | **ChatGPT Sites** | ChatGPT 账号，并有 Sites 权限 | 链接 + 口令，不用注册 | Codex、ChatGPT 里有 Sites 工具时 |
 | **自己的 Cloudflare** | 免费 Cloudflare 账号，第一次登录授权一次 | 链接 + 口令，不用注册 | 能运行命令行的 agent：Claude Code、Claude 桌面版、Cursor 等，Codex 也可以 |
+| **其他兼容云平台** | 该平台的部署权限 | 链接 + 口令，另按站点分享范围访问 | 当前环境能部署并保留行程编辑、记账和数据存储时 |
 | 本地文件 | 无 | 不交给同行人 | 所有环境，只用于电脑预览和备份 |
 
-agent 会自动判断当前环境能用哪种，只把能用的列给你选。
+agent 会先查当前环境的原生直发能力，再核实 Cloudflare 和其他云平台，只列出能用的选项。更新已有攻略时沿用原平台和链接。
 
 - **旅行口令由你自己设。** 第一次发布时，agent 会引导你在平台的密钥设置里亲自输入一个至少 12 个字符的口令。口令不会出现在聊天里，也不会写进任何文件。你再私下把口令发给需要一起改行程或记账的人。
 - **每台设备输一次口令就行。** 之后 90 天内，只要用过就会自动续期。
 - **链接一直不变。** 以后更新攻略沿用原来的链接和数据，不会新建。
-- 在既没有 Sites、也不能运行命令行的环境（例如普通的网页聊天）里，agent 照样能做规划和生成本地文件。要发给同行人，需要换到上面推荐的环境里发布。
+- 当前环境无法在线发布时，agent 照样能做规划和生成本地文件。发给同行人时，使用具备兼容发布能力的环境。
 
 ### 在网页上改行程
 
@@ -120,7 +121,7 @@ agent 会自动判断当前环境能用哪种，只把能用的列给你选。
 
 - 多人记账要写上每个人的称呼（2–12 人）。每台设备第一次打开账单时，选一次「你是谁」。
 - 约定谁付钱谁记账。全员的账存在服务器上，所有人共享；个人开销只存在自己的手机上，别人看不到，也不参与均摊。
-- 账单存在你自己的 Cloudflare 账号（或你的 ChatGPT Sites）里，这个项目没有自己的服务器。
+- 账单存在你选择的发布平台。
 
 ## 安装
 
@@ -148,13 +149,13 @@ git -C ~/.codex/skills/travel-guide pull
 2. 在 ChatGPT 里打开 **Skills**，选 **Create → Upload from your computer**，上传这个压缩包。
 3. 等 ChatGPT 检查完，skill 就能用了。
 
-在 ChatGPT 里不用在自己电脑上装 Node.js。要发布给同行人，需要能使用 Sites。企业或教育版工作区，可能需要管理员先允许上传 skill。
+在 ChatGPT 里不用在自己电脑上装 Node.js。有 Sites 权限时，可以直接发布给同行人。企业或教育版工作区，可能需要管理员先允许上传 skill。
 
 以后更新：重新下载压缩包，再上传一次。
 
 ### Claude Code / Claude 桌面版
 
-需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本；发布在线版时，需要先注册一个免费的 Cloudflare 账号。封面图不能生成，可以发一张你自己的照片，或者让 agent 从维基百科找。
+需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本。选用 Cloudflare 时，需要先注册一个免费的 Cloudflare 账号。封面图不能生成，可以发一张你自己的照片，或者让 agent 从维基百科找。
 
 ```bash
 git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.claude/skills/travel-guide
@@ -175,7 +176,7 @@ git -C ~/.claude/skills/travel-guide pull
 ## 数据和隐私
 
 - **行程资料**在 Codex、Claude Code 里存在你电脑上的旅行目录（默认 `~/Documents/Trips/`），不放进 skill 目录。在 ChatGPT 里，agent 会提醒你把 `trip.json` 和网页下载保存，下次发回来就能接着改。
-- **在线攻略**部署在你自己的 Cloudflare 账号（或你的 ChatGPT Sites）里，链接和数据都归你。
+- **在线攻略**部署在你选定的发布平台，访问范围和数据由你在该平台管理。
 - **旅行口令**由你亲自在平台的密钥设置里输入，不经过聊天，也不写进文件。
 - **个人清单和个人开销**只存在各自的设备上，不上传。
 - **封面图**优先用你提供的照片；其次在 Codex、ChatGPT 里按目的地生成；都不行时用维基百科图片，并在封面上注明作者和授权。
