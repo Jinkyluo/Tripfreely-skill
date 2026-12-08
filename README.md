@@ -280,12 +280,12 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 ### 规则
 
 - **命名**：上一级目录 `Documents/Skills/travel-guide-skill/` 里放这几样东西——
-  - 用户版：`travel-guide-release-vX.Y.zip`，版本号随发版变化，由发版脚本自动命名；
+  - 用户版：`Tripfreely-vX.Y.zip`，版本号随发版变化，由发版脚本自动命名（v2.3 之前叫 `travel-guide-release-vX.Y.zip`）；
   - 开发版：`travel-guide-dev/` 文件夹，名字固定不变，不带版本号（它的路径被 `~/.claude/skills/travel-guide` 链接和各 agent 引用）；
   - 用户手动留的备份，例如 `travel-guide-backup-v1.1.zip`、`tripy-old-backup.bundle`，发版脚本不会动它们。
   - 文件夹和 zip 的名字都只用英文、数字和连字符，不用中文、空格和括号，避免 agent 在命令行里转义出错。开发版当前基于哪个版本看 `VERSION.txt`，之后的改动看 CHANGELOG「未发版」。
   - zip 里面的文件夹始终叫 `travel-guide/`，和 SKILL.md 的 `name` 一致，安装时不用改名。
-- **用户版只给最新版本。** 发版后脚本会删掉旧版本的用户版 zip，只留最新一个。旧版本靠 git 标签找回，比如：`git archive --format=zip --prefix=travel-guide/ -o travel-guide-release-v1.0.zip v1.0 SKILL.md VERSION.txt assets references scripts`。
+- **用户版只给最新版本。** 发版后脚本会删掉旧版本的用户版 zip，只留最新一个。旧版本靠 git 标签找回，比如：`git archive --format=zip --prefix=travel-guide/ -o Tripfreely-v1.0.zip v1.0 SKILL.md VERSION.txt assets references scripts`。
 - **用户版只含运行必需的文件**，按白名单打包：`SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/`。README、CHANGELOG、AGENTS/CLAUDE、`tests/`、`tools/`、`.gitignore`、`.git` 一律不进用户版。白名单写在 `tools/release.mjs` 的 `SHIP` 里。
 - **新增文件放对位置**：skill 运行时要用的放进上面那几个目录；只给开发用的放到 `tests/` 或 `tools/`，或者放在根目录。放错位置的话，用户版里会缺文件，或者混进开发文件。
 - **版本号**用 `vX.Y`。修 bug、改文案升 `X.Y.Z` 的最后一位；新增功能升 `Y`；行为或数据格式不兼容的大改升 `X`。
@@ -313,7 +313,7 @@ node tools/release.mjs v1.0 --agent "<你是谁>"
 3. 预打包，在解压出来的副本上检查文件白名单，并用包里的示例行程试构建一次。
 4. 把 CHANGELOG「未发版」下的条目归到新版本号下，并改写 `VERSION.txt`。
 5. 提交 `发版 vX.Y`，打标签。
-6. 用 `git archive` 按白名单从标签打出 `../travel-guide-release-vX.Y.zip`，解压检查通过后，删除上一级目录里旧版本的用户版 zip。
+6. 用 `git archive` 按白名单从标签打出 `../Tripfreely-vX.Y.zip`，解压检查通过后，删除上一级目录里旧版本的用户版 zip。
 
 ## 已知未验证
 

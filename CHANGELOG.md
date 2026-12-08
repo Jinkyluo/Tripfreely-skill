@@ -4,6 +4,13 @@
 
 ## 未发版
 
+### 2026-12-08 · Claude Code（Claude Opus 5.5）· 用户版 zip 改名为 Tripfreely-vX.Y.zip
+
+- 用户要求：发版文件名改成 Tripfreely。`tools/release.mjs` 的用户版 zip 从 `travel-guide-release-vX.Y.zip` 改为 `Tripfreely-vX.Y.zip`；清理旧版时，两种名字的旧 zip 都会删掉，`travel-guide-backup-*` 等手动备份仍不动。zip 里的文件夹仍叫 `travel-guide/`（和 SKILL.md 的 `name` 一致），开发版文件夹仍叫 `travel-guide-dev`。README「发版」和 AGENTS 第 11 条同步。
+- 上一级目录里已发布的 v2.3 zip 直接改名为 `Tripfreely-v2.3.zip`，内容不变。
+- 测试：三组测试共 136 项通过；`node tools/release.mjs v2.4 --dry-run` 预检通过；单独核对了新旧 zip 名都会被识别为用户版，`travel-guide-backup-v1.1.zip` 不会。
+- 未验证：下一次正式发版时实际打出的文件名。
+
 ### 2026-12-08 · Claude Code（Claude Opus 5.5）· README 安装命令改成 v2.3
 
 - README「一行安装」的命令和说明里的版本号从 v2.2 改成 v2.3。
