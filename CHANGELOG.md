@@ -4,6 +4,18 @@
 
 ## 未发版
 
+### 2026-12-08 · Claude Code（Claude Opus 5.5）· skill 改名为 tripfreely（用户看得到的部分）
+
+- 用户要求：用户能看到的名字统一成 Tripfreely，内部标识不在意。
+  - SKILL.md 的 `name` 从 `travel-guide` 改为 `tripfreely`（规范只允许小写）。
+  - 发版脚本里 zip 内的文件夹从 `travel-guide/` 改为 `tripfreely/`，检查的 `name` 同步。
+  - README 的安装说明（Codex、Claude Code、其他 agent 的文件夹名和更新命令）改成 `tripfreely`，新增「从旧版升级」：删掉旧的 `travel-guide`，git clone 装的先改文件夹名再 pull。
+  - AGENTS 第 12 条和 README 开发说明里的本机链接改为 `~/.claude/skills/tripfreely`；本机的链接已改名，仍指向本目录。
+- 不改：网页存在手机里的数据名称（`travel-guide-*-v1`，改了会读不到已存的账单和清单）、开发版文件夹 `travel-guide-dev`、高德链接的来源参数、测试和发版用的临时目录名。
+- README 一行安装命令暂时保留 `@v2.3 --skill travel-guide`，因为 v2.3 标签里的名字还是旧的；下次发版时改成新版本号和 `--skill tripfreely`。
+- 测试：三组测试共 137 项通过，新增「skill 名、zip 里的文件夹和 zip 文件名都用 Tripfreely」；发版预检通过。
+- 未验证：`npx skills add ... --skill tripfreely` 和 `npx skills remove travel-guide -g` 都还没实际运行；ChatGPT 上传改名后的 skill 没试过。
+
 ### 2026-12-08 · Claude Code（Claude Opus 5.5）· 用户版 zip 改名为 Tripfreely-vX.Y.zip
 
 - 用户要求：发版文件名改成 Tripfreely。`tools/release.mjs` 的用户版 zip 从 `travel-guide-release-vX.Y.zip` 改为 `Tripfreely-vX.Y.zip`；清理旧版时，两种名字的旧 zip 都会删掉，`travel-guide-backup-*` 等手动备份仍不动。zip 里的文件夹仍叫 `travel-guide/`（和 SKILL.md 的 `name` 一致），开发版文件夹仍叫 `travel-guide-dev`。README「发版」和 AGENTS 第 11 条同步。

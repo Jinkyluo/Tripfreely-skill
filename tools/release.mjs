@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util';
 
 // 用户版白名单：只有这些进 zip。新增运行时文件放进这些目录即可；放在别处的不会被发出去。
 const SHIP = ['SKILL.md', 'VERSION.txt', 'assets', 'references', 'scripts'];
-const PREFIX = 'travel-guide/';
+const PREFIX = 'tripfreely/';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // 命名规则：用户版 zip 叫 Tripfreely-vX.Y.zip（v2.3 之前叫 travel-guide-release-vX.Y.zip，清理旧版时一并删除）；开发版文件夹固定叫 travel-guide-dev，不带版本号。全部用英文，避免命令行转义问题。
@@ -54,7 +54,7 @@ async function verify(zipPath) {
     const files = await listFiles(skill);
     const stray = files.filter(file => !SHIP.some(item => file === item || file.startsWith(item + '/')));
     if (stray.length) throw new Error('用户版混入了非必要文件：' + stray.join('、'));
-    if (!/^---\nname: travel-guide\n/.test(await readFile(join(skill, 'SKILL.md'), 'utf8'))) throw new Error('SKILL.md 头部缺少 name');
+    if (!/^---\nname: tripfreely\n/.test(await readFile(join(skill, 'SKILL.md'), 'utf8'))) throw new Error('SKILL.md 头部缺少 name');
     run(process.execPath, [join(skill, 'scripts/build.mjs'), join(skill, 'references/example.json'), '--local', join(dir, 'smoke.html')]);
     return files.length;
   } finally {
