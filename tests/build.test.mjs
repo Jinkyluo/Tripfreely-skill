@@ -18,8 +18,29 @@ try {
   const mode = async file => (await readFile(join(out, file), 'utf8')).match(/"mode":"([a-z]+)"/)?.[1];
   check(await mode('local.html') === 'local', '本地版 mode=local');
   check(await mode('gallery.html') === 'gallery', '组件预览 mode=gallery');
-  check(!existsSync(join(root, 'assets/claude-ledger.js')) && !existsSync(join(root, 'references/publishing-claude.md')) && !(await readFile(join(root, 'assets/client.js'), 'utf8')).includes("'claude'")
+  check(!existsSync(join(root, 'assets/claude-ledger.js')) && !(await readFile(join(root, 'assets/client.js'), 'utf8')).includes("'claude'")
     && /未知参数|Unknown option/.test(buildError('--claude', join(out, 'claude.html'))), '已去掉 Claude Artifact 交付方式');
+  // Publishing docs: one per platform (Sites, Claude, WorkBuddy) plus a general one, and every link to them resolves.
+  {
+    const docs = ['publishing-sites.md', 'publishing-claude.md', 'publishing-workbuddy.md', 'publishing-general.md'];
+    check(docs.every(doc => existsSync(join(root, 'references', doc)))
+      && !existsSync(join(root, 'references/publishing.md')) && !existsSync(join(root, 'references/publishing-cloudflare.md')), '发布文档按平台拆成四份');
+    const skill = await readFile(join(root, 'SKILL.md'), 'utf8');
+    check(docs.every(doc => skill.includes('(references/' + doc + ')')), 'SKILL.md 链接到四份发布文档');
+    const linked = [];
+    for (const file of ['SKILL.md', 'README.md', 'AGENTS.md', ...(await readdir(join(root, 'references'))).filter(name => name.endsWith('.md')).map(name => 'references/' + name)]) {
+      const text = await readFile(join(root, file), 'utf8');
+      for (const [, target] of text.matchAll(/\]\(((?:\.\.\/|references\/)?publishing[^)#]*\.md)/g)) linked.push([file, join(root, file.includes('/') ? 'references' : '', target)]);
+    }
+    const broken = linked.filter(([, target]) => !existsSync(target));
+    check(linked.length >= 8 && !broken.length, '发布文档之间的链接都有效' + (broken.length ? '：' + broken.map(([file]) => file).join('、') : ''));
+    // The WorkBuddy patches replace these in the built page; renaming them breaks that flow.
+    const client = await readFile(join(root, 'assets/client.js'), 'utf8');
+    const needed = ['const byId', 'const readStore', 'const writeStore', 'const days', 'function builtItems', 'const unlockedKey', 'const isUnlocked', 'function setUnlocked', 'async function api(path'];
+    check(needed.every(name => client.includes(name)), 'WorkBuddy 补丁依赖的前端名字都在');
+    const workbuddy = await readFile(join(root, 'references/publishing-workbuddy.md'), 'utf8');
+    check(workbuddy.includes('## 口令的限制') && !/const p='<创建者给的口令>'/.test(workbuddy), 'WorkBuddy 文档写明口令限制，口令不经聊天');
+  }
   for (const dir of ['site', 'cf']) {
     execFileSync(process.execPath, ['--check', join(out, dir, 'worker/index.js')]);
     check(true, dir + ' Worker 语法正确');

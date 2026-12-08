@@ -17,13 +17,15 @@ Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `travel
 
 同一份 skill，在下面这些环境里都能用，做出来的攻略网页完全一样。区别在于怎么发布，以及能不能生成封面图。
 
-| | Codex / ChatGPT（★ 推荐） | Claude Code / Claude 桌面版（支持） |
-|---|---|---|
-| 发布给同行人 | 用 ChatGPT Sites 直接发布，不用另外注册账号 | 先检查当前环境可用的直发工具，也可用 Cloudflare，首次需登录授权 |
-| 封面图 | 能按目的地生成封面图 | 不能生成。用你发来的照片，或者从维基百科找一张目的地图片 |
-| 以后更新攻略 | 用有原站权限的 Sites 工具更新 | 用有原平台部署权限的工具更新 |
+| | Codex / ChatGPT（★ 推荐） | Claude Code / Claude 桌面版（支持） | WorkBuddy（支持） |
+|---|---|---|---|
+| 发布给同行人 | 用 ChatGPT Sites 直接发布，不用另外注册账号 | 先查 Claude 自带的免费发布能力，没有就用 Cloudflare，首次需登录授权 | 用 WorkBuddy 原生托管发布；开通云服务后可共享账单和在线改行程 |
+| 封面图 | 能按目的地生成封面图 | 不能生成。用你发来的照片，或者从维基百科找一张目的地图片 | 按环境能力生成，或用照片、维基百科图片 |
+| 以后更新攻略 | 用有原站权限的 Sites 工具更新 | 用有原平台部署权限的工具更新 | 在 WorkBuddy 里沿用原应用更新 |
 
-Cursor 等其他 agent 也按实际能力选择平台。优先检查是否有类似 Sites 的集成发布工具，其次考虑 Cloudflare 或其他兼容云平台。
+WorkBuddy 版没有服务端，旅行口令在浏览器里核对，只防误操作：懂技术的人拿到链接能绕过口令读写账单。需要更严格的保护时，可以改用 Cloudflare。
+
+Cursor 等其他 agent 也按实际能力选择平台：先查 agent 自带的免费、同行人免注册的云端发布，其次考虑 Cloudflare 或其他兼容云平台。
 
 ---
 
@@ -84,6 +86,7 @@ agent 会用四步进度告诉你走到哪一步了：
 | 发布方式 | 你需要 | 同行人需要 | 在哪里用 |
 |---|---|---|---|
 | **ChatGPT Sites** | ChatGPT 账号，并有 Sites 权限 | 链接 + 口令，不用注册 | Codex、ChatGPT 里有 Sites 工具时 |
+| **WorkBuddy** | WorkBuddy 账号；要共享账单时开通云服务（免费体验版有每月额度） | 链接 + 口令，不用注册；口令只防误操作 | WorkBuddy 里 |
 | **自己的 Cloudflare** | 免费 Cloudflare 账号，第一次登录授权一次 | 链接 + 口令，不用注册 | 能运行命令行的 agent：Claude Code、Claude 桌面版、Cursor 等，Codex 也可以 |
 | **其他兼容云平台** | 该平台的部署权限 | 链接 + 口令，另按站点分享范围访问 | 当前环境能部署并保留行程编辑、记账和数据存储时 |
 | 本地文件 | 无 | 不交给同行人 | 所有环境，只用于电脑预览和备份 |
@@ -217,8 +220,10 @@ references/                 SKILL.md 按需读取的详细流程
   planning-workflow.md        规划对话流程
   trip-format.md              trip.json 格式；example.json 是示例行程（加州到纽约，13 天）
   themes.md / note-theme.md   网页主题（只有笔记风格一个）
-  publishing.md               发布到 ChatGPT Sites
-  publishing-cloudflare.md    发布到创建者自己的 Cloudflare（通用）
+  publishing-sites.md         发布到 ChatGPT Sites
+  publishing-claude.md        在 Claude 里发布：只查 Claude 自带能力，再用 Cloudflare
+  publishing-workbuddy.md     发布到 WorkBuddy：原生托管 + 云数据库，单独一条路
+  publishing-general.md       其他 agent：先查自带云端发布，再用 Cloudflare；含 Cloudflare 完整步骤
 scripts/build.mjs           构建脚本：trip.json → 网页 / 发布目录
 scripts/pull-itinerary.mjs  把在线网页上改过的行程拉回 trip.json（重新发布前运行）
 scripts/fetch-cover.mjs     从维基百科取封面图

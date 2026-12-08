@@ -4,6 +4,22 @@
 
 ## 未发版
 
+### 2026-12-08 · Claude Code（Claude Opus 5.5）· 发布文档按平台拆分，新增 WorkBuddy 发布流程
+
+- 用户要求：ChatGPT Sites、Claude、WorkBuddy 各一份发布文档，其他 agent 用一份通用文档，发布优先级不变。在 `draft` 分支上改。
+- `references/publishing.md` 改名为 `publishing-sites.md`，内容没动。`publishing-cloudflare.md` 改名为 `publishing-general.md`，开头加「先查 agent 自带的云端发布」（创建者免费部署、同行人免注册、在线功能完整三条都满足才用），结尾加「其他兼容云平台」核对项；Cloudflare 步骤原样保留。
+- 新增 `publishing-claude.md`：原生直发只查 Claude 生态本身，Claude Artifact 因同行人要登录 claude.ai 不满足；Cloudflare 的具体步骤引用通用文档，另写 Claude 里登录、设口令、封面图和无命令行环境的注意事项。
+- 新增 `publishing-workbuddy.md`：以用户在 WorkBuddy 实测后整理的方案为底，单独成一条路（原生托管 + 云数据库 + 注入页面的三处补丁）。在原方案上改了这些：
+  - 开头写明口令只在浏览器里核对、只防误操作，发布前要告诉创建者，交付时不说账单「受口令保护」；
+  - 口令改由创建者在自己的终端生成 salt 和哈希，不经聊天；
+  - 桥接代码里网页上改过的行程改成不用口令就能读，和其他平台一致；
+  - 更新时 `pull-itinerary.mjs` 读不到 WorkBuddy 的数据，改为用数据库工具查 `itinerary` 行写回，写回后清掉云端那几天，否则页面一直显示旧的云端版本；
+  - 发布目录改为 `publish/workbuddy/site/`，发布信息记在它外面的 `publish/workbuddy/published.json`；
+  - 补充 SDK 用的是 `@dev` 标签、补丁依赖的前端名字。
+- SKILL.md「交付方式与运行环境」改成按当前环境选发布流程的表，「已发布过的旅行」加 WorkBuddy。README 加 WorkBuddy 一列和一行，文件列表更新。AGENTS.md 第 2 条改用新文件名，并写明改 `client.js` 里补丁依赖的名字时要同步检查 WorkBuddy 文档。`references/trip-format.md` 链接更新。
+- 测试：三组测试共 130 项通过。`build.test.mjs` 去掉「`publishing-claude.md` 不存在」的旧检查，新增 5 项：四份文档都在且旧文件名已去掉、SKILL.md 链到四份文档、发布文档之间的链接都有效、WorkBuddy 补丁依赖的前端名字都在、WorkBuddy 文档写明口令限制。另外单独跑了 WorkBuddy 文档里的口令哈希命令（12 位通过、太短退出）和桥接代码的 `node --check`。
+- 未验证：WorkBuddy 流程没有在 WorkBuddy 里按改过的文档重新跑过，特别是改过的口令哈希步骤、不用口令读行程、清云端某天的 SQL。Claude 和通用文档的「查自带云端发布」只改了说明，没有在真实环境里试过。
+
 ## v2.2（2026-12-04）
 
 ### 2026-12-04 · Claude Code（Claude Opus 5.5）· draft 合进 main，发 v2.2

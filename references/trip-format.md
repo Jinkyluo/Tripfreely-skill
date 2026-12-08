@@ -39,7 +39,7 @@ node "<skill>/scripts/build.mjs" trip.json --local guide.html
 node "<skill>/scripts/build.mjs" trip.json --local guide.html --site site --cover cover.jpg
 ```
 
-在线发布方式：`--cloudflare publish/cloudflare`（创建者自己的 Cloudflare，见 [Cloudflare 发布](publishing-cloudflare.md)）、`--site site`（ChatGPT Sites，见 [Sites 发布](publishing.md)）。本地网页只用于电脑预览和离线备份。选哪种见 SKILL.md「交付方式与运行环境」。
+在线发布方式：`--cloudflare publish/cloudflare`（创建者自己的 Cloudflare，见 [通用发布](publishing-general.md) 或 [Claude 发布](publishing-claude.md)）、`--site site`（ChatGPT Sites，见 [Sites 发布](publishing-sites.md)）。WorkBuddy 用 `--local` 生成页面后按 [WorkBuddy 发布](publishing-workbuddy.md) 处理。本地网页只用于电脑预览和离线备份。选哪种见 SKILL.md「交付方式与运行环境」。
 
 可选封面为 JPG、PNG 或 WebP，最大 750 KB。把桌面邮戳 `icon.png` 放在构建所用 JSON 的同一目录，构建会自动使用；`--icon` 可显式覆盖。在线版会提供同源图标地址，本地版会内嵌图标。图稿规则见[桌面邮戳图标](stamp-icons.md)。封面和每日照片会嵌入网页，适合离线查看。有封面和无封面都沿用原网页版式。可以把地图目的地提前存到地图应用，实际导航依赖设备的地图与网络能力。
 
