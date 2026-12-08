@@ -440,6 +440,7 @@ try {
   // A day note can carry the official booking page; only full https links are accepted.
   check(local.includes('"https://www.thesphere.com/"') && client.includes("<li${booking ? ' class=\"has-booking\"' : ''}>") && client.includes('class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"')
     && client.includes('官方订票') && client.includes('<div>${html(detail)}</div>'), '当日提示可带官方订票链接，新窗口打开；提示里不放导航');
+  check(/\.note-booking\{[^}]*color:var\(--nav-ink[^}]*\}/.test(local) && !/note-booking>span\{[^}]*background/.test(local), '官方订票是纯文字链接，不用胶囊');
   let badLink = '';
   try { await buildTrip('bad-link', { ...train, days: train.days.map((d, i) => i ? d : { ...d, notes: [['门票', '官网订票', 'ticket', 'http://example.com/']] }) }); }
   catch (error) { badLink = String(error.stderr || error.message); }
