@@ -3,7 +3,7 @@
 //       node tools/release.mjs v1.0 --agent "Claude Code" --dry-run   只检查，不改任何东西
 //       平台要求提交署名时加 --trailer "Co-Authored-By: ..."（可重复）
 // 做的事：检查工作区干净 → 跑测试 → 预打包并在解压副本上试构建 → 改 CHANGELOG 与 VERSION.txt →
-//         提交并打标签 → 用 git archive 按白名单打出 travel-guide-release-vX.Y.zip 放在上一级目录，
+//         提交并打标签 → 用 git archive 按白名单打出 Tripfreely-vX.Y.zip 放在上一级目录，
 //         确认无误后删掉上一级目录里旧版本的用户版 zip，只留最新一个。
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile, rm, readdir, rename } from 'node:fs/promises';
@@ -17,11 +17,11 @@ const SHIP = ['SKILL.md', 'VERSION.txt', 'assets', 'references', 'scripts'];
 const PREFIX = 'travel-guide/';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-// 命名规则：用户版 zip 叫 travel-guide-release-vX.Y.zip；开发版文件夹固定叫 travel-guide-dev，不带版本号。全部用英文，避免命令行转义问题。
+// 命名规则：用户版 zip 叫 Tripfreely-vX.Y.zip（v2.3 之前叫 travel-guide-release-vX.Y.zip，清理旧版时一并删除）；开发版文件夹固定叫 travel-guide-dev，不带版本号。全部用英文，避免命令行转义问题。
 const parent = resolve(root, '..');
-const zipName = version => `travel-guide-release-${version}.zip`;
+const zipName = version => `Tripfreely-${version}.zip`;
 // 也认旧命名（travel-guide-skill.zip 等），发版时一并清理。
-const isUserZip = name => /^travel-guide-release-v[\d.]+\.zip$|^travel-guide-skill(（用户版 v[\d.]+）)?\.zip$/.test(name);
+const isUserZip = name => /^Tripfreely-v[\d.]+\.zip$|^travel-guide-release-v[\d.]+\.zip$|^travel-guide-skill(（用户版 v[\d.]+）)?\.zip$/.test(name);
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: { agent: { type: 'string' }, trailer: { type: 'string', multiple: true, default: [] }, 'dry-run': { type: 'boolean', default: false } },
