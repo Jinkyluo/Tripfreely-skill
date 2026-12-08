@@ -294,16 +294,17 @@
     return `<svg class="line-icon" data-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${travelIcons[name]}</svg>`;
   }
 
-  // Filled icons for the transport card, all side views facing right.
+  // Transport card pictures (assets/transport-icons, bundled into the CSS at build time), all side views facing right.
   const transportModes = {
-    flight: { place: '机场', icon: '<path d="M22 12c0-.6-.7-1-1.5-1H15l-4-8H8l2 8H5L3 8H1l2 4-2 4h2l2-3h5l-2 8h3l4-8h5.5c.8 0 1.5-.4 1.5-1Z"/>' },
-    train: { place: '车站', icon: '<path fill-rule="evenodd" d="M2 9.5C2 8.1 3.1 7 4.5 7H13c4 0 7.3 2.4 8.7 5.9l.2.6c.3.8-.3 1.5-1.1 1.5H2V9.5ZM4.5 9.5h3V12h-3V9.5Zm5 0h3V12h-3V9.5Zm5 0h1.2c1.6 0 3 .9 3.7 2.3l.1.2h-5V9.5Z"/><path d="M2 16h20v1.6H2zM5 19h3v1.5H5zm11 0h3v1.5h-3z"/>' },
-    ship: { place: '码头', icon: '<path d="M1.5 13.5h21l-2.8 5c-.3.6-.9 1-1.6 1H5.9c-.7 0-1.3-.4-1.6-1l-2.8-5Z"/><path fill-rule="evenodd" d="M5 12.5V9c0-.8.7-1.5 1.5-1.5h7.2c.5 0 1 .3 1.3.7l3 4.3H5Zm2-3h2v1.8H7V9.5Zm3.5 0h2v1.8h-2V9.5Z"/><path d="M8 4h3v2.5H8z"/>' },
-    bus: { place: '车站', icon: '<path fill-rule="evenodd" d="M2 7.5C2 6.7 2.7 6 3.5 6H18c1.3 0 2.4.8 2.9 2l1 2.6c.1.3.1.5.1.8V16c0 .6-.4 1-1 1H2V7.5ZM4 8h3v3.5H4V8Zm4.5 0h3v3.5h-3V8Zm4.5 0h3v3.5h-3V8Zm4.5 0h.6c.5 0 .9.3 1.1.8l1 2.7h-2.7V8Z"/><circle cx="6.5" cy="17.5" r="2.2"/><circle cx="17" cy="17.5" r="2.2"/>' },
+    flight: { place: '机场' },
+    train: { place: '车站' },
+    ship: { place: '码头' },
+    bus: { place: '车站' },
+    car: { place: '上车点' },
   };
   function transportIcon(mode) {
     const name = Object.hasOwn(transportModes, mode) ? mode : 'flight';
-    return `<svg class="transport-icon" data-mode="${name}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">${transportModes[name].icon}</svg>`;
+    return `<span class="transport-icon" data-mode="${name}" aria-hidden="true"></span>`;
   }
 
   const totalIcon = document.querySelector('.trip-total-icon');
@@ -857,9 +858,10 @@
     const notesCard = byId('dayNotes');
     notesCard.hidden = day.notes.length === 0;
     notesCard.parentElement.classList.toggle('no-notes', notesCard.hidden);
-    byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon]) => `<li>
+    // 官方订票 floats on the right of the tip's first line, where 导航 sits on a timeline item; the text below keeps the full width.
+    byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon, booking]) => `<li${booking ? ' class="has-booking"' : ''}>
       <span class="day-note-icon" aria-hidden="true">${lineIcon(icon)}</span>
-      <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${navigationLink(day, detail, label)}</div></div></li>`).join('');
+      <div class="day-note-copy">${booking ? `<a class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"><span>官方订票 <b aria-hidden="true">↗</b></span></a>` : ''}${label ? `<strong>${html(label)}</strong>` : ''}<div>${html(detail)}</div></div></li>`).join('');
   }
 
   function personalLedger() {
@@ -1491,7 +1493,7 @@
   }
 
   function mountPacking(view, storageKey) {
-    const groups = { essentials: '必备事项', suggested: '建议事项' };
+    const groups = { essentials: '必备事项', suggested: '其他' };
     const defaults = Object.keys(groups).flatMap(group => data.trip.packing[group].map(name => ({
       id: 'default:' + group + ':' + name, group, name,
     })));
@@ -1560,11 +1562,13 @@
         }
         section.querySelector('.packing-cancel').hidden = !draft;
         section.querySelector('.packing-save').hidden = !draft;
-        const rows = draft ? [...draft.items].map(([id, name]) => ({ id, name })) : entriesInGroup;
+        // Not done yet comes first; each part keeps the list's own order. Editing shows the same order.
+        const listed = draft ? [...draft.items].map(([id, name]) => ({ id, name })) : entriesInGroup;
+        const rows = [...listed.filter(item => !state.checked.includes(item.id)), ...listed.filter(item => state.checked.includes(item.id))];
         section.querySelector('.packing-items').innerHTML = rows.length ? rows.map(item => `
           <li class="packing-item" data-packing-item="${html(item.id)}">${draft ? `
             <input class="packing-rename" type="text" maxlength="60" aria-label="事项名称" value="${html(item.name)}">
-            <button class="packing-delete" type="button" aria-label="删除 ${html(item.name)}"><span aria-hidden="true">−</span></button>` : `
+            <button class="packing-delete" type="button" aria-label="删除 ${html(item.name)}">${lineIcon('trash')}</button>` : `
             <label><input class="packing-check" type="checkbox" ${state.checked.includes(item.id) ? 'checked' : ''}>
               <span class="packing-check-mark" aria-hidden="true"></span><span class="packing-name">${html(item.name)}</span></label>`}
           </li>`).join('') : '<li class="packing-empty">暂无事项</li>';
@@ -1630,15 +1634,30 @@
       section.querySelector('.packing-edit').focus({ preventScroll: true });
     }
 
+    // A ticked item moves below the open ones: rows slide from where they were, so the jump is easy to follow.
+    function rowPositions() {
+      return new Map([...view.querySelectorAll('[data-packing-item]')].map(row => [row.dataset.packingItem, row.getBoundingClientRect().top]));
+    }
+    function slideRows(before) {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      for (const row of view.querySelectorAll('[data-packing-item]')) {
+        const from = before.get(row.dataset.packingItem);
+        const shift = from === undefined ? 0 : from - row.getBoundingClientRect().top;
+        if (shift && row.animate) row.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+    }
+
     view.addEventListener('change', event => {
       const checkbox = event.target;
       if (!checkbox.matches('.packing-check')) return;
       const id = checkbox.closest('[data-packing-item]').dataset.packingItem;
       const restoreFocus = document.activeElement === checkbox;
+      const before = rowPositions();
       update(next => {
         next.checked = next.checked.filter(value => value !== id);
         if (checkbox.checked) next.checked.push(id);
       });
+      slideRows(before);
       if (restoreFocus) {
         const row = [...view.querySelectorAll('[data-packing-item]')].find(item => item.dataset.packingItem === id);
         row?.querySelector('input')?.focus({ preventScroll: true });

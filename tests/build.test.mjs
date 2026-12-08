@@ -18,8 +18,29 @@ try {
   const mode = async file => (await readFile(join(out, file), 'utf8')).match(/"mode":"([a-z]+)"/)?.[1];
   check(await mode('local.html') === 'local', '本地版 mode=local');
   check(await mode('gallery.html') === 'gallery', '组件预览 mode=gallery');
-  check(!existsSync(join(root, 'assets/claude-ledger.js')) && !existsSync(join(root, 'references/publishing-claude.md')) && !(await readFile(join(root, 'assets/client.js'), 'utf8')).includes("'claude'")
+  check(!existsSync(join(root, 'assets/claude-ledger.js')) && !(await readFile(join(root, 'assets/client.js'), 'utf8')).includes("'claude'")
     && /未知参数|Unknown option/.test(buildError('--claude', join(out, 'claude.html'))), '已去掉 Claude Artifact 交付方式');
+  // Publishing docs: one per platform (Sites, Claude, WorkBuddy) plus a general one, and every link to them resolves.
+  {
+    const docs = ['publishing-sites.md', 'publishing-claude.md', 'publishing-workbuddy.md', 'publishing-general.md'];
+    check(docs.every(doc => existsSync(join(root, 'references', doc)))
+      && !existsSync(join(root, 'references/publishing.md')) && !existsSync(join(root, 'references/publishing-cloudflare.md')), '发布文档按平台拆成四份');
+    const skill = await readFile(join(root, 'SKILL.md'), 'utf8');
+    check(docs.every(doc => skill.includes('(references/' + doc + ')')), 'SKILL.md 链接到四份发布文档');
+    const linked = [];
+    for (const file of ['SKILL.md', 'README.md', 'AGENTS.md', ...(await readdir(join(root, 'references'))).filter(name => name.endsWith('.md')).map(name => 'references/' + name)]) {
+      const text = await readFile(join(root, file), 'utf8');
+      for (const [, target] of text.matchAll(/\]\(((?:\.\.\/|references\/)?publishing[^)#]*\.md)/g)) linked.push([file, join(root, file.includes('/') ? 'references' : '', target)]);
+    }
+    const broken = linked.filter(([, target]) => !existsSync(target));
+    check(linked.length >= 8 && !broken.length, '发布文档之间的链接都有效' + (broken.length ? '：' + broken.map(([file]) => file).join('、') : ''));
+    // The WorkBuddy patches replace these in the built page; renaming them breaks that flow.
+    const client = await readFile(join(root, 'assets/client.js'), 'utf8');
+    const needed = ['const byId', 'const readStore', 'const writeStore', 'const days', 'function builtItems', 'const unlockedKey', 'const isUnlocked', 'function setUnlocked', 'async function api(path'];
+    check(needed.every(name => client.includes(name)), 'WorkBuddy 补丁依赖的前端名字都在');
+    const workbuddy = await readFile(join(root, 'references/publishing-workbuddy.md'), 'utf8');
+    check(workbuddy.includes('## 口令的限制') && !/const p='<创建者给的口令>'/.test(workbuddy), 'WorkBuddy 文档写明口令限制，口令不经聊天');
+  }
   for (const dir of ['site', 'cf']) {
     execFileSync(process.execPath, ['--check', join(out, dir, 'worker/index.js')]);
     check(true, dir + ' Worker 语法正确');
@@ -131,7 +152,7 @@ try {
   }
   check(/\*\{box-sizing:border-box;-webkit-tap-highlight-color:transparent\}/.test(local) && /\.shell,\.expense-view,\.packing-view\{min-height:calc\(100svh - var\(--day-nav-h, 0px\) - var\(--safe-top\)\)\}/.test(local)
     && /:root \.shell,:root \.expense-view,:root \.packing-view\{/.test(local) && client.includes('function switchKeepingNav(') && !client.includes('revealBelowNav'), '点按不闪底色，三页切换落在同一位置');
-  check(local.includes("essentials: '必备事项', suggested: '建议事项'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「建议事项」，不显示已完成计数');
+  check(local.includes("essentials: '必备事项', suggested: '其他'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「其他」，不显示已完成计数');
   check(!local.includes('expense-actions') && !local.includes('expenseEditSaveBtn') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local)
     && !client.includes('function saveDraft(') && !client.includes('function moveRow(') && client.includes('function openEditor(') && client.includes('function deleteRow('), '日账单没有编辑模式：点一笔编辑，左滑删除');
   check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-grid" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span class="cat-tile"><span class="cat-icon" data-category-icon="[^"]+" aria-hidden="true"><\/span>[^<]+<\/span><\/label>){6}<\/div>/.test(local)
@@ -225,6 +246,8 @@ try {
   }
   check(local.includes('--card-shadow: none;') && local.includes('filter:drop-shadow(0 0 .6px rgba(46,41,38,.2))}')
     && /--modal-shadow: 0 18px 40px/.test(local) && /--receipt-shadow: 0 1px 2px/.test(local), '页面卡片没有阴影，交通票只留细轮廓，浮层和小票保留阴影');
+  check(client.includes('[...listed.filter(item => !state.checked.includes(item.id)), ...listed.filter(item => state.checked.includes(item.id))]')
+    && client.includes('slideRows(before);') && client.includes("matchMedia('(prefers-reduced-motion: reduce)')"), '个人清单未勾选的排在前面（编辑时顺序相同），勾选后平滑移动');
   check(/\.packing-item\{display:flex;align-items:center;justify-content:space-between;gap:8px\}/.test(local) && /\.packing-add\{padding-top:12px\}/.test(local)
     && /\.packing-empty\{min-height:48px;display:flex;align-items:center\}/.test(local) && /min-width:0;min-height:48px;padding:6px 0;cursor:pointer\}/.test(local), '个人清单不画分隔线，每行高 48px');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头
@@ -407,8 +430,8 @@ try {
   }
   // 交通卡：四种方式的填充图标，到场提醒写成「建议 … 到机场/车站/码头」，未知方式构建时报错
   const modes = block('transportModes');
-  check(['flight', 'train', 'ship', 'bus'].every(m => new RegExp('^\\s*' + m + ': \\{ place: ', 'm').test(modes))
-    && client.includes('建议 ${html(arrivalTime)} 到${transportModes[transport].place}') && !client.includes('提前到场'), '交通卡四种方式和到场建议文案');
+  check(['flight', 'train', 'ship', 'bus', 'car'].every(m => new RegExp('^\\s*' + m + ': \\{ place: ', 'm').test(modes)) && modes.includes("car: { place: '上车点' }")
+    && client.includes('建议 ${html(arrivalTime)} 到${transportModes[transport].place}') && !client.includes('提前到场'), '交通卡五种方式和到场建议文案');
   check(local.includes('<span class="flight-line"') && !local.includes('flight-arc"') && /--flight-stub-bg:/.test(local) && /:root \.flight-meta\{[^}]*background:var\(--flight-stub-bg\)/.test(local), '路线为两端圆点的直线，提示放在浅蓝票根里');
   const train = { ...noPhotos, days: noPhotos.days.map((d, i) => i ? d : { ...d, flight: { ...example.days.find(x => x.flight).flight, mode: 'train' } }) };
   check((await buildTrip('train', train)).includes('"mode":"train"'), '高铁行程可以构建');
@@ -416,6 +439,24 @@ try {
   try { await buildTrip('bad-mode', { ...train, days: train.days.map((d, i) => i ? d : { ...d, flight: { ...d.flight, mode: 'rocket' } }) }); }
   catch (error) { badMode = String(error.stderr || error.message); }
   check(/mode 只能是/.test(badMode), '未知交通方式构建时报错');
+  {
+    // Each transport picture is a small file in assets/transport-icons, carried inline so every host shows it.
+    const files = await Promise.all(['flight', 'train', 'ship', 'bus', 'car'].map(m => readFile(join(root, 'assets/transport-icons', m + '.webp'))));
+    const built = await buildTrip('car', { ...train, days: train.days.map((d, i) => i ? d : { ...d, flight: { ...d.flight, mode: 'car' } }) });
+    check(files.every(bytes => bytes.length > 0 && bytes.length < 8 * 1024 && bytes.subarray(8, 12).toString() === 'WEBP')
+      && files.every(bytes => built.includes('url("data:image/webp;base64,' + bytes.toString('base64') + '")'))
+      && !built.includes('url("transport-icons/') && built.includes('"mode":"car"')
+      && client.includes('<span class="transport-icon" data-mode="${name}" aria-hidden="true"></span>'), '交通卡五张小图内嵌进页面，轿车行程可以构建');
+  }
+  // A day note can carry the official booking page; only full https links are accepted.
+  check(local.includes('"https://www.thesphere.com/"') && client.includes("<li${booking ? ' class=\"has-booking\"' : ''}>") && client.includes('class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"')
+    && client.includes('官方订票') && client.includes('<div>${html(detail)}</div>'), '当日提示可带官方订票链接，新窗口打开；提示里不放导航');
+  check(/\.note-booking\{[^}]*color:var\(--nav-ink[^}]*\}/.test(local) && !/note-booking>span\{[^}]*background/.test(local), '官方订票是纯文字链接，不用胶囊');
+  let badLink = '';
+  try { await buildTrip('bad-link', { ...train, days: train.days.map((d, i) => i ? d : { ...d, notes: [['门票', '官网订票', 'ticket', 'http://example.com/']] }) }); }
+  catch (error) { badLink = String(error.stderr || error.message); }
+  check(/订票链接 必须是 https/.test(badLink), '订票链接不是 https 时构建报错');
+  check(client.includes(`aria-label="删除 \${html(item.name)}">\${lineIcon('trash')}</button>`) && /\.packing-delete \.line-icon\{[^}]*background:#FBE9E5/.test(local), '个人清单删除按钮和账单一样用垃圾桶图标');
   // 封面署名显示在封面角落
   await writeFile(join(out, 'credit.json'), JSON.stringify({ ...noPhotos, coverCredit: '照片：测试 · CC BY 2.0' }));
   execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, 'credit.json'), '--local', join(out, 'credit.html'), '--cover', join(root, 'assets/photos/malibu.jpg')], { stdio: 'pipe' });

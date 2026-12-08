@@ -5,7 +5,7 @@
 ## 规则
 
 1. **先看记录再动手。** 动 CHANGELOG 里最近改过的文件前，先读那条记录，别把别人的改动当成错误改回去。
-2. **不擅自改别的平台的流程。** `references/publishing.md`（ChatGPT Sites）只在用户明确要求时修改。Cloudflare 版和 Sites 版共用 `assets/site-worker.mjs` 和 `assets/migrations/`，改动这两处会同时影响两个平台，必须先说明影响。
+2. **不擅自改别的平台的流程。** `references/publishing-sites.md`（ChatGPT Sites）和 `references/publishing-workbuddy.md`（WorkBuddy）只在用户明确要求时修改。Cloudflare 版和 Sites 版共用 `assets/site-worker.mjs` 和 `assets/migrations/`，改动这两处会同时影响两个平台，必须先说明影响。WorkBuddy 版不用 Worker，而是往页面里注入补丁，补丁依赖 `client.js` 里的 `api`、`isUnlocked`、`setUnlocked`、`builtItems` 等名字；改这些名字或 `/api/...` 的请求和返回格式时，要同步检查 WorkBuddy 文档。
 3. **本地文件和在线版保持一致。** 改了 `client.js` 的账单行为，就要检查 `local`、`online` 两种模式都还对。Cloudflare 版和 Sites 版用同一个 `online` 模式和同一个 `site-worker.mjs`，改了账单接口语义，两个平台会一起变。
 4. **保持 SKILL.md 平台中立。** SKILL.md 会被不同平台的 agent 读到。判断平台靠「有没有某个工具或能力」，不要写成只有某个平台才懂的说法。每种交付方式都要写清同行人需要什么。
 5. **改完必须跑测试：**

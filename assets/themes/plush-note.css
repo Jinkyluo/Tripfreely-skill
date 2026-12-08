@@ -302,7 +302,7 @@
   --flight-card-bg: var(--paper);
   --flight-muted: var(--muted);
   --flight-rule: var(--line);
-  --flight-arc: #5C9FBD;
+  --flight-arc: var(--blue);
   --flight-glass-bg: var(--panel);
   --priority-ink: #205525;
   --flight-priority-bg: var(--tint-green);

@@ -70,7 +70,8 @@ html.nav-pinned body::before{opacity:1}
 .flight-track::after{right:0;background:var(--route)}
 .flight-line{position:absolute;left:10px;right:10px;top:50%;height:1.5px;margin-top:-.75px;background:repeating-linear-gradient(90deg,var(--route) 0 4px,transparent 4px 8px);z-index:-1}
 .flight-plane{line-height:0;flex-shrink:0;padding:0 5px;background:var(--flight-card-bg, var(--paper))}
-.transport-icon{display:block;width:22px;height:22px}
+.transport-icon{display:block;width:38px;height:22px;background:center/contain no-repeat}
+.transport-icon[data-mode="flight"]{background-image:url("transport-icons/flight.webp")}.transport-icon[data-mode="train"]{background-image:url("transport-icons/train.webp")}.transport-icon[data-mode="ship"]{background-image:url("transport-icons/ship.webp")}.transport-icon[data-mode="bus"]{background-image:url("transport-icons/bus.webp")}.transport-icon[data-mode="car"]{background-image:url("transport-icons/car.webp")}
 .flight-mid b{font-size:10px;color:var(--muted);font-weight:800;white-space:nowrap}
 .flight-meta{margin-top:11px;border-top:1px solid var(--line);padding-top:9px}
 .flight-notes{display:flex;flex-wrap:wrap;gap:6px}
@@ -241,8 +242,9 @@ main{width:92vw;padding:27px 0 46px}
 .packing-head-actions button,.packing-delete,.packing-add summary{min-height:44px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .packing-head-actions button{min-width:42px}
 .packing-head-actions :is(.packing-edit,.packing-save){color:var(--ink);font-weight:600}
-.packing-delete{flex:none;display:grid;place-items:center;min-width:44px;color:var(--error-ink)}
-.packing-delete span{display:grid;place-items:center;width:24px;height:24px;border:1px solid currentColor;border-radius:50%;font-size:18px;line-height:1}
+.packing-delete{flex:none;display:grid;place-items:center;min-width:44px;color:var(--error-ink,#A64032)}
+.packing-delete .line-icon{box-sizing:content-box;width:18px;height:18px;padding:9px;border-radius:50%;background:#FBE9E5}
+.packing-delete:active .line-icon{background:#F6D5CE}
 .packing-rename{margin:4px 0}
 .packing-empty{min-height:48px;display:flex;align-items:center}
 .packing-add{padding-top:12px}
@@ -589,6 +591,10 @@ main{width:92vw;padding:27px 0 46px}
 .day-notes li:first-child{border-top:0;padding-top:0}
 .day-notes li:last-child{padding-bottom:0}
 .day-notes strong{display:block;margin-bottom:2px;color:var(--ink)}
+.note-booking{float:right;display:inline-grid;place-items:center end;min-height:44px;margin:-11px 0 -11px 8px;color:var(--nav-ink,#164F6B);font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap}
+.note-booking:active{opacity:.6}
+@media(hover:hover){.note-booking:hover>span{text-decoration:underline;text-underline-offset:3px}}
+.note-booking:focus-visible{border-radius:8px;outline:2px solid var(--field-focus);outline-offset:2px}
 [hidden]{display:none!important}
 #expenseLockError:empty{display:none}
 #expenseLockError{color:var(--error-ink);margin:0}
@@ -600,7 +606,7 @@ h1,h2,h3,.mode-tab{font-family:var(--font-heading)}
 .expense-form input:not([type="radio"]):focus,.expense-form select:focus{outline:2px solid var(--field-focus);outline-offset:-2px;background-color:var(--field-focus-bg)}
 .dbtn:focus-visible,.expense-btn:focus-visible,.bill-fab>button:focus-visible,.bill-sort button:focus-visible,.mode-tab:focus-visible{outline:2px solid var(--field-focus);outline-offset:-2px}
 
-@media(max-width:350px){.flight-leg{grid-template-columns:minmax(0,1fr) minmax(62px,34%) minmax(0,1fr);gap:4px}.flight-clock{font-size:23px}.flight-track{height:24px}.transport-icon{width:20px;height:20px}}
+@media(max-width:350px){.flight-leg{grid-template-columns:minmax(0,1fr) minmax(62px,34%) minmax(0,1fr);gap:4px}.flight-clock{font-size:23px}.flight-track{height:24px}.transport-icon{width:34px;height:20px}}
 
 .day-photo{width:min(640px,100%);margin:0 0 24px;position:relative;overflow:hidden;border-radius:var(--card-radius);background:var(--paper);box-shadow:var(--card-shadow)}
 .day-photo img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover}
