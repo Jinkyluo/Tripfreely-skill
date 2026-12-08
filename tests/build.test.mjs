@@ -152,7 +152,7 @@ try {
   }
   check(/\*\{box-sizing:border-box;-webkit-tap-highlight-color:transparent\}/.test(local) && /\.shell,\.expense-view,\.packing-view\{min-height:calc\(100svh - var\(--day-nav-h, 0px\) - var\(--safe-top\)\)\}/.test(local)
     && /:root \.shell,:root \.expense-view,:root \.packing-view\{/.test(local) && client.includes('function switchKeepingNav(') && !client.includes('revealBelowNav'), '点按不闪底色，三页切换落在同一位置');
-  check(local.includes("essentials: '必备事项', suggested: '建议事项'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「建议事项」，不显示已完成计数');
+  check(local.includes("essentials: '必备事项', suggested: '其他'") && local.includes('aria-pressed="false">个人清单</button>') && local.includes('＋ 新增事项') && !/物品/.test(client) && !local.includes('packing-count'), '个人清单分组叫「必备事项」「其他」，不显示已完成计数');
   check(!local.includes('expense-actions') && !local.includes('expenseEditSaveBtn') && /<div class="expense-day-card"><div class="expense-card-head">[\s\S]*?<button class="expense-add" id="expenseAddBtn" type="button">＋ 记一笔<\/button>/.test(local)
     && !client.includes('function saveDraft(') && !client.includes('function moveRow(') && client.includes('function openEditor(') && client.includes('function deleteRow('), '日账单没有编辑模式：点一笔编辑，左滑删除');
   check(/<fieldset class="expense-category-seg"><legend class="sr-only">分类<\/legend><div class="category-grid" id="expenseNewCategory" role="radiogroup"[^>]*>(<label><input type="radio" name="expenseNewCategory" value="[^"]+"( checked)?><span class="cat-tile"><span class="cat-icon" data-category-icon="[^"]+" aria-hidden="true"><\/span>[^<]+<\/span><\/label>){6}<\/div>/.test(local)
@@ -437,6 +437,14 @@ try {
   try { await buildTrip('bad-mode', { ...train, days: train.days.map((d, i) => i ? d : { ...d, flight: { ...d.flight, mode: 'rocket' } }) }); }
   catch (error) { badMode = String(error.stderr || error.message); }
   check(/mode 只能是/.test(badMode), '未知交通方式构建时报错');
+  // A day note can carry the official booking page; only full https links are accepted.
+  check(local.includes('"https://www.thesphere.com/"') && client.includes('class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"')
+    && client.includes('官方订票'), '当日提示可带官方订票链接，新窗口打开');
+  let badLink = '';
+  try { await buildTrip('bad-link', { ...train, days: train.days.map((d, i) => i ? d : { ...d, notes: [['门票', '官网订票', 'ticket', 'http://example.com/']] }) }); }
+  catch (error) { badLink = String(error.stderr || error.message); }
+  check(/订票链接 必须是 https/.test(badLink), '订票链接不是 https 时构建报错');
+  check(client.includes(`aria-label="删除 \${html(item.name)}">\${lineIcon('trash')}</button>`) && /\.packing-delete \.line-icon\{[^}]*background:#FBE9E5/.test(local), '个人清单删除按钮和账单一样用垃圾桶图标');
   // 封面署名显示在封面角落
   await writeFile(join(out, 'credit.json'), JSON.stringify({ ...noPhotos, coverCredit: '照片：测试 · CC BY 2.0' }));
   execFileSync(process.execPath, [join(root, 'scripts/build.mjs'), join(out, 'credit.json'), '--local', join(out, 'credit.html'), '--cover', join(root, 'assets/photos/malibu.jpg')], { stdio: 'pipe' });

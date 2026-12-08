@@ -857,9 +857,10 @@
     const notesCard = byId('dayNotes');
     notesCard.hidden = day.notes.length === 0;
     notesCard.parentElement.classList.toggle('no-notes', notesCard.hidden);
-    byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon]) => `<li>
+    byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon, booking]) => `<li>
       <span class="day-note-icon" aria-hidden="true">${lineIcon(icon)}</span>
-      <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${navigationLink(day, detail, label)}</div></div></li>`).join('');
+      <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${navigationLink(day, detail, label)}</div>${booking ? `
+        <a class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"><span>官方订票 <b aria-hidden="true">↗</b></span></a>` : ''}</div></li>`).join('');
   }
 
   function personalLedger() {
@@ -1491,7 +1492,7 @@
   }
 
   function mountPacking(view, storageKey) {
-    const groups = { essentials: '必备事项', suggested: '建议事项' };
+    const groups = { essentials: '必备事项', suggested: '其他' };
     const defaults = Object.keys(groups).flatMap(group => data.trip.packing[group].map(name => ({
       id: 'default:' + group + ':' + name, group, name,
     })));
@@ -1564,7 +1565,7 @@
         section.querySelector('.packing-items').innerHTML = rows.length ? rows.map(item => `
           <li class="packing-item" data-packing-item="${html(item.id)}">${draft ? `
             <input class="packing-rename" type="text" maxlength="60" aria-label="事项名称" value="${html(item.name)}">
-            <button class="packing-delete" type="button" aria-label="删除 ${html(item.name)}"><span aria-hidden="true">−</span></button>` : `
+            <button class="packing-delete" type="button" aria-label="删除 ${html(item.name)}">${lineIcon('trash')}</button>` : `
             <label><input class="packing-check" type="checkbox" ${state.checked.includes(item.id) ? 'checked' : ''}>
               <span class="packing-check-mark" aria-hidden="true"></span><span class="packing-name">${html(item.name)}</span></label>`}
           </li>`).join('') : '<li class="packing-empty">暂无事项</li>';

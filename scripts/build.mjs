@@ -105,13 +105,25 @@ function normalizeLodging(value, field) {
   };
 }
 
+// A day note may end with the official booking page for a show, ticket or reservation: a full https link.
+function bookingLink(value, field) {
+  if (value === undefined || value === '') return '';
+  const text = string(value, field, 500);
+  let link;
+  try { link = new URL(text); } catch { link = null; }
+  if (!link || link.protocol !== 'https:') throw new Error(field + ' 必须是 https:// 开头的完整官方链接');
+  return link.href;
+}
+
 function normalizeNotes(day, field) {
   const notes = [];
   if (day.notes !== undefined) {
     for (const [index, item] of list(day.notes, field + '.notes', 30).entries()) {
       const at = `${field}.notes[${index}]`;
-      list(item, at, 3);
-      notes.push([string(item[0], at + ' 标题', 50, true), string(item[1], at + ' 内容', 280), string(item[2], at + ' 图标', 12, true)]);
+      list(item, at, 4);
+      const note = [string(item[0], at + ' 标题', 50, true), string(item[1], at + ' 内容', 280), string(item[2], at + ' 图标', 12, true)];
+      const link = bookingLink(item[3], at + ' 订票链接');
+      notes.push(link ? [...note, link] : note);
     }
   } else {
     for (const [index, item] of list(day.practical ?? [], field + '.practical', 14).entries()) {

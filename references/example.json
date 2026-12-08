@@ -132,6 +132,7 @@
       "items": [["上午", "Sphere", "场次以官方预约为准"], ["晚间", "前往 LAS", "确认行李寄存提取时间"]],
       "navigation": {"Sphere": "Sphere, Las Vegas", "LAS": "Harry Reid International Airport"},
       "notes": [
+        ["Sphere", "场次和票价以官网为准，确定日期后尽早在官网订票。", "ticket", "https://www.thesphere.com/"],
         ["行李寄存", "退房时问清寄存和取件时间，去机场前取回。", "luggage"],
         ["夜间航班", "把薄外套放进随身行李。", "coat"]
       ],

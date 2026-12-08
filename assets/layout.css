@@ -241,8 +241,9 @@ main{width:92vw;padding:27px 0 46px}
 .packing-head-actions button,.packing-delete,.packing-add summary{min-height:44px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .packing-head-actions button{min-width:42px}
 .packing-head-actions :is(.packing-edit,.packing-save){color:var(--ink);font-weight:600}
-.packing-delete{flex:none;display:grid;place-items:center;min-width:44px;color:var(--error-ink)}
-.packing-delete span{display:grid;place-items:center;width:24px;height:24px;border:1px solid currentColor;border-radius:50%;font-size:18px;line-height:1}
+.packing-delete{flex:none;display:grid;place-items:center;min-width:44px;color:var(--error-ink,#A64032)}
+.packing-delete .line-icon{box-sizing:content-box;width:18px;height:18px;padding:9px;border-radius:50%;background:#FBE9E5}
+.packing-delete:active .line-icon{background:#F6D5CE}
 .packing-rename{margin:4px 0}
 .packing-empty{min-height:48px;display:flex;align-items:center}
 .packing-add{padding-top:12px}
@@ -589,6 +590,9 @@ main{width:92vw;padding:27px 0 46px}
 .day-notes li:first-child{border-top:0;padding-top:0}
 .day-notes li:last-child{padding-bottom:0}
 .day-notes strong{display:block;margin-bottom:2px;color:var(--ink)}
+.note-booking{display:inline-grid;place-items:center start;min-height:44px;margin:0 0 -8px;color:var(--on-dark);text-decoration:none}
+.note-booking>span{display:inline-flex;align-items:center;gap:3px;min-height:27px;padding:0 8px;border-radius:999px;background:var(--dark);font-size:12px;font-weight:700;white-space:nowrap}
+.note-booking:focus-visible{border-radius:8px;outline:2px solid var(--dark);outline-offset:2px}
 [hidden]{display:none!important}
 #expenseLockError:empty{display:none}
 #expenseLockError{color:var(--error-ink);margin:0}
