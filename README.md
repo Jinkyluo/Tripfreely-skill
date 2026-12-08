@@ -130,13 +130,13 @@ agent 会先查当前环境的原生直发能力，再核实 Cloudflare 和其�
 
 ### 一行命令安装
 
-在终端运行这条命令，即可给 Codex 安装 v2.2。安装工具需要 Node.js 22.20 或以上版本。[Vercel Skills CLI](https://github.com/vercel-labs/skills)
+在终端运行这条命令，即可给 Codex 安装 v2.3。安装工具需要 Node.js 22.20 或以上版本。[Vercel Skills CLI](https://github.com/vercel-labs/skills)
 
 ```bash
-npx skills add Jinkyluo/Tripfreely-skill@v2.2 --skill travel-guide -g -a codex
+npx skills add Jinkyluo/Tripfreely-skill@v2.3 --skill travel-guide -g -a codex
 ```
 
-用 Claude Code 时把 `codex` 换成 `claude-code`，用 Cursor 时换成 `cursor`。`-g` 让 Skill 在该 Agent 的各个项目中可用。要装其他已发布版本，把 `@v2.2` 换成对应标签。安装后开一个新对话，就可以用 `travel-guide` 规划行程。
+用 Claude Code 时把 `codex` 换成 `claude-code`，用 Cursor 时换成 `cursor`。`-g` 让 Skill 在该 Agent 的各个项目中可用。要装其他已发布版本，把 `@v2.3` 换成对应标签。安装后开一个新对话，就可以用 `travel-guide` 规划行程。
 
 ### Codex 手动安装
 
