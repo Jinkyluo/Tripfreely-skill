@@ -2,7 +2,7 @@
 
 **和 AI 聊着规划自由行，自动做成一份手机上用的旅行攻略。发一个链接给同行人，大家一起看行程、改行程、记账。**
 
-Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `travel-guide`）。**推荐在 Codex 或 ChatGPT（工作模式）里使用，Claude Code 也同样支持。** 装好以后，像和旅行伙伴聊天一样说出你的计划，agent 会：
+Tripfreely 是一个给 AI agent 用的 skill（技能包，skill 名为 `tripfreely`，v2.3 及以前叫 `travel-guide`）。**推荐在 Codex 或 ChatGPT（工作模式）里使用，Claude Code 也同样支持。** 装好以后，像和旅行伙伴聊天一样说出你的计划，agent 会：
 
 1. 帮你把路线、每天的安排、交通、住宿理顺，并查证开放时间、预约和路况；
 2. 把确定下来的行程存成一份资料，以后随时接着改；
@@ -136,24 +136,24 @@ agent 会先查当前环境的原生直发能力，再核实 Cloudflare 和其�
 npx skills add Jinkyluo/Tripfreely-skill@v2.3 --skill travel-guide -g -a codex
 ```
 
-用 Claude Code 时把 `codex` 换成 `claude-code`，用 Cursor 时换成 `cursor`。`-g` 让 Skill 在该 Agent 的各个项目中可用。要装其他已发布版本，把 `@v2.3` 换成对应标签。安装后开一个新对话，就可以用 `travel-guide` 规划行程。
+用 Claude Code 时把 `codex` 换成 `claude-code`，用 Cursor 时换成 `cursor`。`-g` 让 Skill 在该 Agent 的各个项目中可用。要装其他已发布版本，把 `@v2.3` 换成对应标签。安装后开一个新对话，就可以用 `tripfreely` 规划行程。
 
 ### Codex 手动安装
 
 需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本。用 Sites 发布不用另外注册账号；想发布到 Cloudflare 时，才需要一个免费的 Cloudflare 账号。
 
-把这个仓库放进 Codex 的 skills 目录，文件夹名用 `travel-guide`：
+把这个仓库放进 Codex 的 skills 目录，文件夹名用 `tripfreely`：
 
 ```bash
-git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.codex/skills/travel-guide
+git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.codex/skills/tripfreely
 ```
 
-新版 Codex 的文档把个人 skill 的位置写成 `~/.agents/skills/`。如果装好后找不到这个 skill，换成放在 `~/.agents/skills/travel-guide`，再重启 Codex。
+新版 Codex 的文档把个人 skill 的位置写成 `~/.agents/skills/`。如果装好后找不到这个 skill，换成放在 `~/.agents/skills/tripfreely`，再重启 Codex。
 
 以后更新：
 
 ```bash
-git -C ~/.codex/skills/travel-guide pull
+git -C ~/.codex/skills/tripfreely pull
 ```
 
 ### ChatGPT（推荐）
@@ -171,20 +171,28 @@ git -C ~/.codex/skills/travel-guide pull
 需要：电脑上装有 [Node.js](https://nodejs.org/) 20 或以上版本。选用 Cloudflare 时，需要先注册一个免费的 Cloudflare 账号。封面图不能生成，可以发一张你自己的照片，或者让 agent 从维基百科找。
 
 ```bash
-git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.claude/skills/travel-guide
+git clone https://github.com/Jinkyluo/Tripfreely-skill.git ~/.claude/skills/tripfreely
 ```
 
 以后更新：
 
 ```bash
-git -C ~/.claude/skills/travel-guide pull
+git -C ~/.claude/skills/tripfreely pull
 ```
 
 ### 其他 agent
 
-把 `SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/` 放进一个叫 `travel-guide` 的文件夹，再按该 agent 加载 skill 的方式放到对应位置。运行只需要这几样，其余文件都是开发用的。
+把 `SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/` 放进一个叫 `tripfreely` 的文件夹，再按该 agent 加载 skill 的方式放到对应位置。运行只需要这几样，其余文件都是开发用的。
 
 装好后，新开一个对话，直接说出你的旅行计划就行。
+
+### 从旧版升级
+
+v2.3 及以前，skill 叫 `travel-guide`，之后改叫 `tripfreely`，功能和数据都不变，已发布的攻略链接照常能用。升级后电脑里会同时有新旧两个，把旧的删掉：
+
+- 用一行命令装的：装好新版后，运行 `npx skills remove travel-guide -g` 删掉旧的。
+- 用 `git clone` 装的：先把文件夹改名再更新，例如 `mv ~/.codex/skills/travel-guide ~/.codex/skills/tripfreely`，然后 `git -C ~/.codex/skills/tripfreely pull`。Claude Code 把 `.codex` 换成 `.claude`。
+- ChatGPT：上传新版后，在 **Skills** 里删掉旧的 `travel-guide`。
 
 ## 数据和隐私
 
@@ -251,7 +259,7 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 
 ## 开发流程
 
-1. 直接改这个目录。要在本机试用开发版，就把 agent 的 skills 目录里的 `travel-guide` 链接到这里，例如 `~/.codex/skills/travel-guide` 或 `~/.claude/skills/travel-guide`，新开的会话会立即用上改动。这台电脑目前链接的是 `~/.claude/skills/travel-guide`。
+1. 直接改这个目录。要在本机试用开发版，就把 agent 的 skills 目录里的 `tripfreely` 链接到这里，例如 `~/.codex/skills/tripfreely` 或 `~/.claude/skills/tripfreely`，新开的会话会立即用上改动。这台电脑目前链接的是 `~/.claude/skills/travel-guide`。
 2. 跑测试（`tests/itinerary.test.mjs` 用到 Node 自带的 `node:sqlite`，需要 Node 22.5 以上）：
 
    ```bash
@@ -281,10 +289,10 @@ tools/release.mjs           发版脚本（只给开发用，不进用户版）
 
 - **命名**：上一级目录 `Documents/Skills/travel-guide-skill/` 里放这几样东西——
   - 用户版：`Tripfreely-vX.Y.zip`，版本号随发版变化，由发版脚本自动命名（v2.3 之前叫 `travel-guide-release-vX.Y.zip`）；
-  - 开发版：`travel-guide-dev/` 文件夹，名字固定不变，不带版本号（它的路径被 `~/.claude/skills/travel-guide` 链接和各 agent 引用）；
+  - 开发版：`travel-guide-dev/` 文件夹，名字固定不变，不带版本号（它的路径被 `~/.claude/skills/tripfreely` 链接和各 agent 引用）；
   - 用户手动留的备份，例如 `travel-guide-backup-v1.1.zip`、`tripy-old-backup.bundle`，发版脚本不会动它们。
   - 文件夹和 zip 的名字都只用英文、数字和连字符，不用中文、空格和括号，避免 agent 在命令行里转义出错。开发版当前基于哪个版本看 `VERSION.txt`，之后的改动看 CHANGELOG「未发版」。
-  - zip 里面的文件夹始终叫 `travel-guide/`，和 SKILL.md 的 `name` 一致，安装时不用改名。
+  - zip 里面的文件夹始终叫 `tripfreely/`（v2.3 及以前叫 `travel-guide/`），和 SKILL.md 的 `name` 一致，安装时不用改名。开发版文件夹和网页存在手机里的数据名称仍带 `travel-guide`：用户看不到，也不改，改了会让已存的账单和清单读不到。
 - **用户版只给最新版本。** 发版后脚本会删掉旧版本的用户版 zip，只留最新一个。旧版本靠 git 标签找回，比如：`git archive --format=zip --prefix=travel-guide/ -o Tripfreely-v1.0.zip v1.0 SKILL.md VERSION.txt assets references scripts`。
 - **用户版只含运行必需的文件**，按白名单打包：`SKILL.md`、`VERSION.txt`、`assets/`、`references/`、`scripts/`。README、CHANGELOG、AGENTS/CLAUDE、`tests/`、`tools/`、`.gitignore`、`.git` 一律不进用户版。白名单写在 `tools/release.mjs` 的 `SHIP` 里。
 - **新增文件放对位置**：skill 运行时要用的放进上面那几个目录；只给开发用的放到 `tests/` 或 `tools/`，或者放在根目录。放错位置的话，用户版里会缺文件，或者混进开发文件。

@@ -468,6 +468,13 @@ try {
     && /\.day-nav\{position:sticky;top:var\(--safe-top\)/.test(local) && /padding:calc\(44px \+ var\(--safe-top\)\)/.test(local) && client.includes('function navTopInset('), '添加到主屏幕后全屏，封面铺到状态栏后面');
   const { theme, ...noTheme } = noPhotos;
   check(await buildTrip('old-theme', { ...noPhotos, theme: 'classic' }) === await buildTrip('no-theme', noTheme), '旧主题名自动改用笔记风格');
+  {
+    // Users see the skill as tripfreely; the zip folder must carry the same name so it installs without renaming.
+    const skillHead = await readFile(join(root, 'SKILL.md'), 'utf8');
+    const release = await readFile(join(root, 'tools/release.mjs'), 'utf8');
+    check(/^---\nname: tripfreely\n/.test(skillHead) && release.includes("const PREFIX = 'tripfreely/';")
+      && release.includes('const zipName = version => `Tripfreely-${version}.zip`;'), 'skill 名、zip 里的文件夹和 zip 文件名都用 Tripfreely');
+  }
   console.log(ok + ' checks passed');
 } finally {
   await rm(out, { recursive: true, force: true });

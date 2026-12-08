@@ -33,7 +33,7 @@
     - 开始前运行 `git branch --show-current`，看清当前在哪个分支，按用户说的分支工作。
     - `draft` 的改动要用户明确同意，才能合并进 `main`。`main` 上修了 bug，切到 `draft` 后运行 `git merge main` 带过去。
     - 只能在 `main` 上发版，发版脚本会检查。
-    - `~/.claude/skills/travel-guide` 链接到这个目录：当前检出哪个分支，新开的会话就用哪个版本。要试用草稿就切到 `draft`，要回滚就切回 `main`。切换前，工作区要先提交干净。
+    - `~/.claude/skills/tripfreely` 链接到这个目录：当前检出哪个分支，新开的会话就用哪个版本。要试用草稿就切到 `draft`，要回滚就切回 `main`。切换前，工作区要先提交干净。
 
 ## git
 
