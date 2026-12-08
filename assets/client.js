@@ -1561,9 +1561,9 @@
         }
         section.querySelector('.packing-cancel').hidden = !draft;
         section.querySelector('.packing-save').hidden = !draft;
-        // Not done yet comes first; each part keeps the list's own order. Editing shows the list as it is.
-        const rows = draft ? [...draft.items].map(([id, name]) => ({ id, name }))
-          : [...entriesInGroup.filter(item => !state.checked.includes(item.id)), ...entriesInGroup.filter(item => state.checked.includes(item.id))];
+        // Not done yet comes first; each part keeps the list's own order. Editing shows the same order.
+        const listed = draft ? [...draft.items].map(([id, name]) => ({ id, name })) : entriesInGroup;
+        const rows = [...listed.filter(item => !state.checked.includes(item.id)), ...listed.filter(item => state.checked.includes(item.id))];
         section.querySelector('.packing-items').innerHTML = rows.length ? rows.map(item => `
           <li class="packing-item" data-packing-item="${html(item.id)}">${draft ? `
             <input class="packing-rename" type="text" maxlength="60" aria-label="事项名称" value="${html(item.name)}">
