@@ -4,6 +4,11 @@
 
 ## 未发版
 
+### 2026-12-08 · Claude Code（Claude Opus 5.5）· README 一行安装命令改成 v2.4 和 tripfreely
+
+- 发 v2.4 前，把 README 一行安装命令改为 `@v2.4 --skill tripfreely`，并说明装 v2.3 及以前的标签时 `--skill` 要写 `travel-guide`。
+- 未验证：命令要等 v2.4 标签推到 GitHub 后才能装，还没实际运行。
+
 ### 2026-12-08 · Claude Code（Claude Opus 5.5）· skill 改名为 tripfreely（用户看得到的部分）
 
 - 用户要求：用户能看到的名字统一成 Tripfreely，内部标识不在意。
