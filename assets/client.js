@@ -859,7 +859,7 @@
     notesCard.parentElement.classList.toggle('no-notes', notesCard.hidden);
     byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon, booking]) => `<li>
       <span class="day-note-icon" aria-hidden="true">${lineIcon(icon)}</span>
-      <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${navigationLink(day, detail, label)}</div>${booking ? `
+      <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${html(detail)}</div>${booking ? `
         <a class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"><span>官方订票 <b aria-hidden="true">↗</b></span></a>` : ''}</div></li>`).join('');
   }
 
