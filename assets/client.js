@@ -857,10 +857,10 @@
     const notesCard = byId('dayNotes');
     notesCard.hidden = day.notes.length === 0;
     notesCard.parentElement.classList.toggle('no-notes', notesCard.hidden);
-    byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon, booking]) => `<li>
+    // 官方订票 floats on the right of the tip's first line, where 导航 sits on a timeline item; the text below keeps the full width.
+    byId('dayNotesList').innerHTML = day.notes.map(([label, detail, icon, booking]) => `<li${booking ? ' class="has-booking"' : ''}>
       <span class="day-note-icon" aria-hidden="true">${lineIcon(icon)}</span>
-      <div class="day-note-copy">${label ? `<strong>${html(label)}</strong>` : ''}<div>${html(detail)}</div>${booking ? `
-        <a class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"><span>官方订票 <b aria-hidden="true">↗</b></span></a>` : ''}</div></li>`).join('');
+      <div class="day-note-copy">${booking ? `<a class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"><span>官方订票 <b aria-hidden="true">↗</b></span></a>` : ''}${label ? `<strong>${html(label)}</strong>` : ''}<div>${html(detail)}</div></div></li>`).join('');
   }
 
   function personalLedger() {

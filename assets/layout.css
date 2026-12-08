@@ -590,7 +590,7 @@ main{width:92vw;padding:27px 0 46px}
 .day-notes li:first-child{border-top:0;padding-top:0}
 .day-notes li:last-child{padding-bottom:0}
 .day-notes strong{display:block;margin-bottom:2px;color:var(--ink)}
-.note-booking{display:inline-grid;place-items:center start;min-height:44px;margin:0 0 -8px;color:var(--on-dark);text-decoration:none}
+.note-booking{float:right;display:inline-grid;place-items:center end;min-height:44px;margin:-11px 0 -11px 8px;color:var(--on-dark);text-decoration:none}
 .note-booking>span{display:inline-flex;align-items:center;gap:3px;min-height:27px;padding:0 8px;border-radius:999px;background:var(--dark);font-size:12px;font-weight:700;white-space:nowrap}
 .note-booking:focus-visible{border-radius:8px;outline:2px solid var(--dark);outline-offset:2px}
 [hidden]{display:none!important}
