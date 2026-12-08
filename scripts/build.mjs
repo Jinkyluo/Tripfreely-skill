@@ -54,7 +54,7 @@ function flightPoint(point, field) {
   };
 }
 
-const TRANSPORT_MODES = ['flight', 'train', 'ship', 'bus'];
+const TRANSPORT_MODES = ['flight', 'train', 'ship', 'bus', 'car'];
 
 function readFlight(flight, field) {
   if (!flight) return null;
@@ -387,6 +387,16 @@ async function loadGuideIcon(tripPath, override) {
   }
 }
 
+// The transport card pictures live as small files; every output carries them inline so no host has to serve them.
+async function embedTransportIcons(css) {
+  let embedded = css;
+  for (const [reference, filename] of css.matchAll(/url\("transport-icons\/([a-z]+\.webp)"\)/g)) {
+    const bytes = await readFile(resolve(root, 'assets/transport-icons', filename));
+    embedded = embedded.replaceAll(reference, 'url("data:image/webp;base64,' + bytes.toString('base64') + '")');
+  }
+  return embedded;
+}
+
 const DEFAULT_THEME = 'plush-note';
 
 async function loadTheme(name, ancestors = new Set()) {
@@ -467,7 +477,7 @@ async function main() {
     readFile(positionals[0], 'utf8').then(JSON.parse),
     readFile(resolve(root, 'assets/template.html'), 'utf8'),
     readFile(resolve(root, 'assets/client.js'), 'utf8'),
-    readFile(resolve(root, 'assets/layout.css'), 'utf8'),
+    readFile(resolve(root, 'assets/layout.css'), 'utf8').then(embedTransportIcons),
     imageData(values.cover, 750 * 1024),
     loadGuideIcon(positionals[0], values.icon),
     readFile(resolve(root, 'assets/home-screen-guide.png'), 'base64'),

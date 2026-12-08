@@ -70,7 +70,8 @@ html.nav-pinned body::before{opacity:1}
 .flight-track::after{right:0;background:var(--route)}
 .flight-line{position:absolute;left:10px;right:10px;top:50%;height:1.5px;margin-top:-.75px;background:repeating-linear-gradient(90deg,var(--route) 0 4px,transparent 4px 8px);z-index:-1}
 .flight-plane{line-height:0;flex-shrink:0;padding:0 5px;background:var(--flight-card-bg, var(--paper))}
-.transport-icon{display:block;width:22px;height:22px}
+.transport-icon{display:block;width:45px;height:26px;background:center/contain no-repeat}
+.transport-icon[data-mode="flight"]{background-image:url("transport-icons/flight.webp")}.transport-icon[data-mode="train"]{background-image:url("transport-icons/train.webp")}.transport-icon[data-mode="ship"]{background-image:url("transport-icons/ship.webp")}.transport-icon[data-mode="bus"]{background-image:url("transport-icons/bus.webp")}.transport-icon[data-mode="car"]{background-image:url("transport-icons/car.webp")}
 .flight-mid b{font-size:10px;color:var(--muted);font-weight:800;white-space:nowrap}
 .flight-meta{margin-top:11px;border-top:1px solid var(--line);padding-top:9px}
 .flight-notes{display:flex;flex-wrap:wrap;gap:6px}
@@ -605,7 +606,7 @@ h1,h2,h3,.mode-tab{font-family:var(--font-heading)}
 .expense-form input:not([type="radio"]):focus,.expense-form select:focus{outline:2px solid var(--field-focus);outline-offset:-2px;background-color:var(--field-focus-bg)}
 .dbtn:focus-visible,.expense-btn:focus-visible,.bill-fab>button:focus-visible,.bill-sort button:focus-visible,.mode-tab:focus-visible{outline:2px solid var(--field-focus);outline-offset:-2px}
 
-@media(max-width:350px){.flight-leg{grid-template-columns:minmax(0,1fr) minmax(62px,34%) minmax(0,1fr);gap:4px}.flight-clock{font-size:23px}.flight-track{height:24px}.transport-icon{width:20px;height:20px}}
+@media(max-width:350px){.flight-leg{grid-template-columns:minmax(0,1fr) minmax(62px,34%) minmax(0,1fr);gap:4px}.flight-clock{font-size:23px}.flight-track{height:24px}.transport-icon{width:40px;height:23px}}
 
 .day-photo{width:min(640px,100%);margin:0 0 24px;position:relative;overflow:hidden;border-radius:var(--card-radius);background:var(--paper);box-shadow:var(--card-shadow)}
 .day-photo img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover}

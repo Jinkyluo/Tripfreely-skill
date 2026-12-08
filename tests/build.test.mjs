@@ -430,8 +430,8 @@ try {
   }
   // 交通卡：四种方式的填充图标，到场提醒写成「建议 … 到机场/车站/码头」，未知方式构建时报错
   const modes = block('transportModes');
-  check(['flight', 'train', 'ship', 'bus'].every(m => new RegExp('^\\s*' + m + ': \\{ place: ', 'm').test(modes))
-    && client.includes('建议 ${html(arrivalTime)} 到${transportModes[transport].place}') && !client.includes('提前到场'), '交通卡四种方式和到场建议文案');
+  check(['flight', 'train', 'ship', 'bus', 'car'].every(m => new RegExp('^\\s*' + m + ': \\{ place: ', 'm').test(modes)) && modes.includes("car: { place: '上车点' }")
+    && client.includes('建议 ${html(arrivalTime)} 到${transportModes[transport].place}') && !client.includes('提前到场'), '交通卡五种方式和到场建议文案');
   check(local.includes('<span class="flight-line"') && !local.includes('flight-arc"') && /--flight-stub-bg:/.test(local) && /:root \.flight-meta\{[^}]*background:var\(--flight-stub-bg\)/.test(local), '路线为两端圆点的直线，提示放在浅蓝票根里');
   const train = { ...noPhotos, days: noPhotos.days.map((d, i) => i ? d : { ...d, flight: { ...example.days.find(x => x.flight).flight, mode: 'train' } }) };
   check((await buildTrip('train', train)).includes('"mode":"train"'), '高铁行程可以构建');
@@ -439,6 +439,15 @@ try {
   try { await buildTrip('bad-mode', { ...train, days: train.days.map((d, i) => i ? d : { ...d, flight: { ...d.flight, mode: 'rocket' } }) }); }
   catch (error) { badMode = String(error.stderr || error.message); }
   check(/mode 只能是/.test(badMode), '未知交通方式构建时报错');
+  {
+    // Each transport picture is a small file in assets/transport-icons, carried inline so every host shows it.
+    const files = await Promise.all(['flight', 'train', 'ship', 'bus', 'car'].map(m => readFile(join(root, 'assets/transport-icons', m + '.webp'))));
+    const built = await buildTrip('car', { ...train, days: train.days.map((d, i) => i ? d : { ...d, flight: { ...d.flight, mode: 'car' } }) });
+    check(files.every(bytes => bytes.length > 0 && bytes.length < 8 * 1024 && bytes.subarray(8, 12).toString() === 'WEBP')
+      && files.every(bytes => built.includes('url("data:image/webp;base64,' + bytes.toString('base64') + '")'))
+      && !built.includes('url("transport-icons/') && built.includes('"mode":"car"')
+      && client.includes('<span class="transport-icon" data-mode="${name}" aria-hidden="true"></span>'), '交通卡五张小图内嵌进页面，轿车行程可以构建');
+  }
   // A day note can carry the official booking page; only full https links are accepted.
   check(local.includes('"https://www.thesphere.com/"') && client.includes("<li${booking ? ' class=\"has-booking\"' : ''}>") && client.includes('class="note-booking" href="${html(booking)}" target="_blank" rel="noopener noreferrer"')
     && client.includes('官方订票') && client.includes('<div>${html(detail)}</div>'), '当日提示可带官方订票链接，新窗口打开；提示里不放导航');

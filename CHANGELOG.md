@@ -4,6 +4,15 @@
 
 ## 未发版
 
+### 2026-12-08 · Claude Code（Claude Opus 5.5）· 交通卡换成白色立体小图，新增轿车
+
+- 用户提供了一组白色立体风格的交通图标（飞机、高铁、轮船、大巴、轿车），替换交通卡原来的深蓝填充图标。原图本身是透明底，按同一基线、同一比例裁成五张 135×78 的 WebP，放在 `assets/transport-icons/`，每张不到 4 KB。
+- `layout.css` 按 `data-mode` 引用这些图；`build.mjs` 新增 `embedTransportIcons`，构建时把图内嵌成 data URI，所以本地版、Sites、Cloudflare、WorkBuddy 都不需要额外托管文件，`site-worker.mjs` 没动。`client.js` 的 `transportIcon` 改为输出 `<span class="transport-icon" data-mode>`，`transportModes` 只保留到场地点。
+- 新增 `flight.mode: "car"`，用于顺风车、包车、网约车，到场提醒显示「建议 XX:XX 到上车点」。同步了 trip-format、note-theme、SKILL.md、README。
+- 记账分类里的线条图标按用户要求不改。
+- 测试：三组测试共 136 项通过，新增「五张小图内嵌进页面、轿车行程可以构建」。浏览器里在 375px 和 320px 宽度下看了五种方式的交通卡，图标清晰，不挤压时间和站点。
+- 未验证：iPhone 真机显示效果；在线版没有重新部署。
+
 ### 2026-12-08 · Claude Code（Claude Opus 5.5）· 个人清单编辑时顺序和平时一致
 
 - 用户反馈：平时未勾选的排在前面，点「编辑」后又变回原顺序，对不上。编辑状态改用同样的「未勾选 → 已勾选」顺序。
