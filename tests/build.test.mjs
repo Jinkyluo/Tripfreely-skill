@@ -368,7 +368,7 @@ try {
     const currencyQuestion = ledgerStep.split('**账单最后用什么货币结算？**')[1]?.split('**参与记账的成员怎么称呼？**')[0] || '';
     check(['A. 人民币', 'B. 当地货币', 'C. 美元', 'D. 其他'].every(option => currencyQuestion.includes('   - ' + option)), '结算货币题列出四个选项');
     const membersQuestion = ledgerStep.split('**参与记账的成员怎么称呼？**')[1] || '';
-    check(membersQuestion.includes('「你是谁」') && membersQuestion.includes('区分各自的私人账单'), '成员称呼题说明用来区分各自的私人账单');
+    check(membersQuestion.includes('「称呼用来区分各自的私人账单。」'), '成员称呼题说明用来区分各自的私人账单');
   }
   {
     const oneBook = await buildTrip('one-book', { ...noPhotos, members: ['Ron', 'Alice'], split: false });
