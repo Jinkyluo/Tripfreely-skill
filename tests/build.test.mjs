@@ -364,6 +364,9 @@ try {
       && ledgerStep.includes('B. 不用，只要行程和清单') && modeQuestion.includes('A. 只有我自己记')
       && modeQuestion.includes('B. 同行人一起记一本账，不做 AA') && modeQuestion.includes('C. 同行人一起记，自动 AA 结算')
       && ledgerStep.includes('**参与记账的成员怎么称呼？**') && skill.includes('`"split": false`'), '账单开关和三种记法分开提问，账单字段只接受布尔值');
+    // Each question lists its choices; the currency one once lost its list and agents stopped offering options.
+    const currencyQuestion = ledgerStep.split('**账单最后用什么货币结算？**')[1]?.split('**参与记账的成员怎么称呼？**')[0] || '';
+    check(['A. 人民币', 'B. 当地货币', 'C. 美元', 'D. 其他'].every(option => currencyQuestion.includes('   - ' + option)), '结算货币题列出四个选项');
   }
   {
     const oneBook = await buildTrip('one-book', { ...noPhotos, members: ['Ron', 'Alice'], split: false });
