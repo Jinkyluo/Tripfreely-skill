@@ -246,6 +246,8 @@ try {
   }
   check(local.includes('--card-shadow: none;') && local.includes('filter:drop-shadow(0 0 .6px rgba(46,41,38,.2))}')
     && /--modal-shadow: 0 18px 40px/.test(local) && /--receipt-shadow: 0 1px 2px/.test(local), '页面卡片没有阴影，交通票只留细轮廓，浮层和小票保留阴影');
+  check(client.includes('[...entriesInGroup.filter(item => !state.checked.includes(item.id)), ...entriesInGroup.filter(item => state.checked.includes(item.id))]')
+    && client.includes('slideRows(before);') && client.includes("matchMedia('(prefers-reduced-motion: reduce)')"), '个人清单未勾选的排在前面，勾选后平滑移动');
   check(/\.packing-item\{display:flex;align-items:center;justify-content:space-between;gap:8px\}/.test(local) && /\.packing-add\{padding-top:12px\}/.test(local)
     && /\.packing-empty\{min-height:48px;display:flex;align-items:center\}/.test(local) && /min-width:0;min-height:48px;padding:6px 0;cursor:pointer\}/.test(local), '个人清单不画分隔线，每行高 48px');
   // 完整账单：出票口、悬浮返回和导出，总金额卡不再有箭头

@@ -1561,7 +1561,9 @@
         }
         section.querySelector('.packing-cancel').hidden = !draft;
         section.querySelector('.packing-save').hidden = !draft;
-        const rows = draft ? [...draft.items].map(([id, name]) => ({ id, name })) : entriesInGroup;
+        // Not done yet comes first; each part keeps the list's own order. Editing shows the list as it is.
+        const rows = draft ? [...draft.items].map(([id, name]) => ({ id, name }))
+          : [...entriesInGroup.filter(item => !state.checked.includes(item.id)), ...entriesInGroup.filter(item => state.checked.includes(item.id))];
         section.querySelector('.packing-items').innerHTML = rows.length ? rows.map(item => `
           <li class="packing-item" data-packing-item="${html(item.id)}">${draft ? `
             <input class="packing-rename" type="text" maxlength="60" aria-label="事项名称" value="${html(item.name)}">
@@ -1631,15 +1633,30 @@
       section.querySelector('.packing-edit').focus({ preventScroll: true });
     }
 
+    // A ticked item moves below the open ones: rows slide from where they were, so the jump is easy to follow.
+    function rowPositions() {
+      return new Map([...view.querySelectorAll('[data-packing-item]')].map(row => [row.dataset.packingItem, row.getBoundingClientRect().top]));
+    }
+    function slideRows(before) {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      for (const row of view.querySelectorAll('[data-packing-item]')) {
+        const from = before.get(row.dataset.packingItem);
+        const shift = from === undefined ? 0 : from - row.getBoundingClientRect().top;
+        if (shift && row.animate) row.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+    }
+
     view.addEventListener('change', event => {
       const checkbox = event.target;
       if (!checkbox.matches('.packing-check')) return;
       const id = checkbox.closest('[data-packing-item]').dataset.packingItem;
       const restoreFocus = document.activeElement === checkbox;
+      const before = rowPositions();
       update(next => {
         next.checked = next.checked.filter(value => value !== id);
         if (checkbox.checked) next.checked.push(id);
       });
+      slideRows(before);
       if (restoreFocus) {
         const row = [...view.querySelectorAll('[data-packing-item]')].find(item => item.dataset.packingItem === id);
         row?.querySelector('input')?.focus({ preventScroll: true });
