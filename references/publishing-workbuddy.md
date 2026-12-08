@@ -42,7 +42,7 @@ WorkBuddy 完整版没有服务端代码，旅行口令在浏览器里核对，�
 适合先拿到链接让同行人看行程，记账各管各的。
 
 1. 用 `scripts/build.mjs` 生成自包含 HTML：`node "<skill>/scripts/build.mjs" trip.json --local guide.html --cover cover.jpg`。检查三个栏目、导航、住宿、封面在手机和桌面下正常。
-2. 准备发布目录 `<旅行目录>/publish/workbuddy/site/`：放入 `index.html`（`guide.html` 的副本）和 Skill 自带的 `assets/home-screen-guide.png`。入口文件名必须是 `index.html`。
+2. 准备发布目录 `<旅行目录>/publish/workbuddy/site/`：放入 `index.html`（`guide.html` 的副本）和 Skill 自带的 `assets/home-screen-guide.png`，完整版再加 SDK 文件（第四节第 4 步）。入口文件名必须是 `index.html`。**这个目录只放这几个文件**：重新发布不会删除线上的旧文件（见「坑点与规则」），`trip.json`、`published.json`、草稿和测试文件放进来过一次，就会一直能被访问。
 3. 调 `workbuddy_sites_deploy`：
 
    ```
@@ -54,10 +54,10 @@ WorkBuddy 完整版没有服务端代码，旅行口令在浏览器里核对，�
    domainPrefix: "<英文短名，如 kyoto-spring-guide>"
    ```
 
-   记下返回的链接和 `sharecode`（10 位左右的字母数字）。
+   记下返回的链接和 `sharecode`（10 位左右的字母数字）。**交给同行人的链接必须带 `?sharecode=<sharecode>`**：不带会返回 403，带上后不用登录、不用 WorkBuddy 账号就能打开。
 
-4. 核验：`curl -s -o /dev/null -w "%{http_code}" "<链接>"` 应为 200，并 grep 出标题和三个栏目名。**主屏幕图卡直链要带分享码**：`https://<域名>/home-screen-guide.png?sharecode=<sharecode>`，不带会返回 403。
-5. 把链接写进 `trip.json` 的 `url`，并在 `<旅行目录>/publish/workbuddy/published.json` 记下 `{"platform": "workbuddy", "url": "...", "sharecode": "...", "appId": "...", "publishedAt": "YYYY-MM-DD"}`（这个文件放在 `site/` 外面，不随网页发布）。按 [SKILL.md 的发布后说明](../SKILL.md#给用户的发布前后说明)交付，明确告知账单仅存在各自浏览器、同行人各自记账。
+4. 核验：`curl -s -o /dev/null -w "%{http_code}" "<带 sharecode 的链接>"` 应为 200，并 grep 出标题和三个栏目名。**主屏幕图卡直链要带分享码**：`https://<域名>/home-screen-guide.png?sharecode=<sharecode>`，不带会返回 403。
+5. 把带 sharecode 的链接写进 `trip.json` 的 `url`，并在 `<旅行目录>/publish/workbuddy/published.json` 记下 `{"platform": "workbuddy", "url": "...", "sharecode": "...", "appId": "...", "publishedAt": "YYYY-MM-DD"}`（这个文件放在 `site/` 外面，不随网页发布）。按 [SKILL.md 的发布后说明](../SKILL.md#给用户的发布前后说明)交付，明确告知账单仅存在各自浏览器、同行人各自记账。
 6. 以后升级成完整版时，重新发布同一个链接（见第四节第 5 步），不要另发新链接。
 
 ## 四、开通云服务并接入完整版
@@ -65,7 +65,7 @@ WorkBuddy 完整版没有服务端代码，旅行口令在浏览器里核对，�
 ### 1. 开通（inspect → activate）
 
 1. 调 `workbuddy_cloud_service`，`action: "inspect"`，看会话里有哪些应用。只有本攻略一个应用时直接复用；多个时按工具要求让用户选。
-2. 调 `action: "activate"`，`applicationMode: "reuse"`，传 `applicationId` 和一句 `intent`（如「同行人共享账单」）。**这一步会弹出受信任的 WorkBuddy 确认框，由用户亲自确认**，agent 不要替用户点，也不要因为用户说「你来定」就跳过。返回 `activated`、`billingStatus: normal`、`provisionStatus: assigned` 即成功。
+2. 调 `action: "activate"`，`applicationMode: "reuse"`，传 `applicationId` 和一句 `intent`（如「同行人共享账单」）。**这一步会弹出受信任的 WorkBuddy 确认框，由用户亲自确认**，agent 不要替用户点，也不要因为用户说「你来定」就跳过。返回 `activated`、`billingStatus: normal`、`provisionStatus: assigned` 即成功。确认框每个应用只弹一次，之后复用同一个应用不会再弹。
 3. 保存返回的 `publicConfig`：`endpoint`、`publishableKey`、`oauthRelayBaseUrl`、`applicationId`。这些值要写进前端，从 `publicConfig` 取，不要猜、不要从 `window.location` 或环境变量拼。
 
 ### 2. 建表与权限
@@ -135,10 +135,16 @@ VALUES ('<trip.id>', '<salt>', '<hash>');
 
 `build.mjs` 生成的是纯前端页面，默认用 `fetch('/api/...')` 调服务端。**用新版本 build.mjs 重新生成会冲掉这三处补丁，必须重新注入**，或保留一份已注入的成品，更新时只换数据。
 
-**补丁 1：引入 SDK 并建客户端。** 在页面脚本前的 HTML 里加两行（`publicConfig` 的三个值来自第四节第 1 步）：
+**补丁 1：引入 SDK 并建客户端。** SDK 用固定版本 `0.1.4`，下载到发布目录、和页面同域加载（约 71 KB）。这样不依赖 jsdelivr（国内经常连不上），上游更新也不会弄坏已发布的攻略。同域加载已在 WorkBuddy 实测可用：
+
+```bash
+curl -fsSL "https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@0.1.4/lib/index.global.js" -o "<旅行目录>/publish/workbuddy/site/workbuddy-cloud-sdk.js"
+```
+
+在页面脚本前的 HTML 里加两行（`publicConfig` 的三个值来自第四节第 1 步）：
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script src="workbuddy-cloud-sdk.js"></script>
 <script id="cloud-config" type="application/json">{"endpoint":"<endpoint>","oauthRelayBaseUrl":"<oauthRelayBaseUrl>","publishableKey":"<publishableKey>"}</script>
 ```
 
@@ -304,11 +310,12 @@ appId: "<publicConfig.applicationId>"
 
 1. 打开链接，标题、三个栏目、封面上的「添加到主屏幕」按钮正常。
 2. 完整账单显示「云端账单」，问号展开能标出当前状态。
-3. 错误口令被拒，正确口令解锁解锁成功，且 90 天时间戳写进浏览器存储。
-4. 记一笔，立刻用 `db_exec_sql` 查 `trip_docs` 的 `expenses` 行，确认记录已落库。
-5. 清空本地存储、换一个浏览器上下文模拟同行人新设备，重新输口令，仍读到同一笔账。
-6. 在线新增/修改一条行程，查 `itinerary` 行确认写入，另一上下文刷新能看到。
-7. 检查控制台无报错。
+3. 错误口令被拒，正确口令解锁成功，且 90 天时间戳写进浏览器存储。要在页面上点开口令框输入；直接在控制台调 `api('/api/unlock')` 不会写入解锁状态，测不出来。
+4. 没解锁的浏览器里，网页上改过的行程照样显示；记账和改行程仍提示输入口令。
+5. 记一笔，立刻用 `db_exec_sql` 查 `trip_docs` 的 `expenses` 行，确认记录已落库。
+6. 清空本地存储、换一个浏览器上下文模拟同行人新设备，重新输口令，仍读到同一笔账。
+7. 在线新增/修改一条行程，查 `itinerary` 行确认写入，另一上下文刷新能看到。
+8. 检查控制台无报错。
 
 验证完把测试数据清掉，让创建者拿到空账本：
 
@@ -325,7 +332,8 @@ WHERE trip_id = '<trip.id>' AND doc_key IN ('expenses', 'itinerary');
 3. **重新生成页面**。`build.mjs` 会冲掉三处补丁：要么保留已注入的成品、只替换数据，要么按第四节第 4 步重新注入三处补丁。用 `node --check` 校验。
 4. **重新发布**。覆盖 `publish/workbuddy/site/index.html`，带 `appId` 再调一次 `workbuddy_sites_deploy`。链接不变，云数据库的数据不动。
 5. **核验并交付**。按第四节第 6 步抽查云端读写，再按 [SKILL.md 的发布后说明](../SKILL.md#给用户的发布前后说明)交付，提醒已发布过的链接沿用原口令。
-6. **换口令**时请创建者本人设置新值，重算 salt/hash 并 `UPDATE trip_config`，不要用旧口令覆盖，也不要把新明文写进任何文件。旧会话失效，已有账单保留。
+6. **下线攻略**只在创建者明确要求时做：调 `workbuddy_sites_deploy` 的 `unpublish`，带原 `appId`，之后链接返回 404。云端数据怎么彻底删除，WorkBuddy 目前没有明确的自助入口，删除前告诉创建者数据删了不能恢复。
+7. **换口令**时请创建者本人设置新值，重算 salt/hash 并 `UPDATE trip_config`，不要用旧口令覆盖，也不要把新明文写进任何文件。旧会话失效，已有账单保留。
 
 ## 六、坑点与规则
 
@@ -334,10 +342,11 @@ WHERE trip_id = '<trip.id>' AND doc_key IN ('expenses', 'itinerary');
 - **Skill 自带的 migrations 不适用**：`assets/migrations/*.sql` 是 Cloudflare D1（SQLite）用的，WorkBuddy 云服务是 Postgres，按本文第四节第 2 步建表，不要混用。
 - **口令只存哈希**：前端拿 `pass_hash` 和 `pass_salt` 比对，明文只在创建者手里。不要为了「方便」把明文写进 `trip.json` 或代码。
 - **90 天续期**：解锁状态每台设备、每个浏览器独立，打开账单自动续期；过期重新输入，改口令后所有人重新输入。
-- **费用**：免费体验版每月有 5,000 资源点，两人这点读写基本用不完；资源点用尽后云服务暂停，数据按版本保留 30 天，不开通不产生费用。
-- **SDK 没有固定版本**：补丁 1 加载的是 `@dev` 标签，上游更新后已发布的攻略可能出问题。WorkBuddy 提供固定版本号时改用固定版本；用户反馈页面报错时先查这里。
+- **重新发布不删旧文件**：带 `appId` 重发是覆盖上传，本地删掉的文件在线上仍能访问（实测返回 200 和旧内容）。发布目录只放 `index.html`、主屏幕图卡和 SDK 文件。误传了不该公开的文件时，马上告诉创建者，可以先用同名空文件覆盖并重发，再用 `curl` 确认内容已清空（这个办法还没实测）；仍不放心就 `unpublish` 下线。
+- **费用**：免费体验版每月有 5,000 资源点，几人两周的用量没有实测数据。资源点用尽后网页照样能打开，只是云端账单和网页改行程暂停读写；数据按版本保留 30 天，不开通不产生费用。原生托管本身是否收费、有没有到期时间，文档没写。
+- **SDK 用固定版本**：按补丁 1 下载 `0.1.4` 放进发布目录，不要直接引用 jsdelivr 的 `@dev`。要升级 SDK 时先在测试应用验证。
 - **记录发布信息**：平台、`applicationId`、`endpoint`、链接和 sharecode 记在 `publish/workbuddy/published.json`，下次更新时能找到原应用。口令哈希不写进这个文件。
 
 ## 七、交付要点
 
-完整版交付时，除链接和图卡外要说清：看行程不用口令，记账和改行程要输口令，但口令只防误操作（见「口令的限制」），链接不要公开转发；同一链接 + 口令在任意设备看到同一本账和同一份行程；个人清单和个人开销仍是各自浏览器私有；旅途中网页上的改动适合临时调整，机票酒店的变动回到对话里更新。建议旅行结束前在「完整账单」里导出长图或 Excel 留存个人开销。
+完整版交付时，除链接和图卡外要说清：看行程不用口令，记账和改行程要输口令，但口令只防误操作（见「口令的限制」），链接（带 sharecode）不要公开转发；同一链接 + 口令在任意设备看到同一本账和同一份行程；个人清单和个人开销仍是各自浏览器私有；旅途中网页上的改动适合临时调整，机票酒店的变动回到对话里更新。建议旅行结束前在「完整账单」里导出长图或 Excel 留存个人开销。
